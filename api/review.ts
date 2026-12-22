@@ -45,9 +45,17 @@ const shape = {
     },
   },
 };
-// Tried in this order. Each model has its own free allowance. When both fail,
+// Tried in this order. Qwen found more missed points in our live test, and
+// gpt-oss-120b was steadier, so it is the backup. Each model has its own free allowance. When both fail,
 // the browser's rules carry on alone.
 export const models = [
+  {
+    id: "qwen/qwen3.8-27b",
+    options: {
+      reasoning_effort: "none",
+      response_format: { type: "json_object" },
+    },
+  },
   {
     id: "openai/gpt-oss-120b",
     options: {
@@ -57,13 +65,6 @@ export const models = [
         type: "json_schema",
         json_schema: { name: "review", strict: true, schema: shape },
       },
-    },
-  },
-  {
-    id: "qwen/qwen3.8-27b",
-    options: {
-      reasoning_effort: "none",
-      response_format: { type: "json_object" },
     },
   },
 ];

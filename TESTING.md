@@ -26,4 +26,4 @@ No other test calls a live model. To score both, put `GROQ_API_KEY=` and your ke
 npm run test:ai
 ```
 
-It takes about a minute and a half and makes 12 requests to each model, plus a retry for any request that hits the limit. Add `-- all` for the ten held-back requests as well.
+It takes about a minute and a half and makes 12 requests to each model, plus a retry for any request that hits the limit. Use `npm run test:ai -- normal` for the ten held-back requests, which takes about a minute.

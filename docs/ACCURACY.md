@@ -20,7 +20,21 @@
 
 ## AI
 
-These scores are for the rules alone. **We have not yet scored the live AI models.** `npm run test:ai` does that with eight harder messages in Hinglish, with typos, or with needs that are only implied. The tests that run without a key use made-up AI answers. They prove the safety rules and the fallback, not how good the models are.
+One live run on 22 December 2026. Each model was scored alone, together with the rules.
+
+| | Rules alone | With `qwen3.8-27b` | With `gpt-oss-120b` |
+|---|---|---|---|
+| Points found in 8 hard messages | 3 of 11 | **10 of 11** | 6 of 11 |
+| Loose replies put in the right place | 1 of 4 | 4 of 4 | 4 of 4 |
+| Points kept right in 10 normal messages | 27 of 27 | 25 of 27 | 27 of 27 |
+| Confirmed points it doubted there | 0 | 2 | 0 |
+| Failed requests there | 0 | 1 of 10 | 0 of 10 |
+
+The hard messages use Hinglish, typos or needs that are only implied. The normal ones are the held-back requests, which the rules had already been fixed for, so AI could only match or lower that score.
+
+Qwen goes first because it noticed much more. Its two doubts were about a deposit with no amount and a site "like Apple's", and one click overrules a doubt. gpt-oss-120b takes over when Qwen fails.
+
+This is a small test, written with Claude and run once. Models can answer differently next time. Run `npm run test:ai` to repeat it.
 
 ## Edit checks
 

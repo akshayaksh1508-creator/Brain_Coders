@@ -15,9 +15,14 @@ if (!process.env.GROQ_API_KEY) {
   console.error("Add GROQ_API_KEY to the .env file first.");
   process.exit(1);
 }
-const sets: [string, Labelled[]][] = [["hard", hard]];
-if (process.argv.includes("all"))
-  sets.push(["held-back", requests.filter((r) => r.holdout)]);
+// Separate parts, so each run stays near a minute: "hard" (the default, with
+// replies) and "normal" (the ten held-back requests).
+const normal = process.argv.includes("normal");
+const sets: [string, Labelled[]][] = [
+  normal ? ["normal", requests.filter((r) => r.holdout)] : ["hard", hard],
+];
+// Scoring blocks one model at a time on purpose. Those lines are not failures.
+console.warn = () => {};
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const labels = (text: string, points: Parameters<typeof read>[1] = []) =>
   read(text, points).map(
@@ -39,6 +44,7 @@ async function score(id: string, set: Labelled[], total: number) {
     doubted = 0,
     failed = 0,
     time = 0;
+  const notes: string[] = [];
   for (const [n, { text, expect }] of set.entries()) {
     const begin = Date.now();
     // A busy answer is retried once after the wait that Groq asks for, so the
@@ -67,6 +73,8 @@ async function score(id: string, set: Labelled[], total: number) {
       }
       time += Date.now() - start;
       if (r.code !== 200) failed++;
+      for (const i of read(text, r.points).filter((i) => i.ai))
+        notes.push(`      ${i.ai} ${i.area}: ${i.quote} (${i.note})`);
       doubted += read(text, r.points).filter(
         (i) => i.ai === "questioned",
       ).length;
@@ -76,7 +84,7 @@ async function score(id: string, set: Labelled[], total: number) {
     // Ten requests a minute are allowed.
     await wait(Math.max(0, 6500 - (Date.now() - begin)));
   }
-  return `  ${id}: found ${hits}/${total}, doubted ${doubted} confirmed points, ${failed} failed, ${Math.round(time / set.length)} ms each`;
+  return `  ${id}: found ${hits}/${total}, doubted ${doubted} confirmed points, ${failed} failed, ${Math.round(time / set.length)} ms each\n${notes.join("\n")}`;
 }
 for (const [name, set] of sets) {
   const total = set.reduce((n, r) => n + r.expect.length, 0);
@@ -86,6 +94,8 @@ for (const [name, set] of sets) {
   const lines = await Promise.all(models.map((m) => score(m.id, set, total)));
   console.log(lines.join("\n"));
 }
+
+if (normal) process.exit(0);
 
 // Replies whose place the rules cannot work out from the words.
 const items = read(

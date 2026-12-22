@@ -20281,6 +20281,13 @@ var shape = {
 };
 var models = [
   {
+    id: "qwen/qwen3.8-27b",
+    options: {
+      reasoning_effort: "none",
+      response_format: { type: "json_object" }
+    }
+  },
+  {
     id: "openai/gpt-oss-120b",
     options: {
       reasoning_effort: "low",
@@ -20289,13 +20296,6 @@ var models = [
         type: "json_schema",
         json_schema: { name: "review", strict: true, schema: shape }
       }
-    }
-  },
-  {
-    id: "qwen/qwen3.8-27b",
-    options: {
-      reasoning_effort: "none",
-      response_format: { type: "json_object" }
     }
   }
 ];

@@ -86,7 +86,7 @@ Double-click `Start-BriefReady.cmd`. It runs the same app offline and keeps proj
 
 ## Known limits
 
-- The rules read English requests for websites. Optional AI may notice points in Hindi or Hinglish, but we have not measured that yet.
+- The rules read English requests for websites. Optional AI noticed most points in a small Hinglish and typo test, but it always leaves them unclear.
 - The free AI allowance is shared by everyone using the site.
 - They will miss some rewrites and flag some harmless ones. A person should read every brief before sending it.
 - There is no sync between devices.
@@ -94,6 +94,6 @@ Double-click `Start-BriefReady.cmd`. It runs the same app offline and keeps proj
 ## AI and other tools used
 
 - **Claude**, through Claude Code, helped write and test the public version, including rules, interface, tests and documentation. Claude and ChatGPT also helped prepare our Round 1 plan.
-- **Groq** runs the optional models inside the product: `gpt-oss-120b` first, then `qwen3.8-27b`.
+- **Groq** runs the optional models inside the product: `qwen3.8-27b` first, then `gpt-oss-120b`.
 - Libraries: React, Zod, Lucide icons, jose, Vite, Vitest, Playwright and axe. See [Third-party-licenses.txt](Third-party-licenses.txt).
 - Crumb & Co., FitLife Yoga Studio and all sample messages are fictional.
