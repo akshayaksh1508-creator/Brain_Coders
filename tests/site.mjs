@@ -248,6 +248,10 @@ const parts = {
       after.includes("open? — WhatsApp"),
       "A one-word answer keeps its question",
     );
+    ok(
+      await page.getByText("Place chosen automatically").isVisible(),
+      "The rules show the place they chose",
+    );
     await serious(page, "the reply");
     await page.screenshot({ path: "test-results/reply.png" });
     await button("Undo updates").click();
@@ -464,6 +468,66 @@ const parts = {
     await b.page.reload();
     await b.page.locator("button.record").first().waitFor();
     ok(true, "A project with AI points saves");
+    await b.page.goto(url);
+    await b.page
+      .getByLabel("Client’s message")
+      .fill("We need 3 pages. Make it modern.");
+    await b.button("Review this request").click();
+    await b.page.locator(".tabs").waitFor();
+    await b.tab("Reply");
+    const loose = "Dark background and gold letters, like a jewellery box.";
+    await b.page.getByLabel("Paste reply").fill(loose);
+    await b.button("Analyse reply").click();
+    ok(
+      await b.page.getByLabel("Where does this belong?").isVisible(),
+      "Without AI, an answer with no clear place asks for one",
+    );
+    await b.button("Skip", true).click();
+    await b.page.getByLabel("Paste reply").fill(loose);
+    await b.page.getByRole("checkbox").check();
+    await b.page.route("**/api/review", (route) => {
+      sent = route.request().postDataJSON();
+      const answers = sent.questions.findIndex((q) => q.includes("modern")) + 1;
+      return route.fulfill({
+        json: {
+          points: [
+            {
+              quote: loose,
+              area: "Style",
+              clear: true,
+              why: "",
+              question: "",
+              answers,
+            },
+          ],
+        },
+      });
+    });
+    await b.button("Analyse reply").click();
+    await b.page.getByText("Place chosen by AI").waitFor();
+    ok(
+      (await b.page.locator(".placed").innerText()).includes(
+        "Visual direction",
+      ),
+      "AI picks the right place by itself",
+    );
+    ok(
+      (await b.page.locator("main").innerText()).includes("1 pending"),
+      "The answer still waits for approval",
+    );
+    await serious(b.page, "an answer placed by AI");
+    await b.page.screenshot({ path: "test-results/placed.png" });
+    await b.button("Change", true).click();
+    ok(
+      await b.page.getByLabel("Where does this belong?").isVisible(),
+      "The place can still be changed by hand",
+    );
+    await b.button("Approve change").click();
+    await b.tab("Checklist");
+    ok(
+      (await b.page.locator("main").innerText()).includes("gold letters"),
+      "The approved answer reaches the checklist",
+    );
     await b.context.close();
   },
   async storage(ok, log) {

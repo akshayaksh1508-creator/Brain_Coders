@@ -892,8 +892,12 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
     if (!reply.trim() || pending.length || busy) return;
     wait(true);
     try {
-      const points = await suggestions(cleanReply(reply), ai);
       const scope = refineScope(source, items);
+      const points = await suggestions(
+        cleanReply(reply),
+        ai,
+        scope.filter((i) => !safe(i)).slice(0, 12),
+      );
       let plan = planReply(reply, scope, lastQuestions, omit, {}, points || []);
       const about = scope.find((i) => i.id === target);
       if (about && plan.length === 1)
@@ -965,6 +969,8 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
     }
   }
   const [target, aim] = state("");
+  // The pending answer whose place is being changed by hand.
+  const [placing, place] = state("");
   const [reviewed, record] = state(false);
   const complete = work.filter((t) => done.includes(t.id)).length;
   const proposals = items.filter((i) => i.idea);
@@ -1151,11 +1157,16 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
     const match = p?.match;
     const related = items.find((i) => i.id === match);
     const approve = () => {
-      const next = { ...p, idea: related?.idea };
+      const next = { ...p, idea: related?.idea, ai: undefined };
       logEvent("Applied reply · " + next.title, next.quote);
       install({
         ...applyAnswers(items, [next], done, omit),
-        pending: pending.slice(1),
+        // Later answers about the same point follow it to its new line.
+        pending: pending
+          .slice(1)
+          .map((x) =>
+            related && x.match === related.id ? { ...x, match: next.id } : x,
+          ),
       });
       select(next.id);
       notify(safe(next) ? "Added to the brief" : "Added as an open point");
@@ -1223,7 +1234,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
               </p>
             )}
             <label>
-              Related question (single answer)
+              Related question (optional, for one answer)
               <select value={target} onChange={(e) => aim(e.target.value)}>
                 <option value="">Match by topic</option>
                 {open.map((i) => (
@@ -1233,7 +1244,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                 ))}
               </select>
             </label>
-            <OptIn ai={ai} allow={allow} text={cleanReply(reply)} />
+            <OptIn ai={ai} allow={allow} reply text={cleanReply(reply)} />
             {p && (
               <small>
                 Review the remaining changes or reanalyse the saved reply before
@@ -1296,39 +1307,76 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
           {p ? (
             <div className="inside">
               <p>
-                <b>Needs review</b> · Check this answer and where it belongs.
+                <b>Needs review</b> ·{" "}
+                {related
+                  ? "We placed this answer for you. Check it before it goes in."
+                  : "We couldn’t tell what this answers. Choose a place for it."}
               </p>
               <blockquote>{p.quote}</blockquote>
-              <div className="row">
-                <b>{p.title}</b>
-                <Badge item={p} />
-              </div>
-              <label>
-                Apply to
-                <select
-                  disabled={busy}
-                  value={related?.id || ""}
-                  onChange={(e) => {
-                    const about = items.find((i) => i.id === e.target.value);
-                    queue([
-                      about ? answerFor(p, about) : { ...p, match: "" },
-                      ...pending.slice(1),
-                    ]);
-                  }}
-                >
-                  <option value="">Add as a separate item</option>
-                  {items.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.title} · {statement(i) || "Missing"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {related && (
-                <p>
-                  Replaces “{related.quote || related.title}” in the working
-                  brief. The original request stays locked.
+              {p.ai === "questioned" && p.note && (
+                <p className="byAi">
+                  <Sparkles /> AI doubts this answer. {p.note}
                 </p>
+              )}
+              {related && placing !== p.id ? (
+                <div className="placed">
+                  <div>
+                    <small>
+                      {p.ai === "matched" ? (
+                        <>
+                          <Sparkles /> Place chosen by AI
+                        </>
+                      ) : (
+                        <>
+                          <Check /> Place chosen automatically
+                        </>
+                      )}
+                    </small>
+                    <b>{related.title}</b>
+                    <p>
+                      {related.quote
+                        ? "Replaces “" + statement(related) + "”"
+                        : "Fills a missing point"}
+                    </p>
+                  </div>
+                  {safe(p) ? (
+                    <small>Waiting for your approval</small>
+                  ) : (
+                    <Badge item={p} />
+                  )}
+                  <button
+                    className="link"
+                    disabled={busy}
+                    onClick={() => place(p.id)}
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <label>
+                  Where does this belong?
+                  <select
+                    disabled={busy}
+                    value={related?.id || ""}
+                    onChange={(e) => {
+                      const about = items.find((i) => i.id === e.target.value);
+                      place(p.id);
+                      queue([
+                        about
+                          ? { ...answerFor(p, about), ai: undefined }
+                          : { ...p, match: "", ai: undefined },
+                        ...pending.slice(1),
+                      ]);
+                    }}
+                  >
+                    <option value="">Add as a separate item</option>
+                    {items.map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.title} · {statement(i) || "Missing"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
               {!safe(p) && (
                 <p>

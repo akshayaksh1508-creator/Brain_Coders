@@ -20,10 +20,10 @@ Screenshots are saved in `test-results`. Automated accessibility rules find only
 
 ## Live AI
 
-No other test calls a live model. To score both, set the key in your own terminal only, never in a file:
+No other test calls a live model. To score both, put `GROQ_API_KEY=` and your key in a file named `.env`, which Git ignores. Then run:
 
 ```
-$env:GROQ_API_KEY = "your key"; npm run test:ai
+npm run test:ai
 ```
 
-It takes about a minute and makes 8 requests to each model, plus one retry for any that hit the limit. Add `-- all` for the ten held-back requests as well.
+It takes about a minute and a half and makes 12 requests to each model, plus a retry for any request that hits the limit. Add `-- all` for the ten held-back requests as well.

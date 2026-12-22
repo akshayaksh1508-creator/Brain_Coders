@@ -14,6 +14,12 @@ import {
   compactDecrypt,
   base64url,
 } from "jose";
+// A private .env file next to the launcher may hold GROQ_API_KEY.
+try {
+  process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url)));
+} catch {
+  // Without the file, AI stays hidden and everything else works.
+}
 const pair = await generateKeyPair("RSA-OAEP-256");
 const jwk = await exportJWK(pair.publicKey);
 const page = await readFile(

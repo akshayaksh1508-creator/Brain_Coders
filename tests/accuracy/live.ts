@@ -3,12 +3,16 @@
 // messages in about a minute. "npm run test:ai -- all" adds the ten held-back
 // requests and takes longer, because the free limit is per minute.
 import { forget, models, review } from "../../api/review";
-import { read, safe } from "../../src/engine";
+import { questions, read, safe } from "../../src/engine";
+import { planReply } from "../../src/replies";
 import { hard } from "./hard";
 import { requests, type Labelled } from "./requests";
 
+try {
+  process.loadEnvFile(".env");
+} catch {}
 if (!process.env.GROQ_API_KEY) {
-  console.error("Set GROQ_API_KEY in this terminal first.");
+  console.error("Add GROQ_API_KEY to the .env file first.");
   process.exit(1);
 }
 const sets: [string, Labelled[]][] = [["hard", hard]];
@@ -82,3 +86,53 @@ for (const [name, set] of sets) {
   const lines = await Promise.all(models.map((m) => score(m.id, set, total)));
   console.log(lines.join("\n"));
 }
+
+// Replies whose place the rules cannot work out from the words.
+const items = read(
+  "We need 3 pages. Make it modern. We might need online payments. Budget is around 40k.",
+);
+const open = questions(items);
+const replies: [string, string][] = [
+  ["Dark background and gold letters, like a jewellery box.", "Style"],
+  ["My nephew will look after that server thing.", "Hosting"],
+  ["UPI se ho jayega.", "Features"],
+  ["When my mother can use it without calling me.", "Handover"],
+];
+const place = (text: string, points: Parameters<typeof planReply>[5] = []) => {
+  const [first] = planReply(text, items, "", [], {}, points);
+  return items.find((i) => i.id === first?.row.match)?.area;
+};
+console.log(
+  `\nreplies: rules alone placed ${replies.filter(([t, a]) => place(t) === a).length}/${replies.length}`,
+);
+const lines = await Promise.all(
+  models.map(async ({ id }) => {
+    let right = 0,
+      failed = 0;
+    for (const [n, [text, area]] of replies.entries()) {
+      const r = await review(
+        {
+          consent: true,
+          message: text,
+          questions: open.map((q) => q.question),
+        },
+        id + "reply" + n,
+        undefined,
+        (url, init) =>
+          JSON.parse(String(init.body)).model === id
+            ? fetch(url, init)
+            : Promise.resolve(new Response("", { status: 503 })),
+      );
+      forget();
+      if (r.code !== 200) failed++;
+      const points = r.points.map((p) => ({
+        ...p,
+        about: open[p.answers - 1]?.id,
+      }));
+      if (place(text, points) === area) right++;
+      await wait(6500);
+    }
+    return `  ${id}: placed ${right}/${replies.length}, ${failed} failed`;
+  }),
+);
+console.log(lines.join("\n"));

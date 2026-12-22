@@ -123,14 +123,26 @@ export const date = (n: number) =>
 export async function suggestions(
   message: string,
   consent: boolean,
+  open: Item[] = [],
 ): Promise<Suggestion[] | null> {
   if (consent)
     try {
       const res = await request("review", {
         message: mask(message),
         consent: true,
+        ...(open.length
+          ? { questions: open.map((i) => mask(i.question).slice(0, 700)) }
+          : {}),
       });
-      if (res.ok) return (await res.json()).points || [];
+      if (res.ok) {
+        const { points } = (await res.json()) as {
+          points?: (Suggestion & { answers?: number })[];
+        };
+        return (points || []).map(({ answers, ...p }) => ({
+          ...p,
+          about: answers ? open[answers - 1]?.id : undefined,
+        }));
+      }
     } catch {}
   return null;
 }
@@ -149,8 +161,10 @@ export function OptIn({
   text,
   ai,
   allow,
+  reply,
 }: {
   text: string;
+  reply?: boolean;
   ai: boolean;
   allow: (b: boolean) => void;
 }) {
@@ -163,11 +177,14 @@ export function OptIn({
           checked={ai}
           onChange={(e) => allow(e.target.checked)}
         />
-        Also use AI to look for anything the rules miss
+        {reply
+          ? "Also use AI to place answers the rules can’t"
+          : "Also use AI to look for anything the rules miss"}
       </label>
       {ai ? (
         <div className="notice">
           This masked copy goes to Groq, a US company that runs the AI model.
+          {reply ? "Your open questions go with it. " : ""}
           Remove anything private that you can still see.
           <p className="pre">{mask(text)}</p>
         </div>

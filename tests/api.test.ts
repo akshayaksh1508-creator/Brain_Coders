@@ -143,3 +143,26 @@ test("the endpoint reports whether AI is set up without showing the key", async 
   vi.unstubAllEnvs();
   server.close();
 });
+
+test("open questions are sent masked, and impossible numbers become none", async () => {
+  let body = "";
+  const send = async (_: string, init: RequestInit) => {
+    body = String(init.body);
+    const points = [1, 9].map((answers) => ({
+      ...full("We need hosting.", "Hosting"),
+      answers,
+    }));
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify({ points }) } }],
+    });
+  };
+  const r = await review(
+    { ...input, questions: ["Is b@shop.in your address?", "Who hosts it?"] },
+    "asked",
+    "key",
+    send,
+  );
+  expect(body).toContain("Who hosts it?");
+  expect(body).not.toContain("b@shop.in");
+  expect(r.points.map((p) => p.answers)).toEqual([1, 0]);
+});

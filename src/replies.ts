@@ -11,7 +11,7 @@ import {
   type Item,
   type Suggestion,
 } from "./engine.js";
-import { normal } from "./rules.js";
+import { mask, normal } from "./rules.js";
 const dropSender = (line: string) =>
   line
     .trim()
@@ -220,6 +220,8 @@ export function reconcileReply(
     if (
       !partOnly &&
       safe(row) &&
+      // A person approves every place that AI chose.
+      row.ai !== "matched" &&
       unique &&
       scope &&
       row.area === previous?.area &&
@@ -405,17 +407,20 @@ const joined = (group: Item, quote: string): Item => ({
 
 // Used when a person says which question an answer belongs to.
 export function answerFor(row: Item, about: Item): Item {
-  const next = { ...row, match: about.id };
+  const next = {
+    ...row,
+    match: about.id,
+    area: about.area,
+    title: about.title,
+    question: about.question,
+  };
   const short = yesOrNo.test(row.quote);
-  if (!short && row.area !== "Other") return next;
+  if (!short && row.area !== "Other" && row.ai !== "found") return next;
   const clear = short
     ? isClosed(about.question)
     : !doubtful.test(row.quote) && !thanks.test(row.quote);
   return {
     ...next,
-    area: about.area,
-    title: about.title,
-    question: about.question,
     status: clear ? "Confirmed" : "Unclear",
   };
 }
@@ -677,7 +682,32 @@ export function planReply(
         row: about ? answerFor(next, about) : next,
         linked: linked || !!about,
       };
+    })
+    .map((answer, _, all) => {
+      // The rules found no place, so use the one that AI suggested.
+      const known = items.find((i) => i.id === answer.row.match);
+      if (known && answer.row.ai === "found")
+        answer.row = { ...answerFor(answer.row, known), ai: "matched" };
+      if (answer.row.match) return answer;
+      const hint = points.find(
+        (p) => p.about && sameWords(p.quote, answer.row),
+      );
+      const about = items.find((i) => i.id === hint?.about);
+      if (!about || all.some((x) => x.row.match === about.id)) return answer;
+      answer.row = { ...answerFor(answer.row, about), ai: "matched" };
+      return answer;
     });
+}
+function sameWords(quote: string, row: Item) {
+  const tidy = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[\s,.!?]+/g, " ")
+      .trim();
+  const a = tidy(quote),
+    b = tidy(mask(row.quote));
+  const [small, large] = a.length < b.length ? [a, b] : [b, a];
+  return !!small && (a === b || (small.length > 7 && large.includes(small)));
 }
 export function reconcilePlan(
   plan: Answer[],
@@ -794,7 +824,7 @@ export function reanalyseSaved(
   for (const p of plan) {
     const earlier = waiting.find((w) => w.quote === p.row.quote);
     if (earlier?.match && scope.some((i) => i.id === earlier.match))
-      p.row.match = earlier.match;
+      p.row = { ...p.row, match: earlier.match, ai: earlier.ai };
   }
   const rows = plan.map((p) => p.row);
   // An older reply must never replace a freelancer's later manual revision.

@@ -27,7 +27,7 @@ const item = z
     asked: z.boolean().optional(),
     reply: z.boolean().optional(),
     match: z.string().optional(),
-    ai: z.enum(["found", "questioned"]).optional(),
+    ai: z.enum(["found", "questioned", "matched"]).optional(),
     note: z.string().max(200).optional(),
   })
   .strict();

@@ -29,7 +29,8 @@ export type Item = {
   match?: string;
   // "found": only AI noticed it. "questioned": the rules confirmed it and AI
   // disagreed. Both stay unclear until a person or the client settles them.
-  ai?: "found" | "questioned";
+  // "matched": AI chose where a reply belongs. A person still approves it.
+  ai?: "found" | "questioned" | "matched";
   note?: string;
 };
 export type Suggestion = {
@@ -38,6 +39,8 @@ export type Suggestion = {
   clear?: boolean;
   why?: string;
   question?: string;
+  // The open point that this sentence of a reply answers.
+  about?: string;
 };
 const patterns: Record<Area, RegExp> = {
   Pages:

@@ -8,7 +8,7 @@ import {
   questions,
   type Suggestion,
 } from "../src/engine";
-import { planReply, refineScope } from "../src/replies";
+import { planReply, reconcilePlan, refineScope } from "../src/replies";
 
 const text =
   "We need 3 pages. People keep calling to ask our timings. Shayad online order bhi chahiye. Mail asha@example.com for the logo.";
@@ -120,4 +120,34 @@ test("AI points survive the later tidy-up of a saved project", () => {
   ]);
   const kept = refineScope(text, items);
   expect(kept.filter((i) => i.ai)).toEqual(items.filter((i) => i.ai));
+});
+
+const open = read("We need 3 pages. Make it modern. We might need a blog.");
+const style = open.find((i) => i.area === "Style")!;
+const loose = "Dark background and gold letters, like a jewellery box.";
+const placed = (points: Suggestion[], text = loose) =>
+  reconcilePlan(planReply(text, open, "", [], {}, points), open, [], []);
+test("AI places an answer that the rules cannot, and a person still approves it", () => {
+  expect(placed([]).pending[0].match).toBe("");
+  const r = placed([point({ quote: loose, area: "Style", about: style.id })]);
+  expect(r.applied).toHaveLength(0);
+  expect(r.items).toEqual(open);
+  expect(r.pending).toHaveLength(1);
+  expect(r.pending[0]).toMatchObject({
+    match: style.id,
+    title: style.title,
+    ai: "matched",
+  });
+});
+test("a place from AI never replaces one that the rules found", () => {
+  const blog = open.find((i) => i.title === "Blog")!;
+  const r = placed(
+    [point({ quote: "No blog.", clear: true, about: style.id })],
+    "No blog.",
+  );
+  expect(r.applied.map((i) => i.match)).toEqual([blog.id]);
+});
+test("a place that does not exist is ignored", () => {
+  const r = placed([point({ quote: loose, area: "Other", about: "gone" })]);
+  expect(r.pending[0].match).toBe("");
 });

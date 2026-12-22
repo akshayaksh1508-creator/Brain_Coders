@@ -2034,3 +2034,43 @@ progress::-webkit-progress-value {
     padding-left: 20px;
   }
 }
+.placed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 13px 16px;
+  margin: 12px 0;
+}
+.placed small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.placed small svg {
+  width: 14px;
+  height: 14px;
+}
+.placed p {
+  color: var(--quiet);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .placed {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .placed > div {
+    grid-column: 1 / -1;
+  }
+}
+.inside > small {
+  display: block;
+  margin: 6px 0 10px;
+}
+.placed > small {
+  margin: 0;
+}

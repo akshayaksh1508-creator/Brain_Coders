@@ -52,6 +52,7 @@ AI is off unless the user allows it for that message. Email addresses, links and
 
 - AI can add a point as Unclear, with a reason and a question. It must quote the message exactly, or the point is dropped.
 - AI can doubt a point that the rules confirmed. One click overrules it.
+- AI can choose where a client's answer belongs when the rules cannot. A person approves it before it changes the brief.
 - AI can never mark anything as Confirmed.
 - If the main model is full, slow or gives a bad answer, a second model is tried. If that fails too, the rules finish the review and the page says so.
 
@@ -78,6 +79,8 @@ npm run dev
 Import the repository. `vercel.json` already sets the build command, output folder and security headers. To offer optional AI, add a Groq key as an environment variable named `GROQ_API_KEY`, then deploy again. Without it the AI option is hidden and everything else works.
 
 ### Windows edition
+
+To use AI here, put `GROQ_API_KEY=` and your key in a file named `.env` in this folder, then restart the app. Git ignores that file.
 
 Double-click `Start-BriefReady.cmd`. It runs the same app offline and keeps projects in an encrypted database that only your Windows account can open. Back up the whole `.local` folder with the app closed.
 
