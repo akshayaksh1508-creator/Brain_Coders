@@ -1,0 +1,344 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
+import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
+import { blocksToText, copyBlocks, copyOptions, plural, type CopyBlock, type CopyKind } from "@/lib/copy";
+import type { Column, Span } from "@/lib/types";
+import { CardTile, EditFields, Tag, WaysOut, type Draft } from "./CardTile";
+import { MessageList } from "./MessagePanel";
+import { Sheet, Tick } from "./Sheet";
+
+const NARROW = "(max-width: 899px)";
+const useNarrow = () =>
+  useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(NARROW);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(NARROW).matches,
+    () => false,
+  );
+
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function summary(board: BoardView): string {
+  const cards = plural(board.cards.length, "card");
+  const review = board.cards.filter((view) => view.finding).length;
+  if (review) return `${cards}. ${review} ${review === 1 ? "needs" : "need"} review.`;
+  const ideas = board.cards.filter((view) => view.label === "proposed").length;
+  if (ideas) return `${cards}. ${ideas} ${ideas === 1 ? "is your idea" : "are your ideas"}.`;
+  if (board.waiting) return `${cards}. ${plural(board.waiting, "sentence")} not used yet.`;
+  return board.context.length ? `${cards} and project context` : cards;
+}
+
+interface Props {
+  state: Board;
+  dispatch: Dispatch<Action>;
+  onNew: () => void;
+}
+
+export function BoardScreen({ state, dispatch, onNew }: Props) {
+  const board = useMemo(() => viewBoard(state), [state]);
+  const { voice } = board;
+  const narrow = useNarrow();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<"copy" | "message" | null>(null);
+  const [result, setResult] = useState<{ kind: CopyKind; ok: boolean; blocks: CopyBlock[]; title: string; about: string } | null>(null);
+  const [focus, setFocus] = useState<{ card?: string; sentence?: string } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<Column | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [spoken, setSpoken] = useState("");
+  const copyButton = useRef<HTMLButtonElement>(null);
+
+  const lit = (view: CardView) => focus?.card === view.card.id || Boolean(focus?.sentence && board.sentences.find((entry) => entry.sentence.id === focus.sentence)?.cards.includes(view));
+  const marks: Span[] = focus?.card ? (board.cards.find((view) => view.card.id === focus.card)?.card.evidence ?? []) : focus?.sentence ? board.sentences.filter((entry) => entry.sentence.id === focus.sentence).map((entry) => entry.sentence) : [];
+
+  useEffect(() => {
+    if (focus?.card && !narrow) document.querySelector(".message mark")?.scrollIntoView({ block: "nearest" });
+  }, [focus, narrow]);
+
+  const showCard = (id: string) => {
+    setFocus({ card: id });
+    requestAnimationFrame(() => {
+      const tile = document.getElementById(`tile-${id}`);
+      tile?.scrollIntoView({ block: "center" });
+      tile?.focus({ preventScroll: true });
+    });
+  };
+
+  const save = (): Board => {
+    if (!draft) return state;
+    const action: Action = { type: "edit", id: draft.id, text: draft.text, question: draft.question };
+    const next = boardReducer(state, action) as Board;
+    dispatch(action);
+    setDraft(null);
+    return next;
+  };
+
+  const saveAndCheck = () => {
+    if (!draft) return;
+    const { id } = draft;
+    const view = viewBoard(save()).cards.find((entry) => entry.card.id === id);
+    setSpoken(view?.finding ? `${view.finding.level === "review" ? "Needs review" : "Check this"}. ${view.finding.reason}` : "Card saved.");
+    if (view?.finding && narrow) setChecking(id);
+    else requestAnimationFrame(() => document.getElementById(`tile-${id}`)?.focus({ preventScroll: true }));
+  };
+
+  const copy = async (kind: CopyKind) => {
+    // An edit still being typed is checked first, so it can never slip into the copy unmarked.
+    const current = viewBoard(save());
+    const blocks = copyBlocks(kind, current);
+    const option = copyOptions(current).find((entry) => entry.kind === kind);
+    const ok = await writeClipboard(blocksToText(blocks));
+    setSheet(null);
+    setResult({ kind, ok, blocks, title: option?.title ?? "", about: option?.done ?? "" });
+  };
+
+  const openCopy = () => {
+    save();
+    setSheet("copy");
+  };
+
+  const pick = (view: SentenceView) => {
+    setFocus({ sentence: view.sentence.id });
+    setSheet(null);
+    const first = view.cards[0];
+    if (first) requestAnimationFrame(() => document.getElementById(`tile-${first.card.id}`)?.scrollIntoView({ block: narrow ? "center" : "nearest" }));
+  };
+
+  const columns: { key: Column; name: string; about: string; empty: string }[] = [
+    { key: "confirmed", name: "Confirmed", about: `${voice.subject} asked for it. Work goes on your checklist.`, empty: "Nothing is settled yet. Start with the questions." },
+    { key: "provides", name: voice.provides, about: `${voice.possessiveStart} job, not yours.`, empty: `${voice.subject} hasn’t offered to supply anything.` },
+    { key: "ask", name: voice.ask, about: "Settle these before you quote.", empty: "No open questions." },
+    { key: "excluded", name: "Not included", about: `${voice.subject} ruled it out.`, empty: "Nothing has been ruled out." },
+  ];
+
+  const editingView = draft && board.cards.find((view) => view.card.id === draft.id);
+  const checkingView = checking ? board.cards.find((view) => view.card.id === checking && view.finding) : null;
+  const options = copyOptions(board);
+  const flagged = board.cards.filter((view) => view.finding).length;
+  const ideas = board.cards.filter((view) => view.label === "proposed").length;
+  const messageTitle = `${voice.possessiveStart} message`;
+  const list = <MessageList board={board} message={state.review.message} marks={marks} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} />;
+  const { notice } = state;
+
+  return (
+    <div className="app app-board">
+      <header className="topbar">
+        <span className="logo" aria-hidden="true">B</span>
+        <span className="brand">BriefReady</span>
+        <span className="divider" />
+        {renaming === null ? (
+          <div className="project">
+            <h1><button type="button" onClick={() => setRenaming(state.client ?? "")} title="Change the client’s name">{voice.project}</button></h1>
+            <p className="project-sub">{draft ? `${plural(board.cards.length, "card")}. Editing 1.` : summary(board)}</p>
+          </div>
+        ) : (
+          <form
+            className="rename"
+            onSubmit={(event) => {
+              event.preventDefault();
+              dispatch({ type: "rename", name: renaming });
+              setRenaming(null);
+            }}
+          >
+            <label htmlFor="client-name">Client’s name</label>
+            <input id="client-name" autoFocus maxLength={40} value={renaming} onChange={(event) => setRenaming(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setRenaming(null)} />
+            <button type="submit" className="button soft small">Save</button>
+          </form>
+        )}
+        <div className="actions">
+          <button type="button" className="button ghost small" onClick={onNew}>New brief</button>
+          <button type="button" className="button soft wide-only" onClick={() => copy("questions")} disabled={!board.questions.length}>Copy questions</button>
+          <button type="button" ref={copyButton} className="button primary wide-only" onClick={openCopy} aria-haspopup="dialog">
+            Copy
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <div className={`message-row narrow-only${board.waiting ? " message-row-waiting" : ""}`}>
+        <p>{board.waiting ? `${plural(board.waiting, "sentence")} of ${voice.possessive} message ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : `${messageTitle}: every sentence is used.`}</p>
+        <button type="button" className={`button small ${board.waiting ? "soft" : "ghost"}`} onClick={() => setSheet("message")}>{board.waiting ? "Review" : "View"}</button>
+      </div>
+      <nav className="jump narrow-only" aria-label="Jump to a group">
+        {columns.map((column) => (
+          <a key={column.key} href={`#column-${column.key}`}><i className={`dot dot-${column.key}`} />{column.name}<span className="count-pill">{board.columns[column.key].length}</span></a>
+        ))}
+      </nav>
+
+      <div className="workspace">
+        {!narrow && (
+          <aside className="message" aria-label={messageTitle}>
+            <h2>{messageTitle}</h2>
+            <p className="hint">The original message, untouched. Each sentence shows where it went.</p>
+            {list}
+          </aside>
+        )}
+        <main className="board">
+          <p className="visually-hidden" role="status">{spoken}</p>
+          <div role="status">
+            {notice && (
+              <div className={`notice notice-${notice.tone}`}>
+                <Tick />
+                <p>{notice.text}</p>
+                <div className="row">
+                  {notice.cardId && narrow && <button type="button" className="button soft small" onClick={() => showCard(notice.cardId!)}>Show the card</button>}
+                  {notice.offerQuestions && <button type="button" className="button soft small" onClick={() => copy("questions")}>Copy questions</button>}
+                  {notice.undo && <button type="button" className="button soft small" onClick={() => dispatch({ type: "undoLast" })}>Undo</button>}
+                  <button type="button" className="button ghost small" onClick={() => dispatch({ type: "dismiss" })}>Dismiss</button>
+                </div>
+              </div>
+            )}
+          </div>
+          {narrow && board.context.length > 0 && (
+            <section className="context-card" aria-label="Project context">
+              <p className="context-title">Project context</p>
+              {board.context.map((entry) => (
+                <div key={entry.clauseId}>
+                  <p className="context-line">{entry.line}</p>
+                  {entry.line !== entry.quote && <p className="quote">“{entry.quote}”</p>}
+                </div>
+              ))}
+              <p className="went">Background only. Not a task, not on the checklist.</p>
+            </section>
+          )}
+          <div className="columns">
+            {columns.map((column) => (
+              <section
+                key={column.key}
+                id={`column-${column.key}`}
+                className={`column${dragging && over === column.key ? " column-over" : ""}`}
+                aria-labelledby={`title-${column.key}`}
+                onDragOver={(event) => {
+                  if (!dragging) return;
+                  event.preventDefault();
+                  setOver(column.key);
+                }}
+                onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setOver(null)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (dragging) dispatch({ type: "move", id: dragging, to: column.key });
+                  setDragging(null);
+                  setOver(null);
+                }}
+              >
+                <h2 id={`title-${column.key}`}><i className={`dot dot-${column.key}`} />{column.name}<span className="count-pill">{board.columns[column.key].length}</span></h2>
+                <p className="hint">{column.about}</p>
+                {board.columns[column.key].length ? (
+                  <ul className="cards">
+                    {board.columns[column.key].map((view) => (
+                      <CardTile
+                        key={view.card.id}
+                        view={view}
+                        board={board}
+                        state={state}
+                        dispatch={dispatch}
+                        draft={narrow ? null : draft}
+                        setDraft={setDraft}
+                        onSave={saveAndCheck}
+                        onEdit={(entry) => {
+                          if (draft) save();
+                          setFocus({ card: entry.card.id });
+                          setDraft({ id: entry.card.id, text: entry.title, question: entry.question ?? "" });
+                        }}
+                        onShowQuote={(entry) => {
+                          setFocus({ card: entry.card.id });
+                          if (narrow) setSheet("message");
+                        }}
+                        onCopyLine={writeClipboard}
+                        lit={lit(view)}
+                        setDragging={setDragging}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="empty">{column.empty}</p>
+                )}
+              </section>
+            ))}
+          </div>
+        </main>
+      </div>
+
+      <div className="copybar narrow-only">
+        <button type="button" className="button soft" onClick={() => copy("questions")} disabled={!board.questions.length}>Copy questions</button>
+        <button type="button" className="button primary" onClick={openCopy} aria-haspopup="dialog">Copy</button>
+      </div>
+
+      {narrow && sheet === "message" && (
+        <Sheet title={messageTitle} onClose={() => setSheet(null)} action={<button type="button" className="button ghost small" onClick={() => setSheet(null)}>Close</button>}>{list}</Sheet>
+      )}
+      {narrow && draft && editingView && (
+        <Sheet title="Edit card" onClose={() => setDraft(null)}>
+          <Tag view={editingView} />
+          <EditFields view={editingView} board={board} draft={draft} setDraft={setDraft} onSave={saveAndCheck} onCancel={() => setDraft(null)} />
+        </Sheet>
+      )}
+      {checkingView && (
+        <Sheet title="Check this edit" onClose={() => setChecking(null)}>
+          <div className={`card card-${checkingView.label}`}>
+            <Tag view={checkingView} />
+            <h3>{checkingView.title}</h3>
+            <p className="quote">{checkingView.quotes.length ? `${voice.wrote} ${checkingView.quotes.map((quote) => `“${quote}”`).join(" and ")}` : voice.notMentioned}</p>
+            <p className="warning">{checkingView.finding?.reason}</p>
+          </div>
+          <WaysOut view={checkingView} board={board} dispatch={dispatch} onDone={() => { setChecking(null); window.scrollTo({ top: 0 }); }} />
+        </Sheet>
+      )}
+      {sheet === "copy" && (
+        <Sheet title={narrow ? "Copy" : `Copy for your quote or for ${voice.inline}`} kind="menu" onClose={() => setSheet(null)}>
+          <div className="options">
+            {options.map((option) => (
+              <button key={option.kind} type="button" className="option" disabled={option.empty} onClick={() => copy(option.kind)}>
+                <strong>{option.title}</strong>
+                <span>{option.about}</span>
+              </button>
+            ))}
+          </div>
+          {flagged > 0 && <p className="menu-note menu-note-review">{plural(flagged, "card")} {flagged === 1 ? "needs review. It copies" : "need review. They copy"} with a warning label, never as confirmed.</p>}
+          {ideas > 0 && <p className="menu-note menu-note-idea">{plural(ideas, "card")} {ideas === 1 ? "is your idea. It copies" : "are your ideas. They copy"} as [Proposed by us], never as {voice.possessive} request.</p>}
+          {board.waiting > 0 && <p className="menu-note">{plural(board.waiting, "sentence")} of {voice.possessive} message {board.waiting === 1 ? "isn’t used yet, so it" : "aren’t used yet, so they"} won’t be in the copy.</p>}
+          <button type="button" className="button ghost narrow-only" onClick={() => setSheet(null)}>Cancel</button>
+        </Sheet>
+      )}
+      {result && (
+        <Sheet
+          title={result.ok ? `${result.title} copied` : `Copy ${result.title.toLowerCase()} yourself`}
+          copied={result.ok}
+          onClose={() => {
+            setResult(null);
+            copyButton.current?.focus();
+          }}
+        >
+          <p className="hint">{result.ok ? result.about : "Your browser blocked copying. The text is selected below, so press Ctrl+C, or Cmd+C on a Mac."}</p>
+          {result.ok ? (
+            <div className="preview" tabIndex={0} role="region" aria-label="What you copied">
+              {result.blocks.map((block, index) => (
+                <div key={index}>
+                  {block.heading && <h3>{block.heading}</h3>}
+                  {block.lines.map((line, at) => <p key={at}>{line}</p>)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <textarea className="preview" readOnly rows={12} aria-label="Text to copy" value={blocksToText(result.blocks)} ref={(field) => { field?.focus(); field?.select(); }} />
+          )}
+          <div className="row row-end">
+            <button type="button" className="button primary" onClick={() => { setResult(null); copyButton.current?.focus(); }}>Done</button>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}
