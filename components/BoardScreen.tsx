@@ -35,7 +35,7 @@ function summary(board: BoardView): string {
   if (review) return `${cards}. ${review} ${review === 1 ? "needs" : "need"} review.`;
   const ideas = board.cards.filter((view) => view.label === "proposed").length;
   if (ideas) return `${cards}. ${ideas} ${ideas === 1 ? "is your idea" : "are your ideas"}.`;
-  if (board.waiting) return `${cards}. ${plural(board.waiting, "sentence")} not used yet.`;
+  if (board.waiting) return `${cards}. ${plural(board.waiting, "sentence")} unused.`;
   return board.context.length ? `${cards} and project context` : cards;
 }
 

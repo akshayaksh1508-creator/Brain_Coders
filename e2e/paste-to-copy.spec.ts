@@ -154,12 +154,13 @@ test("nothing is sent anywhere and nothing scrolls sideways", async ({ page }) =
   const outside: string[] = [];
   page.on("request", (request) => !request.url().startsWith("http://localhost:3100") && outside.push(request.url()));
   page.on("request", (request) => request.method() !== "GET" && outside.push(request.url()));
-  const widths = isPhone(page) ? [320, 375, 430, 768] : [900, 1024, 1240, 1440, 1920];
+  const widths = isPhone(page) ? [320, 375, 430, 768] : [900, 1024, 1240, 1366, 1440, 1920];
   await sort(page, `${KILN} We need ${"averyveryverylongpagename".repeat(5)} page.`);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator("li.card")).toHaveCount(9);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const wide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".message, .board, .column, .card")].filter((part) => part.scrollWidth > part.clientWidth).map((part) => part.className || "page"));
+    expect(wide, `too wide at ${width}px`).toEqual([]);
   }
   expect(outside).toEqual([]);
 });

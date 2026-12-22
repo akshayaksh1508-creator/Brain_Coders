@@ -79,4 +79,4 @@ npm run test:e2e    # desktop and phone, in an installed copy of Chrome
 
 ## Built with
 
-Next.js, React and TypeScript. Tested with Vitest and Playwright. The typeface is Nunito, from Fontsource, under the SIL Open Font License. All example messages are fictional.
+Next.js, React and TypeScript. Tested with Vitest and Playwright. The typeface is Public Sans, from Fontsource, under the SIL Open Font License. All example messages are fictional.
