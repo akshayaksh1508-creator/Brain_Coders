@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type Dispatch } from "react";
 import type { Action, Board, BoardView, CardView } from "@/lib/board";
-import { copyLine, LABEL } from "@/lib/copy";
+import { copyLine } from "@/lib/copy";
 import type { Column } from "@/lib/types";
 
 export interface Draft {
@@ -11,8 +11,8 @@ export interface Draft {
   question: string;
 }
 
-export function Tag({ view }: { view: Pick<CardView, "label"> }) {
-  return <span className={`tag tag-${view.label}`}>{LABEL[view.label]}</span>;
+export function Tag({ view }: { view: Pick<CardView, "tag"> }) {
+  return view.tag && <span className={`tag tag-${view.tag.tone}`}>{view.tag.text}</span>;
 }
 
 function Quotes({ view, board, onShow }: { view: CardView; board: BoardView; onShow?: () => void }) {
@@ -120,7 +120,7 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
       onDragEnd={() => setDragging(null)}
     >
       <div className="card-top">
-        <Tag view={view} />
+        {view.tag || editing ? <Tag view={view} /> : <h3>{view.title}</h3>}
         {!editing && (
           <span className="card-tools">
             <button type="button" className="link" onClick={() => onEdit(view)} aria-label={`Edit ${view.title}`}>Edit</button>
@@ -134,7 +134,7 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
         <EditFields view={view} board={board} draft={draft} setDraft={setDraft} onSave={onSave} onCancel={() => setDraft(null)} />
       ) : (
         <>
-          <h3>{view.title}</h3>
+          {view.tag && <h3>{view.title}</h3>}
           <Quotes view={view} board={board} onShow={() => onShowQuote(view)} />
           {view.finding && <p className="warning">{view.finding.reason}</p>}
           {view.finding && <WaysOut view={view} board={board} dispatch={dispatch} />}

@@ -9,16 +9,40 @@ import { MessageList } from "./MessagePanel";
 import { Sheet, Tick } from "./Sheet";
 
 const NARROW = "(max-width: 899px)";
-const useNarrow = () =>
+/** Below this there is no room for four columns, so the questions lead. */
+const COMPACT = "(max-width: 1239px)";
+const useMedia = (media: string) =>
   useSyncExternalStore(
     (notify) => {
-      const query = window.matchMedia(NARROW);
+      const query = window.matchMedia(media);
       query.addEventListener("change", notify);
       return () => query.removeEventListener("change", notify);
     },
-    () => window.matchMedia(NARROW).matches,
+    () => window.matchMedia(media).matches,
     () => false,
   );
+
+/** The group being read, so its shortcut can stand out. */
+function useCurrentGroup(groups: Column[], active: boolean): [Column, (group: Column) => void] {
+  const [current, setCurrent] = useState<Column>(groups[0]);
+  const chosen = useRef<Column | null>(null);
+  const order = groups.join();
+  useEffect(() => {
+    if (!active) return;
+    const read = () => {
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const top = (order.split(",") as Column[]).find((group) => (document.getElementById(`column-${group}`)?.getBoundingClientRect().bottom ?? 0) > 180);
+      setCurrent((atEnd && window.scrollY > 0 && chosen.current) || top || groups[0]);
+    };
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    return () => window.removeEventListener("scroll", read);
+  }, [active, order, groups]);
+  return [current, (group) => { chosen.current = group; setCurrent(group); }];
+}
+
+const WIDE_ORDER: Column[] = ["confirmed", "provides", "ask", "excluded"];
+const COMPACT_ORDER: Column[] = ["ask", "confirmed", "provides", "excluded"];
 
 async function writeClipboard(text: string): Promise<boolean> {
   try {
@@ -29,14 +53,14 @@ async function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
-function summary(board: BoardView): string {
+function summary(board: BoardView, short: boolean): string {
   const cards = plural(board.cards.length, "card");
   const review = board.cards.filter((view) => view.finding).length;
   if (review) return `${cards}. ${review} ${review === 1 ? "needs" : "need"} review.`;
   const ideas = board.cards.filter((view) => view.label === "proposed").length;
   if (ideas) return `${cards}. ${ideas} ${ideas === 1 ? "is your idea" : "are your ideas"}.`;
-  if (board.waiting) return `${cards}. ${plural(board.waiting, "sentence")} unused.`;
-  return board.context.length ? `${cards} and project context` : cards;
+  if (board.waiting) return `${cards}. ${short ? board.waiting : plural(board.waiting, "sentence")} not used yet.`;
+  return `${cards}. Every sentence is sorted.`;
 }
 
 interface Props {
@@ -48,7 +72,9 @@ interface Props {
 export function BoardScreen({ state, dispatch, onNew }: Props) {
   const board = useMemo(() => viewBoard(state), [state]);
   const { voice } = board;
-  const narrow = useNarrow();
+  const narrow = useMedia(NARROW);
+  const order = useMedia(COMPACT) ? COMPACT_ORDER : WIDE_ORDER;
+  const [current, setCurrent] = useCurrentGroup(order, narrow);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"copy" | "message" | null>(null);
@@ -116,12 +142,14 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
     if (first) requestAnimationFrame(() => document.getElementById(`tile-${first.card.id}`)?.scrollIntoView({ block: narrow ? "center" : "nearest" }));
   };
 
-  const columns: { key: Column; name: string; about: string; empty: string }[] = [
-    { key: "confirmed", name: "Confirmed", about: `${voice.subject} asked for it. Goes on your checklist.`, empty: "Nothing is settled yet. Start with the questions." },
-    { key: "provides", name: voice.provides, about: `${voice.possessiveStart} job, not yours.`, empty: `${voice.subject} hasn’t offered to supply anything.` },
+  const groups: { key: Column; name: string; about: string; empty: string }[] = [
+    { key: "confirmed", name: "Confirmed", about: `${voice.subject} asked for it.`, empty: "Nothing is settled yet. Start with the questions." },
+    { key: "provides", name: voice.provides, about: "Not yours to make.", empty: `${voice.subject} hasn’t offered to supply anything.` },
     { key: "ask", name: voice.ask, about: "Settle these before you quote.", empty: "No open questions." },
     { key: "excluded", name: "Not included", about: `${voice.subject} ruled it out.`, empty: "Nothing has been ruled out." },
   ];
+
+  const columns = order.map((key) => groups.find((group) => group.key === key)!);
 
   const editingView = draft && board.cards.find((view) => view.card.id === draft.id);
   const checkingView = checking ? board.cards.find((view) => view.card.id === checking && view.finding) : null;
@@ -141,7 +169,7 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
         {renaming === null ? (
           <div className="project">
             <h1><button type="button" onClick={() => setRenaming(state.client ?? "")} title="Change the client’s name">{voice.project}</button></h1>
-            <p className="project-sub">{draft ? `${plural(board.cards.length, "card")}. Editing 1.` : summary(board)}</p>
+            <p className="project-sub">{draft ? `${plural(board.cards.length, "card")}. Editing 1.` : summary(board, narrow)}</p>
           </div>
         ) : (
           <form
@@ -168,12 +196,12 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
       </header>
 
       <div className={`message-row narrow-only${board.waiting ? " message-row-waiting" : ""}`}>
-        <p>{board.waiting ? `${plural(board.waiting, "sentence")} of ${voice.possessive} message ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : `${messageTitle}: every sentence is used.`}</p>
+        <p>{board.waiting ? `${plural(board.waiting, "sentence")} ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : "Every sentence is sorted."}</p>
         <button type="button" className={`button small ${board.waiting ? "soft" : "ghost"}`} onClick={() => setSheet("message")}>{board.waiting ? "Review" : "View"}</button>
       </div>
       <nav className="jump narrow-only" aria-label="Jump to a group">
         {columns.map((column) => (
-          <a key={column.key} href={`#column-${column.key}`}><i className={`dot dot-${column.key}`} />{column.name}<span className="count-pill">{board.columns[column.key].length}</span></a>
+          <a key={column.key} href={`#column-${column.key}`} aria-current={current === column.key ? "true" : undefined} onClick={() => setCurrent(column.key)}><i className={`dot dot-${column.key}`} />{column.name}<span className="count-pill">{board.columns[column.key].length}</span></a>
         ))}
       </nav>
 
@@ -181,7 +209,7 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
         {!narrow && (
           <aside className="message" aria-label={messageTitle}>
             <h2>{messageTitle}</h2>
-            <p className="hint">The original message, untouched. Each sentence shows where it went.</p>
+            <p className="hint">Exactly as sent. Each underline matches its column.</p>
             {list}
           </aside>
         )}
@@ -218,7 +246,7 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
               <section
                 key={column.key}
                 id={`column-${column.key}`}
-                className={`column${dragging && over === column.key ? " column-over" : ""}`}
+                className={`column column-${column.key}${dragging && over === column.key ? " column-over" : ""}`}
                 aria-labelledby={`title-${column.key}`}
                 onDragOver={(event) => {
                   if (!dragging) return;

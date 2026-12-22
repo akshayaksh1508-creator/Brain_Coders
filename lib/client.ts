@@ -39,6 +39,7 @@ export function voice(name: string | null) {
     wrote: `${name ?? "The client"} wrote`,
     provides: `${name ?? "Client"} provides`,
     ask: `Ask ${name ?? "client"}`,
+    job: `${possessive ?? "Client’s"} job`,
     project: name ? `${name} website` : "Client website",
     notMentioned: `Not in ${possessive ?? "the client’s"} message`,
   };

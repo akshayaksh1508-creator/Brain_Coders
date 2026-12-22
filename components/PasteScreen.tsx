@@ -61,7 +61,7 @@ export function PasteScreen({ message, onChange, onSort }: Props) {
           <button
             key={sample.name}
             type="button"
-            className="button ghost small"
+            className="button outline small"
             onClick={() => {
               onChange(sample.text);
               field.current?.focus();

@@ -73,11 +73,31 @@ test("an unused sentence stays visible and can be added", async ({ page }) => {
   await sort(page, KILN);
   if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
   await expect(page.getByText("Not used yet. It’s background, not a task.")).toBeVisible();
-  await page.getByRole("button", { name: "Add as project context" }).click();
+  await page.getByRole("button", { name: "Add as context" }).click();
   await expect(page.getByText("Kiln is a new pottery studio.").first()).toBeVisible();
   if (isPhone(page)) await page.getByRole("button", { name: "Close" }).click();
   expect(await copy(page, "Brief")).toContain("[Project context] Kiln is a new pottery studio.");
   expect(await copy(page, "Checklist")).not.toContain("pottery");
+});
+
+test("questions lead when there is no room for four columns", async ({ page }) => {
+  await sort(page, KILN);
+  const names = () => page.locator(".column h2").allInnerTexts().then((all) => all.map((text) => text.replace(/\s*\d+$/, "")));
+  if (!isPhone(page)) {
+    expect(await names()).toEqual(["Confirmed", "Kiln provides", "Ask Kiln", "Not included"]);
+    await page.setViewportSize({ width: 1024, height: 768 });
+  }
+  await expect.poll(names).toEqual(["Ask Kiln", "Confirmed", "Kiln provides", "Not included"]);
+});
+
+test("the folded list shows where each sentence went", async ({ page }) => {
+  await sort(page, KILN);
+  if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
+  const row = page.getByRole("button", { name: /We need a class timetable and a gallery.*Confirmed: Class timetable page, Gallery page/ });
+  await expect(row).toBeHidden();
+  await page.getByText("Where each sentence went").click();
+  await row.click();
+  await expect(page.locator("li.card-lit")).toHaveCount(2);
 });
 
 test("every card shows the client’s words or says there are none", async ({ page }) => {

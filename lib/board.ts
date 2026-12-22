@@ -1,5 +1,6 @@
 import { checkEdit, checkMove, cleanDraft } from "./check";
 import { contextLine, voice, type Voice } from "./client";
+import { LABEL } from "./copy";
 import { QUESTION_LIMIT, reviewMessage } from "./review";
 import { lowerFirst, slice, upperFirst } from "./text";
 import type { Card, Clause, Column, Finding, Label, Review, Sentence, UnusedReason } from "./types";
@@ -58,10 +59,17 @@ export const newBoard = (message: string): Board => {
   return { review, client: review.client, person: review.person, changes: {}, added: [], removed: [], context: [], blocked: null, notice: null, before: null };
 };
 
+export interface Tag {
+  tone: Label | "job" | "limit";
+  text: string;
+}
+
 export interface CardView {
   card: Card;
   title: string;
   label: Label;
+  /** Shown only when it says more than the column heading does. */
+  tag: Tag | null;
   column: Column;
   finding: Finding | null;
   quotes: string[];
@@ -96,6 +104,15 @@ export interface BoardView {
   waiting: number;
 }
 
+function tagFor(card: Card, label: Label, words: Voice): Tag | null {
+  if (label === "exclusion") return null;
+  if (label !== "confirmed") return { tone: label, text: LABEL[label] };
+  if (card.home === "provides") return { tone: "job", text: words.job };
+  if (card.topic === "budget") return { tone: "limit", text: "Limit, not a task" };
+  if (card.topic === "deadline") return { tone: "limit", text: "Date, not a task" };
+  return null;
+}
+
 const allCards = (board: Board) => [...board.review.cards, ...board.added];
 const findCard = (board: Board, id: string) => allCards(board).find((card) => card.id === id);
 
@@ -119,9 +136,9 @@ export function viewBoard(board: Board): BoardView {
       const column: Column = change.toAsk ? "ask" : card.home;
       const quotes = card.evidence.map((span) => slice(review.message, span));
       return {
-        card, title, label, column, quotes,
+        card, title, label, column, quotes, tag: tagFor(card, label, words),
         finding: label === "review" || label === "check" ? finding : null,
-        note: card.home === "provides" && !change.toAsk && !finding ? `${upperFirst(words.possessive)} job, not yours` : card.note,
+        note: card.note,
         question: column === "ask" ? change.question || card.question || `Just to confirm: is “${lowerFirst(card.title)}” right?` : undefined,
         number: null,
         asked: Boolean(change.asked) && !finding,

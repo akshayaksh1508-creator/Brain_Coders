@@ -45,6 +45,7 @@ Open http://localhost:3000. There are no keys, accounts or environment variables
 | Sort | `lib/review.ts` | Turns clauses into cards, merges repeats, spots contradictions, lists missing decisions and ranks up to seven questions. |
 | Check | `lib/check.ts` | Compares an edit or a move with the client's words, never with an earlier edit. |
 | Board | `lib/board.ts` | Holds the original, the cards and your changes. One function derives everything on screen. |
+| Trace | `lib/trace.ts` | Underlines each part of the original message in the colour of the column it went to. |
 | Copy | `lib/copy.ts` | Builds every copy format from that same view, so the preview and the clipboard match. |
 
 Two decisions matter most.

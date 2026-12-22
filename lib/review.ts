@@ -383,7 +383,7 @@ class Reader {
 
   private budget(budget: NonNullable<ReturnType<typeof budgetIn>>, evidence: Span[], hedge: string | null) {
     if (budget.firm && !hedge) {
-      this.add({ title: `Budget: ${budget.words}`, home: "confirmed", reading: "confirmed", evidence, rank: 0, topic: "budget", deliverable: false, note: "A limit to quote within, not a task" });
+      this.add({ title: `Budget: ${budget.words}`, home: "confirmed", reading: "confirmed", evidence, rank: 0, topic: "budget", deliverable: false });
       return;
     }
     const question = !budget.hasAmount
@@ -398,7 +398,7 @@ class Reader {
     const approximate = /\b(?:around|about|early|mid|late)\b/i.exec(deadline.words)?.[0];
     if (deadline.exact && !hedge && !asking && !approximate) {
       const words = deadline.words.replace(/^(?:for|on|due|in)\s+/i, "by ");
-      this.add({ title: `Launch ${/^(?:by|before|within|no|until)/i.test(words) ? lowerFirst(words) : `by ${words}`}`, home: "confirmed", reading: "confirmed", evidence, rank: 0, topic: "deadline", deliverable: false, note: "A date to plan around, not a task" });
+      this.add({ title: `Launch ${/^(?:by|before|within|no|until)/i.test(words) ? lowerFirst(words) : `by ${words}`}`, home: "confirmed", reading: "confirmed", evidence, rank: 0, topic: "deadline", deliverable: false });
       return;
     }
     const numeric = /\d{1,2}[/.]\d{1,2}\S*/.exec(deadline.words)?.[0];

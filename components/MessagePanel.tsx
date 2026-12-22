@@ -2,6 +2,7 @@
 
 import type { Dispatch } from "react";
 import type { Action, BoardView, CardView, SentenceView } from "@/lib/board";
+import { trace, type Piece } from "@/lib/trace";
 import type { Column, Span, UnusedReason } from "@/lib/types";
 
 const WHY: Record<UnusedReason, string> = {
@@ -11,29 +12,10 @@ const WHY: Record<UnusedReason, string> = {
   unread: "Not used yet. We couldn’t tell what this asks for, so check it yourself.",
 };
 
-function places(view: SentenceView, board: BoardView): string {
-  const names: Record<Column, string> = { confirmed: "Confirmed", provides: board.voice.provides, ask: board.voice.ask, excluded: "Not included" };
-  const title = (card: CardView) =>
-    card.title + (card.finding ? " (needs review)" : card.label === "proposed" ? " (your idea)" : card.asked ? ` (asked in question ${card.number})` : "");
-  return (Object.keys(names) as Column[])
-    .map((column) => ({ column, cards: view.cards.filter((card) => card.column === column) }))
-    .filter(({ cards }) => cards.length)
-    .map(({ column, cards }) => `${cards.length > 1 ? "Cards" : "Card"} in ${names[column]}: ${cards.map(title).join(", ")}`)
-    .join(". ");
-}
+const names = (board: BoardView): Record<Column, string> => ({ confirmed: "Confirmed", provides: board.voice.provides, ask: board.voice.ask, excluded: "Not included" });
 
-/** The untouched message with the words behind the selected card marked in place. */
-export function Original({ message, marks }: { message: string; marks: Span[] }) {
-  const parts: React.ReactNode[] = [];
-  let at = 0;
-  for (const span of [...marks].sort((a, b) => a.start - b.start)) {
-    if (span.start < at) continue;
-    parts.push(message.slice(at, span.start), <mark key={span.start}>{message.slice(span.start, span.end)}</mark>);
-    at = span.end;
-  }
-  parts.push(message.slice(at));
-  return <blockquote className="bubble">{parts}</blockquote>;
-}
+const cardName = (card: CardView) =>
+  card.title + (card.finding ? " (needs review)" : card.label === "proposed" ? " (your idea)" : card.asked ? ` (asked in question ${card.number})` : "");
 
 interface Props {
   board: BoardView;
@@ -44,56 +26,91 @@ interface Props {
   picked: string | null;
 }
 
+/** The untouched message. Underlines show where each part went and the picked words are marked. */
+function Original({ board, message, marks, onPick }: Pick<Props, "board" | "message" | "marks" | "onPick">) {
+  const place: Record<NonNullable<Piece["went"]>, string> = { ...names(board), unused: "Not used yet" };
+  return (
+    <blockquote className="bubble">
+      {trace(message, board, marks).map((piece, index) => {
+        if (!piece.went) return piece.marked ? <mark key={index}>{piece.text}</mark> : piece.text;
+        const Words = piece.marked ? "mark" : "span";
+        const view = board.sentences.find((entry) => entry.sentence.id === piece.sentenceId);
+        // The list below offers the same thing to a keyboard.
+        return <Words key={index} className={`went-${piece.went}`} title={place[piece.went]} onClick={view?.cards.length ? () => onPick(view) : undefined}>{piece.text}</Words>;
+      })}
+    </blockquote>
+  );
+}
+
 export function MessageList({ board, message, marks, dispatch, onPick, picked }: Props) {
+  const place = names(board);
+  const sorted = board.sentences.filter((view) => view.cards.length > 0);
+  const polite = board.sentences.flatMap((view) => view.unused.filter((entry) => entry.reason === "courtesy"));
+  const add = (clauseId: string) => () => dispatch({ type: "addContext", clauseId });
+
   return (
     <>
-      <Original message={message} marks={marks} />
-      <h3 className="list-title">Where each sentence went</h3>
-      <ul className="sentences">
-        {board.sentences.map((view) => {
-          const { sentence } = view;
-          const whole = view.unused.length === sentence.clauses.length;
-          const gone = view.removed.length > 0;
-          const quiet = whole && view.unused.every((entry) => entry.reason === "courtesy");
-          const waiting = (view.unused.length > 0 && !quiet) || (gone && !view.cards.length);
-          return (
-            <li key={sentence.id} className={`sentence${waiting ? " sentence-waiting" : ""}${view.context.length ? " sentence-context" : ""}${picked === sentence.id ? " sentence-picked" : ""}`}>
-              {view.context.length > 0 && <p className="context-title">Project context</p>}
-              {view.context.map((entry) => <p key={entry.clause.id} className="context-line">{entry.line}</p>)}
-              {view.cards.length ? (
-                <button type="button" className="sentence-text" onClick={() => onPick(view)} title="Show the cards from this sentence">“{view.text}”</button>
-              ) : (
-                <p className={view.context.length ? "quote" : "sentence-text"}>“{view.text}”</p>
-              )}
-              {view.cards.length > 0 && <p className="went">{places(view, board)}</p>}
-              {view.context.map((entry) => (
-                <p key={entry.clause.id} className="went">
-                  Background only. Not a task, not on the checklist.{" "}
-                  <button type="button" className="link" onClick={() => dispatch({ type: "removeContext", clauseId: entry.clause.id })}>Take out</button>
-                </p>
-              ))}
-              {view.unused.map((entry) => (
-                <div key={entry.clause.id} className="unused">
-                  {!whole && <p className="sentence-text">“{entry.text}”</p>}
-                  <p className={entry.reason === "courtesy" ? "went" : "why"}>{WHY[entry.reason]}</p>
-                  <div className="row">
-                    <button type="button" className="button soft small" onClick={() => dispatch({ type: "addContext", clauseId: entry.clause.id })}>Add as project context</button>
-                    {(entry.reason === "unread" || entry.reason === "background") && (
-                      <button type="button" className="button ghost small" onClick={() => dispatch({ type: "askAbout", clauseId: entry.clause.id })}>Ask about it</button>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {gone && (
-                <div className="unused">
-                  <p className="why">You took this off the board: {view.removed.map((card) => card.title).join(", ")}.</p>
-                  <button type="button" className="button soft small" onClick={() => dispatch({ type: "restore", ids: view.removed.map((card) => card.id) })}>Put it back</button>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <Original board={board} message={message} marks={marks} onPick={onPick} />
+      {board.sentences.map((view) => (
+        <div key={view.sentence.id} className="loose">
+          {view.context.map((entry) => (
+            <section key={entry.clause.id} className="context-card" aria-label="Project context">
+              <p className="context-title">Project context</p>
+              <p className="context-line">{entry.line}</p>
+              {entry.line !== entry.text && <p className="quote">“{entry.text}”</p>}
+              <p className="went">
+                Background only. Not a task, not on the checklist.{" "}
+                <button type="button" className="link" onClick={() => dispatch({ type: "removeContext", clauseId: entry.clause.id })}>Take out</button>
+              </p>
+            </section>
+          ))}
+          {view.unused.filter((entry) => entry.reason !== "courtesy").map((entry) => (
+            <div key={entry.clause.id} className="unused">
+              <p>“{entry.text}”</p>
+              <p className="why">{WHY[entry.reason]}</p>
+              <div className="row">
+                <button type="button" className="button soft small" onClick={add(entry.clause.id)}>Add as context</button>
+                {entry.reason !== "question" && <button type="button" className="button ghost small" onClick={() => dispatch({ type: "askAbout", clauseId: entry.clause.id })}>Ask about it</button>}
+              </div>
+            </div>
+          ))}
+          {view.removed.length > 0 && (
+            <div className="unused">
+              <p>“{view.text}”</p>
+              <p className="why">You took this off the board: {view.removed.map((card) => card.title).join(", ")}.</p>
+              <button type="button" className="button soft small" onClick={() => dispatch({ type: "restore", ids: view.removed.map((card) => card.id) })}>Put it back</button>
+            </div>
+          )}
+        </div>
+      ))}
+      {sorted.length + polite.length > 0 && (
+        <details className="places">
+          <summary>
+            Where each sentence went<span className="count-pill">{sorted.length + polite.length}</span>
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+          </summary>
+          <ul>
+            {sorted.map((view) => (
+              <li key={view.sentence.id}>
+                <button type="button" className={`place${picked === view.sentence.id ? " place-picked" : ""}`} onClick={() => onPick(view)} title="Show the cards from this sentence">
+                  <span>“{view.text}”</span>
+                  {(Object.keys(place) as Column[]).map((column) => {
+                    const cards = view.cards.filter((card) => card.column === column);
+                    return cards.length > 0 && <span key={column} className="went"><i className={`dot dot-${column}`} />{place[column]}: {cards.map(cardName).join(", ")}</span>;
+                  })}
+                </button>
+              </li>
+            ))}
+            {polite.map((entry) => (
+              <li key={entry.clause.id} className="place">
+                <span>“{entry.text}”</span>
+                <span className="went">{WHY.courtesy}</span>
+                <button type="button" className="link" onClick={add(entry.clause.id)}>Add as context</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
