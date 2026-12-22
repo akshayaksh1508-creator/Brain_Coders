@@ -252,14 +252,14 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
       return {
         ...patch(settle(board), card.id, { toAsk: action.to === "ask" && card.home !== "ask" }),
         notice: { tone: "plain", cardId: card.id, undo: true, text: `Moved “${card.title}” to ${names[action.to]}.${action.to === "ask" && card.deliverable ? " It’s off the checklist for now." : ""}` },
-        before: board,
+        before: { ...board, before: null },
       };
     }
     case "remove": {
       const card = findCard(board, action.id);
       if (!card) return board;
       return {
-        ...settle(board), removed: [...board.removed, card.id], before: board,
+        ...settle(board), removed: [...board.removed, card.id], before: { ...board, before: null },
         notice: { tone: "plain", undo: true, text: `Took “${card.title}” off the board.${card.evidence.length ? ` ${words.possessiveStart} words are still in the message list.` : ""}` },
       };
     }

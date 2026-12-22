@@ -1,0 +1,82 @@
+# BriefReady
+
+Paste a client's message and get a board that shows what they agreed to, what they will provide, what you still need to ask and what they ruled out. Edit it, then copy a brief, a checklist or a message full of questions.
+
+The point is to hand a brief to a teammate without accidentally promising extra work. If a client writes "we might take deposits later" and you shorten it to "Take deposits online", BriefReady says so and keeps it off the checklist.
+
+Built by Brain Coders for CodeWarriors India 2026.
+
+## Try it in a minute
+
+1. Paste any website request, or pick one of the made-up examples.
+2. Choose **Sort into a board**.
+3. Edit a card in the **Ask** column and remove the "might" or "maybe". Save it.
+4. Read the warning, then choose **Ask**, **Keep as our idea** or **Undo**.
+5. Choose **Copy**, then **Everything**. Paste it anywhere and look at the label on that line.
+
+Then try to make the brief promise more than the client asked for.
+
+## Run it
+
+You need Node.js 20.9 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. There are no keys, accounts or environment variables. To deploy, import the repository into Vercel and keep the defaults.
+
+## Rules it keeps
+
+- Every card shows the client's exact words, or says the message doesn't mention it.
+- Every sentence is accounted for. Unused ones stay visible and can be added back.
+- A flagged edit stays off the checklist until it is undone, asked about or kept as your own idea. Nothing in the app can approve work for the client.
+- The checklist holds only confirmed work for the freelancer. Background, dates, budgets, the client's own jobs and exclusions never appear on it.
+- Each line of a brief or checklist starts with its label, so it still makes sense when it is forwarded alone. Questions copy as a friendly message with no labels.
+- The message stays in the browser tab. The app makes no requests with it, and closing the tab clears it.
+
+## How it works
+
+| Step | File | What it does |
+| --- | --- | --- |
+| Split | `lib/text.ts` | Cuts the message into sentences and clauses and keeps the position of each in the original. Handles chat exports, bullets and headings. |
+| Detect | `lib/signals.ts` | Finds tentative words, negatives, dates and budgets. |
+| Sort | `lib/review.ts` | Turns clauses into cards, merges repeats, spots contradictions, lists missing decisions and ranks up to seven questions. |
+| Check | `lib/check.ts` | Compares an edit or a move with the client's words, never with an earlier edit. |
+| Board | `lib/board.ts` | Holds the original, the cards and your changes. One function derives everything on screen. |
+| Copy | `lib/copy.ts` | Builds every copy format from that same view, so the preview and the clipboard match. |
+
+Two decisions matter most.
+
+**Labels are worked out, not stored.** A card's label is recalculated from the client's words each time. No action sets a card to "Confirmed", so there is no path to approving something by mistake.
+
+**When in doubt, it holds back.** A clause it can't read is shown as unused. A tentative word applies to the whole clause around it. If two sentences disagree, both are quoted and the card becomes a question.
+
+## Tests
+
+```
+npm test            # rules, edits, copy and random-action checks
+npm run build
+npm run test:e2e    # desktop and phone, in an installed copy of Chrome
+```
+
+`tests/approval.test.ts` applies 400 random actions to each of nine messages and checks after every one that nothing new reached the checklist and every copied line kept its label.
+
+## Known limits
+
+- English website requests only, up to 4,000 characters.
+- It reads with written rules. Unusual phrasing may land under "Not used yet", where you can ask about it.
+- A question chosen for one feature may need rewording. Every question can be edited.
+- An edit that rephrases a line with new words can get a "Check this" warning even when the meaning is the same.
+- One brief at a time. Refreshing the page clears it.
+
+## Next
+
+1. **Let the client see the choice.** Show what a menu, a chat link and a checkout each involve, and bring back only the answer they pick.
+2. **Review a reply one decision at a time.** Match each part of the client's answer to a question and approve them separately.
+3. **Check the draft going out.** Compare a quote written elsewhere with the agreed facts and point to anything added, missing or reassigned.
+
+## Built with
+
+Next.js, React and TypeScript. Tested with Vitest and Playwright. The typeface is Nunito, from Fontsource, under the SIL Open Font License. All example messages are fictional.

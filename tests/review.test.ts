@@ -76,6 +76,15 @@ describe("sorting a message", () => {
     "Could we have a forum?",
     "We were thinking about a store locator.",
     "The usual pages please.",
+    "Actually 15 Jan is fine.",
+    "need it in 3 weeks lol budget like 500 bucks",
+    "Admissions open on 5 April so it has to be live before then.",
+    "Reviews shouldn’t show full names.",
+    "Remove the forum.",
+    "We need a merch shop. Merch can wait tho.",
+    "Reservations. Reservations might be by phone only.",
+    "Our business needs customers.",
+    "We haven’t got a domain yet.",
   ])("does not confirm work from: %s", (message) => expect(work(message)).toEqual([]));
 
   it.each([
@@ -87,12 +96,29 @@ describe("sorting a message", () => {
     ["We need a menu with photos and prices.", ["Menu with photos and prices"]],
     ["Customers should be able to order online.", ["Customers can order online"]],
     ["We want a website to sell candles.", ["Sell candles"]],
+    ["need tour dates, music player n merch shop", ["Tour dates", "Music player", "Merch shop"]],
+    ["Keep the blog but remove the forum.", ["Keep the blog"]],
+    ["Must have: About, Admissions and Contact.", ["About page", "Admissions", "Contact page"]],
+    ["We want customers to be able to track their orders.", ["Customers can track their orders"]],
+    ["Please build a website with home, about and contact pages, plus a blog.", ["Home page", "About page", "Contact page", "Blog page"]],
+    ["Website should have a donation option. Should be in Hindi and English.", ["Donation option", "In Hindi and English"]],
   ])("confirms the work in: %s", (message, expected) => expect(work(message)).toEqual(expected));
 
   it("treats a firm date and a loose one differently", () => {
     expect(titles("Launch by 14 February.", "confirmed")).toEqual(["Launch by 14 February"]);
     expect(titles("Launch in March.", "ask")).toContain("Launch date");
     expect(titles("Launch by 12/03.", "ask")).toContain("Launch date");
+  });
+
+  it("asks when the client changes their mind about a date", () => {
+    const card = reviewMessage("We need a menu. I need it by 10 Jan. Actually 15 Jan is fine.").cards.find((entry) => entry.topic === "deadline");
+    expect(card?.home).toBe("ask");
+    expect(card?.evidence).toHaveLength(2);
+  });
+
+  it("finds the budget next to the word, not the first number", () => {
+    expect(titles("need it in 3 weeks lol budget like 500 bucks", "ask")).toContain("Budget: like 500 bucks");
+    expect(titles("Budget is Rs. 40,000.", "confirmed")).toEqual(["Budget: Rs. 40,000"]);
   });
 
   it("never offers a question twice and never confirms without a quote", () => {

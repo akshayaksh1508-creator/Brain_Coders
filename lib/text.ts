@@ -26,6 +26,13 @@ const CHAT_PREFIX =
 const BULLET = /^\s*(?:[-*\u2022\u00B7\u25AA\u25CF>]+|\(?\d{1,2}[.)](?=\s)|\(?[a-h]\))\s*/i;
 const ABBREVIATION = /(?:^|[\s(])(?:rs|no|mr|mrs|ms|dr|st|approx|vs|e\.g|i\.e|eg|ie|inc|ltd|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|a\.m|p\.m)$/i;
 
+/** "10 Jan. Actually" ends a sentence. "Rs. 40", "Dr. Rao" and "No. 5" do not. */
+function isAbbreviation(before: string, after: string): boolean {
+  if (!ABBREVIATION.test(before)) return false;
+  if (/(?:^|[\s(])no$/i.test(before)) return /^\s*\d/.test(after);
+  return /(?:^|[\s(])(?:rs|mr|mrs|ms|dr|st|vs|e\.g|i\.e|eg|ie)$/i.test(before) || !/^\s*[A-Z]/.test(after);
+}
+
 export function chatSender(message: string): string | null {
   for (const line of message.split("\n")) {
     const match = CHAT_PREFIX.exec(plain(line));
@@ -73,7 +80,7 @@ function sentencesIn(text: string, line: Line): Span[] {
     while (end < line.end && /[.!?)"']/.test(text[end])) end++;
     const atEnd = end >= line.end;
     if (!atEnd && !/\s/.test(text[end])) continue;
-    if (text[i] === "." && end === i + 1 && !atEnd && ABBREVIATION.test(text.slice(from, i))) continue;
+    if (text[i] === "." && end === i + 1 && !atEnd && isAbbreviation(text.slice(from, i), text.slice(end, line.end))) continue;
     const span = trim(text, from, end);
     if (span) found.push(span);
     from = end;
@@ -96,20 +103,20 @@ const CLAUSE_START = new RegExp(
       "(?:no|not|don't|do not|without|never|skip)\\b",
       "(?:just|only)\\b",
       "(?:(?:our|my|the|total) )?(?:budget|deadline)\\b",
-      "(?:please|build|add|create|make|design|include|set up|write|keep|use)\\b",
+      "(?:please|build|add|create|make|design|include|set up|write|keep|use|remove|drop|scrap|ditch|get rid of)\\b",
       `(?:(?:my|our|the|your|all|some|any) )?(?:(?!(?:and|or|but|with|for|to|that|which|who|where|when|if)\\b)[a-z0-9'/-]+ ){1,3}(?:${VERBISH})\\b`,
     ].join("|") +
     ")",
   "i",
 );
 const SEPARATOR =
-  /\s*[,;:]\s+(?:(?:and|but|so|also|then|though|although|while|plus)\s+)?|\s+(?:and|but|though|although|while|plus)\s+|\s+-+\s+/gi;
+  /\s*[,;:]\s+(?:(?:and|but|so|also|then|though|although|while|plus)\s+)?|\s+(?:and|but|so|though|although|while|plus)\s+|\s+-+\s+/gi;
 /** Words that add doubt or timing but name nothing, as in "but not at launch". */
 const EMPTY_WORDS = new Set(
   ("a an the and but or so also then though although while plus we i it that this they them you is are be was will would can could " +
     "may might maybe perhaps possibly probably potentially eventually ideally hopefully later soon now yet still just only not no never " +
     "don't isn't doesn't won't can't if possible at for in on of to launch first start future urgent essential please really too either " +
-    "wait come after day point some hi hello hey thanks sure need needed want do one ok okay ").split(" "),
+    "wait come after day point some hi hello hey thanks sure need needed want do one ok okay tho lol u me ").split(" "),
 );
 
 const namesNothing = (text: string) =>

@@ -20,13 +20,13 @@ const VAGUE_OBJECT = /\b(?:something|stuff|things|the usual|usual|the standard|s
 const WEBSITE = /\b(?:web ?site|site|web ?page|online presence|web presence)\b/i;
 
 const REQUEST =
-  /(?:^|[,;!.]\s*)(?:(?:and|also|just|so|really) )*(?:needs?|wants?|require|looking for|would like|after)\s+|\b(?:we|i|they|the client)(?:(?:'d| would) (?:also |really |just )*(?:like|love|want|prefer)|(?:'ll| will)? ?(?:(?:also|really|definitely|just|only|still|basically|mainly|obviously) )*(?:need|want|require|are after|am after|are looking for|am looking for|must have|have to have|expect)|'(?:re|m) (?:after|looking for|looking to (?:have|get|build)))\s+/i;
+  /(?:^|[,;!.]\s*)(?:(?:and|also|just|so|really) )*(?:needs?|wants?|require|looking for|would like|after|must[- ]haves?:?)\s+|\b(?:we|i|they|the client)(?:(?:'d| would) (?:also |really |just )*(?:like|love|want|prefer)|(?:'ll| will)? ?(?:(?:also|really|definitely|just|only|still|basically|mainly|obviously) )*(?:need|want|require|are after|am after|are looking for|am looking for|must have|have to have|expect)|'(?:re|m) (?:after|looking for|looking to (?:have|get|build)))\s+/i;
 const SITE_MUST =
-  /^(?:(?:and|also|but|so|then) )*(?:it|this|(?:the |our |my )?(?:new )?(?:site|website|app|web ?page))(?:'ll| will)? (?:(?:also|really|just) )?(?:must|should|needs? to|need|needs|has to|have to|will need to|will need)\s+/i;
+  /^(?:(?:and|also|but|so|then) )*(?:it|this|(?:the |our |my )?(?:new )?(?:site|website|app|web ?page))(?:'ll| will)? (?:(?:also|really|just) )?(?:must|should|needs? to|need|needs|has to|have to|will need to|will need)\s+|^(?:must|should|needs to|has to)\s+(?:also )?/i;
 const BUILD_VERB = "build|make|add|create|design|include|set up|put(?: in)?|write|develop|show|integrate|connect|link|display|redo|redesign|replace|move|migrate|translate|install|provide|give us|use|keep";
 const IMPERATIVE = new RegExp(`^(?:(?:and|also|then|just|so) )*(?:please |kindly |pls |plz )*(?:also )?(?:${BUILD_VERB})\\s+`, "i");
 const ASK_YOU = new RegExp(
-  `\\b(?:(?:can|could|would|will) you|we(?:'d)? (?:need|want|like) you to|you(?:'ll| will)? (?:need to|should|must|have to)|you will|you'll)\\s+(?:please |also |just )*(?=(?:${BUILD_VERB}|take|shoot|sort|handle|do)\\b)`,
+  `\\b(?:(?:can|could|would|will) (?:you|u)|we(?:'d)? (?:need|want|like) you to|you(?:'ll| will)? (?:need to|should|must|have to)|you will|you'll)\\s+(?:please |also |just )*(?=(?:${BUILD_VERB}|take|shoot|sort|handle|do)\\b)`,
   "i",
 );
 const KEEPS_VERB = /^(?:write|design|redo|redesign|replace|move|migrate|translate|connect|link|integrate|show|display|use|keep|take|shoot|handle|install)\b/i;
@@ -38,7 +38,7 @@ const OWN = /^(?:(?:and|also|but|so) )*(?:we|i)(?:'ve| have)?(?: already| also| 
 const LACK = /\b(?:don't|do not|haven't|have not) (?:have|got|got any|have any)\s+(.+)$/i;
 
 const COURTESY =
-  /^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening|day)|thanks|thank you|many thanks|cheers|regards|(?:best|kind|warm) (?:regards|wishes)|best|sincerely|looking forward|hope you|hope this|let me know|talk soon|speak soon|sent from|have a (?:good|great|nice)|ok|okay|bye|take care)\b/i;
+  /^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening|day)|thanks|thank you|many thanks|cheers|regards|(?:best|kind|warm) (?:regards|wishes)|best|sincerely|looking forward|hope you|hope this|let me know|talk soon|speak soon|sent from|have a (?:good|great|nice)|ok|okay|bye|take care|subject|re|fwd)\b(?!\s+(?:can|could) (?:you|u)\b)/i;
 const QUESTION_FOR_YOU =
   /\b(?:how much|how long|how soon can you|what (?:would|will) (?:it|this|you) (?:cost|charge)|what do you charge|your (?:rates?|price|fees?|availability)|are you (?:free|available)|do you (?:have time|think|offer|also)|(?:can|could) (?:we|you) (?:talk|meet|call|chat|send (?:me |us )?a (?:quote|price)|give (?:me |us )?a (?:quote|price)|quote)|when can you|when could you)\b/i;
 const OTHER_VOICE = /\b(?:friend|nephew|niece|cousin|brother|sister|partner|(?:another|other|previous|last) (?:developer|designer|agency|freelancer|guy|company)|agency|someone)\b[^.]*\b(?:said|says|wants|suggest\w*|propos\w*|quoted|thinks?|recommend\w*|offered)\b/i;
@@ -59,7 +59,7 @@ function tidy(text: string): string {
 
 function listItems(object: string): string[] {
   const held = object.replace(NEVER_SPLIT, (phrase) => phrase.replace(/ /g, "\u0001"));
-  const parts = held.split(/\s*[,;]\s*(?:and |or |plus )?|\s+(?:and|&|plus|\+|as well as)\s+/i).filter((part) => part.trim());
+  const parts = held.split(/\s*[,;]\s*(?:and |or |plus )?|\s+(?:and|&|plus|\+|n|as well as)\s+/i).filter((part) => part.trim());
   const items: string[] = [];
   for (const part of parts) {
     const last = items[items.length - 1];
@@ -87,7 +87,9 @@ function styleOnly(text: string): boolean {
 }
 
 function itemsFrom(rawObject: string): Items {
-  let object = rawObject.trim().replace(/^to (?:have|get|see|add|include|build|create|make|be able to|put(?: in)?) /i, "").replace(/^to /i, "").replace(/^(?:it|this|the (?:site|website)) to /i, "").replace(/^you to (?:build|make|create|add) /i, "");
+  const who = /^((?:(?:all|our|the) )?(?:customers?|visitors?|people|users?|members?|guests?|staff|parents?|students?|patients?|clients?|them)) to (?:be able to )?(.+)$/i.exec(rawObject.trim());
+  if (who) return { titles: [`${upperFirst(tidy(who[1]))} can ${tidy(who[2])}`], style: [] };
+  let object = rawObject.trim().replace(/^(?:me|us) /i, "").replace(/^to (?:have|get|see|add|include|build|create|make|be able to|put(?: in)?) /i, "").replace(/^to /i, "").replace(/^(?:it|this|the (?:site|website)) to /i, "").replace(/^you to (?:build|make|create|add) /i, "");
   if (styleOnly(object)) return { titles: [], style: vagueWords(object) };
 
   const site = /^([^,]*?\b(?:web ?site|site|web ?page|online presence|web presence)\b)(?!\s*map)(.*)$/i.exec(object);
@@ -135,7 +137,11 @@ function itemsFrom(rawObject: string): Items {
     }
     const title = tidy(part);
     if (!title || !/[a-z]{2}/i.test(title)) continue;
-    const pageLike = allPages || (PAGE_NOUN.test(title) && !JOINER.test(title));
+    if (parts.length > 1 && /^[a-z]+ pages$/i.test(title)) {
+      titles.push(upperFirst(title.slice(0, -1)));
+      continue;
+    }
+    const pageLike = allPages || (PAGE_NOUN.test(title) && !JOINER.test(title) && !KEEPS_VERB.test(title));
     titles.push(upperFirst(pageLike && !/\bpages?$/i.test(title) ? `${title} page` : title));
   }
   return { titles, style };
@@ -148,7 +154,7 @@ const HEDGE_TAIL =
 
 /** What a tentative clause is about, with the doubt taken off. */
 function subjectOf(text: string): string {
-  let core = text.trim().replace(/[\s.!?]+$/, "").replace(/^.*\b(?:said|says|suggest\w*|propos\w*|thinks?|recommend\w*)\s+(?:that )?/i, "");
+  let core = text.trim().replace(/(?:\s+(?:tho|though|lol|haha|btw))*[\s.!?]+$|(?:\s+(?:tho|though|lol|haha|btw))+$/i, "").replace(/^.*\b(?:said|says|suggest\w*|propos\w*|thinks?|recommend\w*)\s+(?:that )?/i, "");
   core = core.replace(/^(?:customers?|visitors?|people|users?|patients?|members?|guests?|staff) (?:should|must|could|might|can|to) (?:be able to )?/i, "");
   for (let i = 0; i < 3; i++) core = core.replace(HEDGE_TAIL, "");
   const lead = HEDGE_LEAD.exec(core);
@@ -180,7 +186,7 @@ function excludedTitles(text: string): string[] | null {
   if (/\b(?:call|ring|reply|text me|email me|disturb|share this)\b/i.test(text)) return null;
   const named =
     /\b(?:don't|do not|won't|will not|doesn't|does not) (?:really |actually |currently )?(?:need|want|require|include|add|have to have)\s+(?!to\b)(.+)$/i.exec(text) ??
-    /^(?:(?:and|but|also|so|definitely|absolutely) )*(?:no|without|skip|avoid|exclude|excluding|leave out|not)(?: need for)?\s+(?:the |any |a |an )?(.+)$/i.exec(text) ??
+    /^(?:(?:and|but|also|so|definitely|absolutely) )*(?:please )?(?:no|without|skip|avoid|exclude|excluding|leave out|remove|drop|scrap|ditch|get rid of|not)(?: need for)?\s+(?:the |any |a |an )?(.+)$/i.exec(text) ??
     /\b(?:need|want|have) (?:no|zero)\s+(.+)$/i.exec(text) ??
     /^(.+?) (?:is not|isn't|are not|aren't|not) (?:needed|required|necessary|wanted|included)\b/i.exec(text) ??
     /\b(?:don't|do not) (?:need|want) (to .+)$/i.exec(text);
@@ -191,6 +197,7 @@ function excludedTitles(text: string): string[] | null {
       .filter((part) => /[a-z]{2}/i.test(part));
   }
   if (/^(?:please )?(?:don't|do not|never) \w+/i.test(text)) return verbatim;
+  if (/^.{2,40}? (?:must not|mustn't|should not|shouldn't) /i.test(text)) return verbatim;
   if (/^(?:customers?|visitors?|people|users?|staff|guests?|members?|clients?|it|the (?:site|website))\b.*\b(?:must not|mustn't|should not|shouldn't|can't|cannot|don't need to|do not need to|won't)\b/i.test(text)) return verbatim;
   return null;
 }
@@ -228,7 +235,10 @@ class Reader {
     const scope = heading ? `${heading} ${text}` : text;
     const afterThanks = this.signingOff;
     this.signingOff = /^(?:thanks|thank you|many thanks|cheers|regards|(?:best|kind|warm)\b|sincerely)/i.test(text);
-    if (afterThanks && /^(?:[A-Z][\w.'&-]*\s*){1,4}$/.test(text)) return "courtesy";
+    if (afterThanks && /^(?:(?:[A-Z][\w.'-]*|&|and)\s*){1,5}$/.test(text)) {
+      this.signingOff = true;
+      return "courtesy";
+    }
     if (COURTESY.test(text) && !FEATURE.test(text) && !REQUEST.test(text)) return "courtesy";
     if (/\?\s*$/.test(text) && QUESTION_FOR_YOU.test(text) && !budgetIn(text)) return "question";
 
@@ -255,7 +265,7 @@ class Reader {
       if (lack && ASSET.test(lack[1])) {
         for (const item of listItems(lack[1].replace(/\bor\b/gi, "and"))) {
           const title = upperFirst(tidy(item));
-          this.add({ title, home: "ask", reading: "unclear", evidence, rank: RANK.content, topic: "content", hedge: "don't have", question: `You don’t have ${lowerFirst(title)} yet. Who will supply ${/s$/i.test(title) ? "them" : "it"}?` });
+          this.add({ title, home: "ask", reading: "unclear", evidence, rank: RANK.content, topic: "content", hedge: "don't have", question: `You said you don’t have the ${lowerFirst(title)} yet. Who will arrange ${/s$/i.test(title) ? "them" : "it"}?` });
         }
         return;
       }
@@ -267,7 +277,7 @@ class Reader {
 
     const object = this.requestObject(rest, scope, clause);
     if (hedge && !(object !== null && /^either$/i.test(hedge))) {
-      if (object !== null || FEATURE.test(rest) || heading || /\b(?:add|sell|offer|have|include|take|let|allow|need|want|show)\b/i.test(rest)) return this.open(rest, evidence, hedge);
+      if (object !== null || FEATURE.test(rest) || heading || /\b(?:add|sell|offer|have|include|take|let|allow|need|want|show)\b/i.test(rest) || /^(?:can wait|later|not (?:urgent|essential|a priority))$/i.test(hedge)) return this.open(rest, evidence, hedge);
       return "unread";
     }
     if (object === null) return /\b(?:we're|we are|i'm|i am|we run|i run|i own|we own|our (?:business|company|studio|shop)|we sell|we make|we offer|we've|my name|based in|located)\b/i.test(text) ? "background" : "unread";
@@ -300,6 +310,12 @@ class Reader {
   }
 
   private requestObject(text: string, scope: string, clause: ReadClause): string | null {
+    const object = this.rawObject(text, scope, clause);
+    // "need it in 3 weeks" is about the site itself, not a piece of work.
+    return object && /^(?:it|this|that|them)\b(?! to\b)/i.test(object.trim()) ? null : object;
+  }
+
+  private rawObject(text: string, scope: string, clause: ReadClause): string | null {
     const you = ASK_YOU.exec(text);
     if (you) {
       const task = text.slice(you.index + you[0].length);
@@ -315,7 +331,9 @@ class Reader {
       return KEEPS_VERB.test(task) ? task : text.slice(imperative[0].length);
     }
     const others = OTHERS_MUST.exec(text);
-    if (others && !/^(?:we|i|you|they|there)$/i.test(others[1]) && !/\b(?:was|were|had|did)\b/i.test(text)) {
+    if (others && !/^(?:we|i|you|they|there)$/i.test(others[1]) && !/\b(?:it|so|because|if|which|whether)\b/i.test(others[1]) && !/\b(?:was|were|had|did)\b/i.test(text)) {
+      // "Our business needs customers" is not a request. "The menu needs prices" is.
+      if (/^needs?$/i.test(others[2]) && !FEATURE.test(others[1])) return null;
       if (/^(?:is|are)/i.test(others[2]) || /\bbe (?:there|ready|live|available|included|done|in|up)[\s.!]*$/i.test(text)) return others[1];
       return text.replace(/\b(?:must|should|needs? to|has to|have to) be able to\b/i, "can");
     }
@@ -357,7 +375,7 @@ class Reader {
       if (hedge && !/^later$/i.test(hedge)) {
         this.add({ title: `${upperFirst(name)}, who supplies them`, home: "ask", reading: "unclear", evidence, rank: RANK.content, topic: "content", hedge, question: `Will you supply the ${name}, or should I plan for that?` });
       } else {
-        this.add({ title, home: "provides", reading: "confirmed", evidence, rank: 0, topic: "content" });
+        this.add({ title: passive && !supplied ? `The ${lowerFirst(name)}` : title, home: "provides", reading: "confirmed", evidence, rank: 0, topic: "content" });
       }
     }
     return true;
@@ -371,8 +389,8 @@ class Reader {
     const question = !budget.hasAmount
       ? "What budget do you have in mind?"
       : budget.hasCurrency
-        ? `Is ${budget.words} a firm limit, or is there some room?`
-        : `You mentioned ${budget.words}. Which currency is that in, and is it a firm limit?`;
+        ? `You mentioned “${budget.words}”. Is that a firm limit, or is there some room?`
+        : `You mentioned “${budget.words}”. Which currency is that in, and is it a firm limit?`;
     this.add({ title: budget.hasAmount ? `Budget: ${budget.words}` : "Budget", home: "ask", reading: "unclear", evidence, rank: RANK.budget, topic: "budget", hedge: hedge ?? /\b(?:around|about|roughly|approx\w*|between|over|at least)\b/i.exec(budget.words)?.[0], question });
   }
 
@@ -403,6 +421,13 @@ function sameThing(a: Draft, b: Draft): boolean {
   const [who, whom] = [AUDIENCE.exec(a.title)?.[0].toLowerCase(), AUDIENCE.exec(b.title)?.[0].toLowerCase()];
   if (who && whom && who !== whom) return false;
   const [small, large] = first.length <= second.length ? [first, second] : [second, first];
+  const [tentative, firm] = a.reading === "unclear" && b.reading === "confirmed" ? [a, b] : b.reading === "unclear" && a.reading === "confirmed" ? [b, a] : [];
+  if (tentative && firm) {
+    const [doubt, sure] = [keyOf(tentative), keyOf(firm)];
+    // "Merch can wait" casts doubt on "Merch shop". "Bookings might be by phone" casts doubt on "Bookings".
+    if (doubt.every((word) => sure.includes(word)) && sure.length - doubt.length < 2) return true;
+    if (/\b(?:might|may|could)\b/i.test(tentative.title) && sure.every((word) => doubt.includes(word)) && sure.includes(contentTokens(tentative.title)[0])) return true;
+  }
   const loose = (a.reading === "exclusion") !== (b.reading === "exclusion");
   return small.every((word) => large.includes(word)) && (small.length === large.length || (loose && large.length - small.length < 2));
 }
@@ -438,7 +463,7 @@ function reconcile(drafts: Draft[]): Draft[] {
         continue;
       }
     }
-    const title = draft.topic === "deadline" ? "Launch date" : draft.topic === "budget" ? "Budget" : (twin.reading === "exclusion" ? draft : twin).title.replace(/, maybe(?: later)?$/, "");
+    const title = draft.topic === "deadline" ? "Launch date" : draft.topic === "budget" ? "Budget" : (twin.reading === "confirmed" ? twin : draft).title.replace(/, maybe(?: later)?$/, "");
     Object.assign(twin, {
       title,
       home: "ask",

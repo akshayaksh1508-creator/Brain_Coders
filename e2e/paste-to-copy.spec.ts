@@ -1,0 +1,165 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const KILN = "We’re opening Kiln, a pottery studio. We need a class timetable and a gallery. We might take deposits later. No online payments at launch. I’ll send photos. Can it be up soon?";
+const CLINIC = "Hello, this is Asha from Lotus Physio. We need a page for our treatments and a contact form. We might want online booking. No blog. I’ll send the staff photos. Our old site is slow. Budget is around 60k.";
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 900;
+const clipboard = async (page: Page) => (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
+const card = (page: Page, title: string | RegExp) => page.locator("li.card").filter({ has: page.getByRole("heading", { name: title }) });
+
+async function sort(page: Page, message: string) {
+  await page.goto("/");
+  await page.getByLabel("Client’s message").fill(message);
+  await page.getByRole("button", { name: "Sort into a board" }).click();
+  await expect(page.getByRole("heading", { name: "Confirmed", exact: false }).first()).toBeVisible();
+}
+
+async function edit(page: Page, title: string, text: string) {
+  await page.getByRole("button", { name: `Edit ${title}` }).click();
+  await page.getByLabel("Edit this card").fill(text);
+  await page.getByRole("button", { name: "Save" }).click();
+}
+
+async function copy(page: Page, kind: string) {
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${kind}`) }).click();
+  await expect(page.getByRole("heading", { name: `${kind} copied` })).toBeVisible();
+  const text = await clipboard(page);
+  await page.getByRole("button", { name: "Done" }).click();
+  return text;
+}
+
+test("paste, edit, warning, copy", async ({ page }) => {
+  await sort(page, KILN);
+  await edit(page, "Deposits, maybe later", "Take deposits online");
+  await expect(page.getByText("Your edit turns “might” into a promise.", { exact: false }).and(page.locator(".warning:visible")).first()).toBeVisible();
+  if (isPhone(page)) await page.keyboard.press("Escape");
+  expect(await copy(page, "Checklist")).toBe("[Confirmed] Class timetable page\n[Confirmed] Gallery page");
+  const brief = await copy(page, "Brief");
+  expect(brief).toContain("[Needs review] Take deposits online.");
+  for (const line of brief.split("\n")) expect(line).toMatch(/^\[[A-Z]/);
+});
+
+test("the three ways out of a flagged edit", async ({ page }) => {
+  await sort(page, CLINIC);
+  const title = "Online booking, maybe";
+  const flagged = () => (isPhone(page) ? page.getByRole("dialog") : card(page, "Online booking"));
+
+  await edit(page, title, "Online booking");
+  await flagged().getByRole("button", { name: "Undo" }).click();
+  await expect(card(page, title)).toBeVisible();
+
+  await edit(page, title, "Online booking");
+  await flagged().getByRole("button", { name: "Ask Lotus Physio" }).click();
+  await expect(page.getByText("Nothing was sent")).toBeVisible();
+  await expect(card(page, title)).toContainText("Still off the checklist");
+
+  await edit(page, title, "Online booking");
+  await flagged().getByRole("button", { name: "Keep as our idea" }).click();
+  await expect(card(page, "Online booking")).toContainText("Proposed by us");
+  expect(await copy(page, "Brief")).toContain("[Proposed by us] Online booking. Our idea. Lotus Physio wrote “We might want online booking.”");
+  expect(await copy(page, "Checklist")).not.toMatch(/booking/i);
+});
+
+test("an edit still being typed cannot slip into the copy", async ({ page }) => {
+  test.skip(isPhone(page), "On a phone the edit sheet covers the copy bar");
+  await sort(page, KILN);
+  await page.getByRole("button", { name: "Edit Gallery page" }).click();
+  await page.getByLabel("Edit this card").fill("Gallery page with online shop");
+  expect(await copy(page, "Checklist")).toBe("[Confirmed] Class timetable page");
+});
+
+test("an unused sentence stays visible and can be added", async ({ page }) => {
+  await sort(page, KILN);
+  if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
+  await expect(page.getByText("Not used yet. It’s background, not a task.")).toBeVisible();
+  await page.getByRole("button", { name: "Add as project context" }).click();
+  await expect(page.getByText("Kiln is a new pottery studio.").first()).toBeVisible();
+  if (isPhone(page)) await page.getByRole("button", { name: "Close" }).click();
+  expect(await copy(page, "Brief")).toContain("[Project context] Kiln is a new pottery studio.");
+  expect(await copy(page, "Checklist")).not.toContain("pottery");
+});
+
+test("every card shows the client’s words or says there are none", async ({ page }) => {
+  await sort(page, CLINIC);
+  for (const text of await page.locator("li.card .quote").allInnerTexts()) {
+    const quote = /“([^”]+)”/.exec(text)?.[1];
+    if (quote) expect(CLINIC).toContain(quote);
+    else expect(text).toBe("Not in Lotus Physio’s message");
+  }
+  expect(await page.locator("li.card").count()).toBe(await page.locator("li.card .quote").count());
+});
+
+test("Move to explains a blocked move and changes nothing", async ({ page }) => {
+  await sort(page, KILN);
+  const before = await copy(page, "Everything");
+  await page.getByRole("button", { name: "More for Deposits, maybe later" }).click();
+  await card(page, "Deposits, maybe later").getByRole("button", { name: "Confirmed", exact: true }).click();
+  await expect(card(page, "Deposits, maybe later")).toContainText("Kiln wrote “might”");
+  expect(await copy(page, "Everything")).toBe(before);
+});
+
+test("dragging follows the same rules", async ({ page }) => {
+  test.skip(isPhone(page), "Phones use Move to");
+  await sort(page, KILN);
+  await card(page, "Deposits, maybe later").dragTo(page.locator("#column-confirmed"));
+  await expect(page.locator("#column-confirmed li.card")).toHaveCount(2);
+  await expect(page.getByText("Deposits is still open.")).toBeVisible();
+  await card(page, "Gallery page").dragTo(page.locator("#column-ask"));
+  await expect(page.locator("#column-confirmed li.card")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator("#column-confirmed li.card")).toHaveCount(2);
+});
+
+test("a blocked clipboard is never called copied", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } }));
+  await sort(page, KILN);
+  await page.getByRole("button", { name: "Copy questions" }).click();
+  await expect(page.getByRole("heading", { name: "Copy questions yourself" })).toBeVisible();
+  await expect(page.getByText("Questions copied")).toHaveCount(0);
+  await expect(page.getByLabel("Text to copy")).toHaveValue(/^Hi Kiln team/);
+});
+
+test("empty and overlong messages are explained and kept", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sort into a board" }).click();
+  await expect(page.getByText("Paste what your client sent you")).toBeVisible();
+  await expect(page.getByLabel("Client’s message")).toBeFocused();
+  const long = "We need a menu. ".repeat(260);
+  await page.getByLabel("Client’s message").fill(long);
+  await page.getByRole("button", { name: "Sort into a board" }).click();
+  await expect(page.getByText("characters too long")).toBeVisible();
+  await expect(page.getByLabel("Client’s message")).toHaveValue(long);
+});
+
+test("the whole path works from the keyboard", async ({ page }) => {
+  test.skip(isPhone(page), "Checked on desktop");
+  await page.goto("/");
+  await page.keyboard.insertText(CLINIC);
+  await page.keyboard.press("Control+Enter");
+  await page.getByRole("button", { name: "Edit Online booking, maybe" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Online booking");
+  await page.keyboard.press("Enter");
+  await expect(card(page, "Online booking")).toContainText("Needs review");
+  await page.getByRole("button", { name: "Copy", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy", exact: true })).toBeFocused();
+});
+
+test("nothing is sent anywhere and nothing scrolls sideways", async ({ page }) => {
+  const outside: string[] = [];
+  page.on("request", (request) => !request.url().startsWith("http://localhost:3100") && outside.push(request.url()));
+  page.on("request", (request) => request.method() !== "GET" && outside.push(request.url()));
+  const widths = isPhone(page) ? [320, 375, 430, 768] : [900, 1024, 1240, 1440, 1920];
+  await sort(page, `${KILN} We need ${"averyveryverylongpagename".repeat(5)} page.`);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator("li.card")).toHaveCount(9);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  expect(outside).toEqual([]);
+});

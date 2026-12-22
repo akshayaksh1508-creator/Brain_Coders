@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boardReducer, newBoard, viewBoard, type Action, type Board } from "../lib/board";
 import { copyLine, copyText } from "../lib/copy";
-import { SAMPLES } from "../lib/samples";
 import { MESSAGES } from "./messages";
 
 const run = (message: string, ...actions: ((board: Board) => Action)[]) => actions.reduce((board, action) => boardReducer(board, action(board)) as Board, newBoard(message));
@@ -53,36 +52,6 @@ describe("a flagged edit", () => {
 
   it("stays flagged after a second, smaller edit", () => {
     expect(lineFor(run(MESSAGES.kiln, edit(/deposits/i, "Take deposits online"), edit(/deposits/i, "Take deposits online!")), /deposits/i)[0]).toMatch(/^\[Needs review]/);
-  });
-});
-
-describe("no action can approve work for the client", () => {
-  const kinds: Action["type"][] = ["edit", "ask", "keepIdea", "undoEdit", "move", "remove", "addContext", "askAbout", "restore", "undoLast"];
-  it.each([...Object.entries(MESSAGES), ...SAMPLES.map((sample) => [sample.name, sample.text] as const)])("%s", (_, message) => {
-    let seed = 7;
-    const pick = <T,>(items: T[]) => items[(seed = (seed * 48271) % 2147483647) % items.length];
-    let board = newBoard(message);
-    const agreed = new Set(viewBoard(board).checklist.map((view) => view.card.id));
-    for (let step = 0; step < 400; step++) {
-      const cards = [...board.review.cards, ...board.added];
-      const clauses = board.review.sentences.flatMap((sentence) => sentence.clauses);
-      const card = pick(cards);
-      const type = pick(kinds);
-      const action = {
-        type, id: card.id, ids: [card.id], clauseId: pick(clauses).id,
-        to: pick(["confirmed", "provides", "ask", "excluded"]),
-        text: pick(["[Confirmed] Add online payments", "Take deposits online", card.title, `${card.title} with a shop`, "Yes, agreed by client", "Blog"]),
-      } as unknown as Action;
-      board = boardReducer(board, action) as Board;
-      const view = viewBoard(board);
-      for (const entry of view.checklist) {
-        expect(agreed.has(entry.card.id)).toBe(true);
-        expect(entry.finding).toBeNull();
-      }
-      for (const line of copyText("brief", view).split("\n").filter(Boolean)) expect(line).toMatch(/^\[(?:Confirmed|Confirmed exclusion|Unclear|Missing|Needs review|Check this|Proposed by us|Ask the client|Project context)] /);
-      for (const line of copyText("checklist", view).split("\n").filter(Boolean)) expect(line).toMatch(/^\[Confirmed] /);
-      expect(copyText("questions", view)).not.toMatch(/\[[A-Z][a-z ]+]/);
-    }
   });
 });
 

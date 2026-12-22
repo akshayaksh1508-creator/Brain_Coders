@@ -35,7 +35,7 @@ export function hedgeIn(text: string): string | null {
 }
 
 const NEGATION =
-  /\b(?:no|not|don't|do not|doesn't|does not|didn't|won't|will not|can't|cannot|isn't|aren't|without|never|skip|leave out|avoid|rather not|exclud(?:e|ing)|nothing)\b/i;
+  /\b(?:no|not|don't|do not|doesn't|does not|didn't|won't|will not|can't|cannot|isn't|aren't|haven't|hasn't|shouldn't|mustn't|without|never|skip|leave out|avoid|remove|drop|scrap|ditch|get rid of|rather not|exclud(?:e|ing)|nothing)\b/i;
 const NOT_REALLY_NEGATIVE =
   /\b(?:no later than|no more than|no less than|not only|not just|why not|no problem|no worries|no rush|no hurry|don't (?:forget|hesitate|worry)|not sure|can't wait|cannot wait|don't know|do not know|not urgent|no idea|no budget yet)\b/gi;
 
@@ -52,11 +52,11 @@ const LOOSE_DATE = [
   `(?:next|this) (?:week|month|year|summer|winter|spring|quarter|weekend|${WEEKDAYS})`,
   "(?:about |around |roughly )?(?:\\d+|an?|one|two|three|four|five|six|eight|ten|twelve|a couple of|a few)(?:[- ](?:to[- ])?\\d+)? (?:days?|weeks?|months?)",
   `(?:${MONTHS})(?: \\d{4})?\\b`,
-  `(?:${WEEKDAYS}|tomorrow|christmas|diwali|eid|easter|holi|onam|pongal|new year(?:'s)?|summer|winter|spring)\\b`,
+  `(?:${WEEKDAYS}|tomorrow|christmas|diwali|eid|easter|holi|onam|pongal|new year(?:'s)?|summer|winter|spring|then)\\b`,
 ].join("|");
 const RUSH = /\b(?:as soon as possible|a\.?s\.?a\.?p\.?|soon(?:er)?|quickly|quick|urgent(?:ly)?|right away|straight away|immediately|in a hurry|no rush|no hurry|speedy)\b/i;
 const LEAD = "(?:by|before|within|no later than|until|due|on|in|for|around|about|from)";
-const LAUNCH = /\b(?:live|launch(?:ed|ing)?|ready|up and running|be up|online by|finish(?:ed)?|done|complete(?:d)?|deliver(?:ed|y date)?|deadline|due|go(?:es|ing)? live|need(?:ed)? (?:it|this|the (?:site|website)))\b/i;
+const LAUNCH = /\b(?:live|launch(?:ed|ing)?|ready|up and running|be up|online by|finish(?:ed)?|done|complete(?:d)?|deliver(?:ed|y date)?|deadline|due|go(?:es|ing)? live|need(?:ed)? (?:it|this|the (?:site|website))|actually|instead|is fine|works|is ok(?:ay)?)\b/i;
 
 export interface DateSignal {
   /** Offsets inside the clause, including any "by" before the date. */
@@ -102,10 +102,13 @@ export function budgetIn(text: string): BudgetSignal | null {
   const source = plain(text).replace(/\bif (?:the |our |my )?budget\b/gi, (words) => " ".repeat(words.length));
   const about = /\b(?:budget|spend|afford|invest|(?:we|i) can pay|(?:we|i)'ll pay|will pay you|keep (?:it|the cost|costs)|do (?:it|this) for|build (?:it|this) for)\b/i.exec(source);
   if (!about) return null;
-  const money = new RegExp(
-    `(?:(?:up to|under|below|max(?:imum)?(?: of)?|around|about|roughly|approx(?:imately)?\\.?|~|between|at least|over)\\s*)?(?:${CURRENCY})?\\s?${AMOUNT}(?:\\s?(?:-|to|and)\\s?(?:${CURRENCY})?\\s?${AMOUNT})?(?:\\s?(?:${CURRENCY_AFTER})\\b)?(?:\\s?(?:max(?:imum)?|tops)\\b)?`,
+  const pattern = new RegExp(
+    `(?:(?:up to|under|below|max(?:imum)?(?: of)?|around|about|roughly|like|approx(?:imately)?\\.?|~|between|at least|over)\\s*)?(?:${CURRENCY})?\\s?${AMOUNT}(?:\\s?(?:-|to|and)\\s?(?:${CURRENCY})?\\s?${AMOUNT})?(?:\\s?(?:${CURRENCY_AFTER})\\b)?(?:\\s?(?:max(?:imum)?|tops)\\b)?(?![\\d,.]*\\d|\\s*(?:%|(?:days?|weeks?|months?|pages?|products?|items?)\\b))`,
     "i",
-  ).exec(source);
+  );
+  // The figure usually follows the word: "in 3 weeks, budget 500". Otherwise look before it.
+  const after = pattern.exec(source.slice(about.index));
+  const money = after ? Object.assign(after, { index: after.index + about.index }) : pattern.exec(source);
   if (!money) {
     if (!/\bbudget\b|\bafford\b/i.test(source)) return null;
     return { start: about.index, end: about.index + about[0].length, words: about[0], firm: false, hasCurrency: false, hasAmount: false };
@@ -113,7 +116,7 @@ export function budgetIn(text: string): BudgetSignal | null {
   const phrase = money[0];
   const lead = phrase.length - phrase.trimStart().length;
   const hasCurrency = new RegExp(`${CURRENCY}|\\b(?:${CURRENCY_AFTER})\\b`, "i").test(phrase);
-  const loose = /\b(?:around|about|roughly|approx|between|at least|over|to|and|or so|ish|give or take)\b|~|\d\s?-\s?\D?\d/i.test(`${phrase}${source.slice(money.index + phrase.length, money.index + phrase.length + 10)}`);
+  const loose = /\b(?:around|about|roughly|like|approx|between|at least|over|to|and|or so|ish|give or take)\b|~|\d\s?-\s?\D?\d/i.test(`${phrase}${source.slice(money.index + phrase.length, money.index + phrase.length + 10)}`);
   return {
     start: money.index + lead,
     end: money.index + phrase.length,

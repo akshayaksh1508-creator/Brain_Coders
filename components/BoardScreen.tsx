@@ -117,7 +117,7 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
   };
 
   const columns: { key: Column; name: string; about: string; empty: string }[] = [
-    { key: "confirmed", name: "Confirmed", about: `${voice.subject} asked for it. Work goes on your checklist.`, empty: "Nothing is settled yet. Start with the questions." },
+    { key: "confirmed", name: "Confirmed", about: `${voice.subject} asked for it. Goes on your checklist.`, empty: "Nothing is settled yet. Start with the questions." },
     { key: "provides", name: voice.provides, about: `${voice.possessiveStart} job, not yours.`, empty: `${voice.subject} hasn’t offered to supply anything.` },
     { key: "ask", name: voice.ask, about: "Settle these before you quote.", empty: "No open questions." },
     { key: "excluded", name: "Not included", about: `${voice.subject} ruled it out.`, empty: "Nothing has been ruled out." },
