@@ -81,7 +81,7 @@ try {
   assert.equal(await (await fetch(base)).text(), "Another local app");
   assert.match(
     await (await fetch(first.url)).text(),
-    /BriefReady . Project workspace/,
+    /<title>BriefReady/,
   );
   await verifyDuplicate(second, first.url);
   console.log("PASS concurrent launches and occupied port", first.url);
@@ -117,7 +117,7 @@ try {
     if (!local.existing) {
       assert.match(
         await (await fetch(local.url)).text(),
-        /BriefReady . Project workspace/,
+        /<title>BriefReady/,
       );
       await verifyDuplicate(await run(+process.argv[3]), local.url);
       await stop(local.p);

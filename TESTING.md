@@ -1,14 +1,21 @@
-# Reproducing the checks
+# Testing
 
-Use Windows, Node.js 24 or newer and Microsoft Edge. From the project folder run npm ci and npm run build.
+Run `npm ci` first. The browser checks use the Microsoft Edge already on the computer.
 
-- npm test runs rule, review, isolation, history and reply parsing tests.
-- node tests/launcher.mjs checks simultaneous launches, fallback when the preferred port is occupied, safe reuse after that port is freed and lock release after exit.
-- npm run test:server starts the bundled server against temporary storage twice and verifies that saved data survives a restart. It also checks encrypted messages, access restrictions, and stale edits.
-- npm run test:browser runs the built UI in headless Edge. The harness uses a temporary database, disables the live AI key, and substitutes clipboard and download actions. It verifies the single dashboard, filters, edits, question selection, automatic reply updates, undo, unresolved answers, checklist, draft checks, history, second client, completion, reopening and layout widths from 320 to 1920 pixels.
-- node tests/edge.mjs 390 home captures the narrow project library. Screenshots are saved in the working directory.
+| Command | What it checks |
+|---|---|
+| `npm test` | Reading requests, 25 edit pairs, numbered and conversational replies, conflicts, masking, the AI endpoint, encrypted storage and the 30 accuracy requests |
+| `npm run build` then `npm run test:browser` | The built site with the same security headers as Vercel: demo, review, edits, copy, replies, undo, draft check, history, reload, two tabs, deletion, blocked storage, failed AI, seven screens at five widths, and WCAG A and AA rules through axe |
+| `npm run build:local` then `npm run test:windows` | The Windows edition opens, saves and survives a restart of the page |
+| `npm run test:server` | Encrypted messages, restricted files, edit conflicts and recovery after a restart |
+| `node tests/launcher.mjs` | Double launches and busy ports |
 
-No test sends a WhatsApp message. Test the copy and paste workflow with the FitZone example in README.md. A live provider call requires separate configuration and consent.
+To check a deployed copy, set `SITE_URL` first. In PowerShell:
 
+```
+$env:SITE_URL = "https://your-site.vercel.app/"; npm run test:browser
+```
 
+Screenshots are saved in `test-results`. Automated accessibility rules find only some problems, so also try the keyboard and a screen reader.
 
+No test calls the live AI model.

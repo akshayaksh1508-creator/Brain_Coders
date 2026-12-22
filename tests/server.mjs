@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { request } from "../src/transport.ts";
+import { request } from "../src/local.ts";
 const dir = mkdtempSync(join(tmpdir(), "brief-test-"));
 const port = 16000 + Math.floor(Math.random() * 20000);
 const base = "http://127.0.0.1:" + port;

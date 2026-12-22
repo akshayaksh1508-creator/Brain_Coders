@@ -1,28 +1,32 @@
-import { importJWK, CompactEncrypt, compactDecrypt, base64url } from "jose";
-export async function request(action: string, body: unknown = {}) {
-  const jwk = await (await fetch("/api/key", { cache: "no-store" })).json();
-  const key = await importJWK(jwk, "RSA-OAEP-256");
-  const secret = crypto.getRandomValues(new Uint8Array(32));
-  const packet = JSON.stringify({
-    action,
-    body,
-    replyKey: base64url.encode(secret),
-  });
-  const encrypted = await new CompactEncrypt(new TextEncoder().encode(packet))
-    .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A256GCM" })
-    .encrypt(key);
-  const res = await fetch("/api/data", {
-    method: "POST",
-    headers: { "Content-Type": "application/jose" },
-    body: encrypted,
-  });
-  if (res.headers.get("content-type") !== "application/jose")
-    throw Error("Server unavailable");
-  const answer = await compactDecrypt(await res.text(), secret, {
-    keyManagementAlgorithms: ["dir"],
-    contentEncryptionAlgorithms: ["A256GCM"],
-  });
-  return new Response(new TextDecoder().decode(answer.plaintext), {
-    status: res.status,
-  });
+import { openStore } from "./store.js";
+import { workspace, type Reply } from "./records.js";
+
+// "npm run build" makes the public site, "npm run build:local" the Windows
+// edition. Unused code is removed from each.
+export const isLocal = import.meta.env.MODE === "windows";
+
+async function review(body: unknown): Promise<Reply> {
+  try {
+    const res = await fetch("/api/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { code: res.status, data: await res.json() };
+  } catch {
+    return { code: 503, data: { points: [] } };
+  }
+}
+let handle: ReturnType<typeof workspace> | undefined;
+export let temporary = false;
+export async function request(action: string, body: any = {}) {
+  if (import.meta.env.MODE === "windows")
+    return (await import("./local.js")).request(action, body);
+  if (!handle) {
+    const opened = await openStore();
+    temporary = opened.temporary;
+    handle = workspace(opened.store, review);
+  }
+  const { code, data } = await handle(action, body);
+  return new Response(JSON.stringify(data ?? {}), { status: code });
 }

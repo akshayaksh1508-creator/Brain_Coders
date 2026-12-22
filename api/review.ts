@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { categories } from "../src/engine";
-import { mask } from "../src/rules";
+import { categories } from "../src/engine.js";
+import { mask } from "../src/rules.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const request = z

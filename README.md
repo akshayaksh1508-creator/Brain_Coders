@@ -1,43 +1,86 @@
-# BriefReady · Freelancer workspace
+# BriefReady
 
-Double-click Start-BriefReady.cmd on Windows with Node.js 24 or newer installed. No package installation is needed. The launcher opens the dashboard in your browser and prints its address. If port 4178 is busy, it selects an available local port. Running the launcher again reopens the existing workspace. Leave the original window running while you work. If a previous release is still running during an update, wait for Saved, press Ctrl+C in that original window and launch again. To upgrade from the older release, export any open brief first and stop the old server with Ctrl+C. Its project existed only in memory. Old account files are ignored.
+Paste a client's message. BriefReady shows what they confirmed, what is still unclear and what they never mentioned. It then writes the questions to send back.
 
-## Work with clients
+Built by **Brain Coders** (Atria Institute of Technology) for CodeWarriors India 2026.
 
-1. Choose New project, select or enter a client name and add a project title. Paste one client's original message. Choose Analyse request.
-2. Check each extracted requirement against the highlighted words. Edit a line, keep an idea separate or ask for clarification. Only supported, confirmed lines enter the checklist.
-3. In Questions, edit and select questions. Choose Copy questions and send them to the client in your preferred messaging app.
-4. Open Reply in the correct project. Paste one or more answers and choose Analyse reply. Clear matches update the requirements, brief, questions, checklist, draft comparison and export immediately. The original request stays locked. Check the summary and use Undo updates before making further edits if needed. Review uncertain, conflicting or unmatched changes separately. A vague acknowledgement does not resolve a question.
-5. Use History to inspect prior versions, questions, raw replies, draft checks and checklist states. Wait for Saved before closing. Unsaved form input and text you have not analysed are temporary. Mark complete moves a project into the Completed filter. Reopen project returns it to Active. Search by project or client.
-6. Review an outgoing draft with Draft check and export a plain-text brief. Treat mismatches as prompts to review wording.
+![A bakery request being reviewed, with each point linked to the client's words](docs/review.png)
 
-## Try a second client
+## The idea
 
-**Client** FitZone Fitness
+Your client wrote "We **might** need online ordering." Someone tidies the brief to "We need online ordering." One deleted word has turned a maybe into a promise.
 
-**Project** Membership website
+BriefReady compares every edit with the client's own words. If the promise changed, the line is marked **Needs review** and stays off the build checklist. Harmless rewording, such as "three pages" to "3 pages", passes.
 
-> We need three pages (Home, Plans and Contact). We might need online payments. Budget is around 60k. We need the site live by 20 March 2027.
+## Try it in two minutes
 
-**Reply**
+1. On the first screen, choose **Delete "might"** to see the check work.
+2. Choose **Bakery**, then **Review this request**. Select any underlined phrase to see the point it supports.
+3. Open **Questions** and choose **Copy questions**.
+4. Open **Reply** and paste this answer:
 
-> We need online payments. Our fixed budget is INR 60000. I will purchase the domain and hosting.
+   ```
+   1. WhatsApp
+   2. INR 40000, fixed
+   3. Orders reach us and all pages work on mobile
+   4. I will buy the domain and hosting
+   5. Maybe
+   ```
 
-Check that payments, budget and hosting updated automatically. Check the updated checklist and History. Open the bakery project to verify its original scope remains separate.
+   Four answers update the brief. "Maybe" waits for you.
+5. Open **Checklist**, then **Export** the brief. Suggestions and open points keep their labels as plain text.
 
-## Storage and privacy
+## What it does
 
-This is a single-person app with no sign-in. Anyone with access to the running local service can see every client. Keep it on your computer and lock your Windows session when leaving. Projects have separate IDs and version checks. If a second tab edits an old version, copy any outstanding edits before reloading.
+- Links every confirmed or unclear point to the exact words it came from, and says why a point is unclear.
+- Lists sentences it left out, so nothing disappears silently.
+- Asks up to seven questions, ordered by how much the answer could change the quote.
+- Matches numbered replies to the questions that were sent, including short ones such as "2 no".
+- Applies clear answers and holds vague, conflicting or unexpected ones for review. Every update can be undone.
+- Compares a draft written elsewhere with what the client confirmed.
+- Keeps a history of every version.
 
-The server binds to 127.0.0.1. Project request and response bodies use JOSE encryption over local HTTP. The local app and public key are delivered over HTTP. This does not authenticate the server against a compromised device. Do not expose the service publicly.
+## Privacy
 
-The encrypted SQLite database is .local/projects.db. The AES-256-GCM key is protected by Windows CurrentUser DPAPI in .local/vault.dpapi. Preserve both files and the corresponding Windows profile. Back up the entire .local directory privately with the server stopped. Losing the key or Windows profile may make the data unrecoverable. If using an externally managed BRIEFREADY_KEY, set a consistent random 32-byte base64 value from the first launch. Clipboard text, external messages and downloaded exports are outside the local vault.
+The public site has no accounts. Projects are stored in the visitor's own browser and are never uploaded. Clearing site data removes them, and they do not follow you to another device.
 
-Rules work offline. Optional Groq analysis requires GROQ_API_KEY on the server and separate consent on each message. Inspect the masked preview before opting in. Names or business details may remain visible. If the provider is unavailable, local rules still run. Always review wording and matches before approving.
+AI is off unless the user allows it for that message. Email addresses, links and phone numbers are masked in the browser first, and the masked copy is shown before it is sent. Names and business details can remain, so the preview matters. AI can suggest where a sentence belongs. It can never mark a point as confirmed.
 
-## Development
+## Run it
 
-Use npm ci, npm test, npm run build and npm start. The bundled application requires the local server. Test instructions are in TESTING.md.
+Needs Node.js 24 or newer.
 
+```
+npm ci
+npm run dev
+```
 
+| Command | Purpose |
+|---|---|
+| `npm run build` | Type check and build the public site into `dist` |
+| `npm test` | Rules, replies, storage and accuracy tests |
+| `npm run test:browser` | Full journey in Microsoft Edge against the build |
+| `npm run build:local` | Rebuild the Windows edition in `release` |
 
+[TESTING.md](TESTING.md) has more detail, [ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design and [ACCURACY.md](docs/ACCURACY.md) reports how often the rules are right.
+
+### Deploy to Vercel
+
+Import the repository. `vercel.json` already sets the build command, output folder and security headers. To offer optional AI, add `GROQ_API_KEY` as an environment variable. Everything else works without it.
+
+### Windows edition
+
+Double-click `Start-BriefReady.cmd`. It runs the same app offline and keeps projects in an encrypted database that only your Windows account can open. Back up the whole `.local` folder with the app closed.
+
+## Known limits
+
+- The rules read English requests for websites. Hindi, Hinglish and other kinds of work are not supported yet.
+- They will miss some rewrites and flag some harmless ones. A person should read every brief before sending it.
+- There is no sync between devices.
+
+## AI and other tools used
+
+- **Claude**, through Claude Code, helped write and test the public version, including rules, interface, tests and documentation. Claude and ChatGPT also helped prepare our Round 1 plan.
+- **Groq** with `gpt-oss-120b` is the optional model inside the product.
+- Libraries: React, Zod, Lucide icons, jose, Vite, Vitest, Playwright and axe. See [Third-party-licenses.txt](Third-party-licenses.txt).
+- Crumb & Co., FitLife Yoga Studio and all sample messages are fictional.

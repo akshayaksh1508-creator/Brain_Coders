@@ -4,23 +4,25 @@ import {
   title,
   topic,
   question,
+  questions,
+  segments,
   tasks,
   safe,
   type Item,
   type Suggestion,
-} from "./engine";
+} from "./engine.js";
+import { normal } from "./rules.js";
+const dropSender = (line: string) =>
+  line
+    .trim()
+    .replace(
+      /^[\u200e\u200f]?(?:\[[\d/: .,apm\u202f-]+\]\s*|[\d/: .,apm\u202f-]+ - )[^:\n]{1,80}:\s*/i,
+      "",
+    );
 export function cleanReply(raw: string) {
   return raw
     .split(/\r?\n/)
-    .map((line) =>
-      line
-        .trim()
-        .replace(
-          /^[\u200e\u200f]?(?:\[[\d/: .,apm\u202f-]+\]\s*|[\d/: .,apm\u202f-]+ - )[^:\n]{1,80}:\s*/i,
-          "",
-        )
-        .replace(/^(?:\d{1,2}[.)]|[-•*])\s+/, ""),
-    )
+    .map((line) => dropSender(line).replace(/^(?:\d{1,2}[.)]|[-•*])\s+/, ""))
     .join("\n")
     .trim();
 }
@@ -92,53 +94,11 @@ function combineDetails(text: string, parsed: Item[]) {
   }
   return out;
 }
-export function analyseReply(
-  raw: string,
-  items: Item[],
-  target = "",
-  points: Suggestion[] = [],
-) {
-  const text = cleanReply(raw);
-  const known = items.find((i) => i.id === target);
-  const parsed = combineDetails(text, read(text, points, true));
-  const seen = new Set<string>();
-  const candidates = parsed.filter((i) => {
-    const key = i.area + " " + i.quote.toLowerCase().replace(/[.! ]+$/, "");
-    if (
-      seen.has(key) ||
-      /^(yes|no|ok(?:ay)?|sure|agreed|looks good|fine)[. !]*$/i.test(i.quote)
-    )
-      return false;
-    seen.add(key);
-    if (
-      i.area === "Features" &&
-      parsed.some((x) => x.at === i.at && x.area === "Handover")
-    )
-      return false;
-    return !items.some(
-      (old) =>
-        safe(old) &&
-        old.area === i.area &&
-        old.quote.toLowerCase().replace(/[.! ]+$/, "") ===
-          key.slice(i.area.length + 1),
-    );
-  });
-  const batch = crypto.randomUUID();
-  return candidates.map((i, index) => {
-    const linked = candidates.length === 1 ? known : undefined;
-    if (i.area === "Other" && linked) {
-      i.area = linked.area;
-      i.title = linked.title;
-      i.question = question(i.area, i.quote);
-    }
-    const options = relatedItems(i, items);
-    const existing = linked || (options.length === 1 ? options[0] : undefined);
-    return {
-      ...i,
-      id: "reply-" + batch + "-" + index,
-      match: existing?.id || "",
-    };
-  });
+// For callers that only need the rows, such as the tests.
+export function analyseReply(raw: string, items: Item[]) {
+  return planReply(raw, items)
+    .map((p) => p.row)
+    .filter((i) => !yesOrNo.test(i.quote));
 }
 
 function featureKey(s: string) {
@@ -149,11 +109,14 @@ function featureKey(s: string) {
   )
     return "Payments";
   if (type) return type;
+  if (/\bcontact\b/i.test(s)) return "Contact";
   const category = s.match(
     /\b(blog|gallery|newsletter|forms?|search|map|chat|dashboard|registration|subscription|reviews?|delivery|store|shop|catalog|integration|filter|languages?)\b/i,
   );
   return category?.[0].toLowerCase().replace(/s$/, "") || "";
 }
+// A short answer such as "No" is only identifiable through its question.
+const itemKey = (i: Item) => featureKey(i.quote) || featureKey(i.question);
 function relatedItems(candidate: Item, items: Item[]) {
   const same = items.filter(
     (x) =>
@@ -162,8 +125,8 @@ function relatedItems(candidate: Item, items: Item[]) {
       !x.id.startsWith("idea-"),
   );
   if (candidate.area !== "Features") return same;
-  const key = featureKey(candidate.quote);
-  const matches = same.filter((x) => !!key && featureKey(x.quote) === key);
+  const key = itemKey(candidate);
+  const matches = same.filter((x) => !!key && itemKey(x) === key);
   if (matches.length) return matches;
   return same.filter((x) => x.status === "Missing");
 }
@@ -214,13 +177,16 @@ export function reconcileReply(
   items: Item[],
   done: string[],
   omit: string[],
-  target = "",
+  target: string | ReadonlySet<Item> = "",
 ) {
   const applied: Item[] = [],
     pending: Item[] = [];
   for (const row of rows) {
     const previous = items.find((x) => x.id === row.match);
-    const explicit = rows.length === 1 && !!target && target === row.match;
+    const explicit =
+      typeof target === "string"
+        ? rows.length === 1 && !!target && target === row.match
+        : target.has(row);
     const unique =
       !!previous && rows.filter((x) => x.match === row.match).length === 1;
     const scope =
@@ -267,6 +233,463 @@ export function reconcileReply(
   return { ...applyAnswers(items, applied, done, omit), applied, pending };
 }
 
+export type Slot = { number: number; question: string; item?: Item };
+export type Answer = { key: string; row: Item; linked: boolean };
+
+// The numbers in a reply refer to the list the client received. Work from the
+// copied text, so later changes to the brief never renumber old questions.
+export function questionSlots(
+  items: Item[],
+  sent = "",
+  omit: string[] = [],
+): Slot[] {
+  const list = sent.trim()
+    ? sent
+        .trim()
+        .split(/\n(?=\d{1,2}\. )/)
+        .map((s) => s.replace(/^\d{1,2}\. /, "").trim())
+    : questions(items)
+        .filter((i) => !omit.includes(i.id))
+        .map((i) => i.question);
+  return list.map((q, index) => ({
+    number: index + 1,
+    question: q,
+    item: items.find((i) => i.question === q && !safe(i)),
+  }));
+}
+
+type Block = { number?: number; text: string };
+function splitBlocks(raw: string, slots: Slot[]): Block[] {
+  let text = raw.split(/\r?\n/).map(dropSender).join("\n");
+  // A pasted question becomes the number it stands for.
+  for (const s of slots)
+    if (s.question)
+      text = text
+        .split(s.question)
+        .join("\n" + s.number + ") ")
+        .replace(/(^|\n)\s*\d{1,2}[.)]\s*\n(\d{1,2}\) )/g, "$1$2");
+  text = text.replace(
+    /(\s)(?=\d{1,2}\)\s)|([.!?]\s+)(?=\d{1,2}\.\s+\S)/g,
+    (_, gap, stop) => (stop || gap) + "\n",
+  );
+  // Quick typists write "1 yes" and "2 no" without any punctuation.
+  const loose = text
+    .split("\n")
+    .map((l) => Number(l.match(/^\s*(\d{1,2})\s+\S/)?.[1] || 0))
+    .filter(Boolean);
+  if (
+    slots.length > 1 &&
+    loose.length > 1 &&
+    loose[0] < 3 &&
+    loose.every((n, i) => n <= slots.length && (!i || n > loose[i - 1]))
+  )
+    text = text.replace(/^(\s*\d{1,2})\s+(?=\S)/gm, "$1) ");
+  const blocks: Block[] = [];
+  for (const line of text.split("\n")) {
+    const label = line.match(
+      /^\s*(?:q(?:uestion)?\s*|a(?:ns(?:wer)?)?\s*)?(\d{1,2})(?:\s*[.):]\s+|\s+[-–—]\s+(?=\D))/i,
+    );
+    const body = (label ? line.slice(label[0].length) : line)
+      .replace(/^\s*(?:a|ans|answer|reply)\s*[:-]\s*/i, "")
+      .replace(/^\s*[-•*]\s+/, "");
+    const last = blocks.at(-1);
+    if (label) blocks.push({ number: +label[1], text: body });
+    else if (last?.number && !last.text.trim()) last.text = body;
+    else if (last && (last.number || last.text)) last.text += "\n" + body;
+    else blocks.push({ text: body });
+  }
+  return blocks
+    .map((b) => ({ ...b, text: b.text.trim() }))
+    .filter((b) => b.text);
+}
+
+const yesOrNo = /^(?:yes|no|yeah|yep|nope)[,.! ]*$/i;
+const thanks =
+  /^(?:ok(?:ay)?|sure|agreed|looks good|sounds good|fine|great|thanks|thank you|hi|hello)[,.! ]*$/i;
+const doubtful =
+  /\b(?:not sure|maybe|might|may|perhaps|possibly|probably|depends|later|tbd|tbc|either|or|unsure|undecided|don['’]t know|(?:you|u) decide|up to (?:you|u)|your choice|whatever|any(?:thing)?)\b|\?/i;
+const continues =
+  /^(?:they|this|it|that|everything|all of)\b|^(?:i|we|customers|users|visitors|people) (?:should|must|can|will|would) also\b/i;
+// "Yes" answers one closed question. It cannot choose a provider or a price.
+const isClosed = (q: string) =>
+  (q.match(/\?/g) || []).length === 1 &&
+  /^(?:should|do|does|did|is|are|will|would|can|could|shall|have|has)\b/i.test(
+    q,
+  );
+
+const filler = new Set(
+  "we i you our my the a an do does not no don't dont need want require should must will please have any at launch for to be it also yes only is are of".split(
+    " ",
+  ),
+);
+const words = (s: string) =>
+  new Set(
+    s
+      .toLowerCase()
+      .replace(/’/g, "'")
+      .match(/[a-z']+/g)
+      ?.filter((w) => !filler.has(w)) || [],
+  );
+const refuses = (s: string) => /\b(?:no|not|without|never)\b|n['’]t\b/i.test(s);
+const amounts = (s: string) =>
+  [...s.matchAll(/\d[\d,]*(?:\.\d+)?\s*k?\b/gi)].map(([n]) =>
+    /k$/i.test(n)
+      ? parseFloat(n.replace(/,/g, "")) * 1000
+      : +n.replace(/[,\s]/g, ""),
+  );
+const currencies = (s: string) =>
+  new Set(
+    (
+      s.match(/₹|\brs\b|\binr\b|rupees|\$|\busd\b|€|\beur\b|£|\bgbp\b/gi) || []
+    ).map((c) =>
+      /₹|rs|inr|rupees/i.test(c)
+        ? "inr"
+        : /\$|usd/i.test(c)
+          ? "usd"
+          : /€|eur/i.test(c)
+            ? "eur"
+            : "gbp",
+    ),
+  );
+// Several sentences may describe one decision. Two that disagree never merge.
+function contradicts(area: Item["area"], a: string, b: string) {
+  if (area === "Budget") {
+    if (currencies(a + " " + b).size > 1) return true;
+    const parts = [...segments(a), ...segments(b)].map((s) => s.quote);
+    const most: number[] = [],
+      ideal: number[] = [],
+      plain: number[] = [];
+    for (const p of parts) {
+      const n = amounts(p);
+      if (n.length > 1) ideal.push(...n);
+      else if (/\b(?:prefer\w*|ideal\w*|target)\b/i.test(p)) ideal.push(...n);
+      else if (/\b(?:max\w*|limit|most|up to)\b/i.test(p)) most.push(...n);
+      else plain.push(...n);
+    }
+    const top = new Set(most),
+      said = new Set(plain);
+    if (top.size > 1 || said.size > 1) return true;
+    if (plain.length && [...most, ...ideal].some((n) => !said.has(n)))
+      return true;
+    return most.length > 0 && ideal.some((n) => n > most[0]);
+  }
+  if (area === "Deadline" || area === "Pages") return true;
+  for (const x of segments(a))
+    for (const y of segments(b)) {
+      if (refuses(x.quote) === refuses(y.quote)) continue;
+      const p = words(x.quote),
+        q = words(y.quote);
+      const [small, large] = p.size < q.size ? [p, q] : [q, p];
+      if ([...small].every((w) => large.has(w))) return true;
+    }
+  return false;
+}
+const settled = (i: Item) => i.status === "Confirmed";
+function belongs(group: Item, row: Item) {
+  if (!settled(group)) return false;
+  // What must work at handover often runs over several sentences.
+  if (group.area === "Handover" && continues.test(row.quote)) return true;
+  if (row.area === "Other") return continues.test(row.quote);
+  return (
+    settled(row) &&
+    group.area === row.area &&
+    (row.area !== "Features" ||
+      (!!itemKey(row) && itemKey(row) === itemKey(group)))
+  );
+}
+const joined = (group: Item, quote: string): Item => ({
+  ...group,
+  quote,
+  text: quote,
+});
+
+// Used when a person says which question an answer belongs to.
+export function answerFor(row: Item, about: Item): Item {
+  const next = { ...row, match: about.id };
+  const short = yesOrNo.test(row.quote);
+  if (!short && row.area !== "Other") return next;
+  const clear = short
+    ? isClosed(about.question)
+    : !doubtful.test(row.quote) && !thanks.test(row.quote);
+  return {
+    ...next,
+    area: about.area,
+    title: about.title,
+    question: about.question,
+    status: clear ? "Confirmed" : "Unclear",
+  };
+}
+
+// Turns a pasted reply into one row per decision and says which open question
+// each row answers. Nothing is applied here.
+export function planReply(
+  raw: string,
+  items: Item[],
+  sent = "",
+  omit: string[] = [],
+  assigned: Record<string, string> = {},
+  points: Suggestion[] = [],
+): Answer[] {
+  const slots = questionSlots(items, sent, omit);
+  const blocks = splitBlocks(raw, slots);
+  const batch = crypto.randomUUID();
+  const suits = (row: Item, about: Item) =>
+    row.area === about.area &&
+    (row.area !== "Features" ||
+      !itemKey(row) ||
+      itemKey(row) === itemKey(about));
+  const elsewhere = (row: Item, about: Item) => {
+    if (
+      about.area === "Handover" &&
+      !["Budget", "Deadline", "Hosting"].includes(row.area) &&
+      !(
+        row.area === "Pages" &&
+        /\d+ (?:pages?|screens?)/.test(normal(row.quote))
+      )
+    )
+      return false;
+    const options = relatedItems(row, items);
+    return options.length === 1 && options[0].id !== about.id;
+  };
+  type Draft = {
+    row: Item;
+    slot?: Slot;
+    numbered: boolean;
+    bare: boolean;
+    block: number;
+  };
+  const drafts: Draft[] = [];
+  const answered = (slot: Slot | undefined, quote: string) =>
+    !!slot &&
+    !slot.item &&
+    items.some(
+      (i) => safe(i) && i.question === slot.question && i.quote === quote,
+    );
+  const short = (
+    quote: string,
+    slot: Slot | undefined,
+    numbered: boolean,
+    block: number,
+  ) => {
+    const about = slot?.item;
+    const area = about?.area || "Other";
+    const clear = yesOrNo.test(quote)
+      ? !!about && isClosed(about.question)
+      : !!about &&
+        !thanks.test(quote) &&
+        !doubtful.test(quote) &&
+        !(
+          area === "Budget" &&
+          !(amounts(quote).length && currencies(quote).size)
+        ) &&
+        !(area === "Deadline" && !/\d|day\b|tomorrow/i.test(quote));
+    drafts.push({
+      slot,
+      numbered,
+      bare: true,
+      block,
+      row: {
+        area,
+        id: "",
+        at: 0,
+        quote,
+        text: quote,
+        title: about?.title || "Client’s answer",
+        status: clear ? "Confirmed" : "Unclear",
+        question:
+          about?.question ||
+          "Could you clarify what you mean by “" + quote + "”?",
+        reply: true,
+        match: about?.id || "",
+      },
+    });
+  };
+  for (const [order, block] of blocks.entries()) {
+    const numbered = block.number !== undefined;
+    const slot = numbered
+      ? slots.find((s) => s.number === block.number)
+      : undefined;
+    // Outside a numbered list, every line may be its own answer.
+    const lines = numbered ? [block.text] : block.text.split("\n");
+    const isBare = (s: string) =>
+      yesOrNo.test(s.trim()) || thanks.test(s.trim());
+    if (lines.every((l) => isBare(l) || !l.trim())) {
+      for (const l of lines) {
+        const quote = l.trim().replace(/[,.! ]+$/, "");
+        if (
+          !quote ||
+          (!numbered && thanks.test(quote)) ||
+          answered(slot, quote)
+        )
+          continue;
+        short(quote, slot, numbered, order);
+      }
+      continue;
+    }
+    const rows = combineDetails(block.text, read(block.text, points, true));
+    const useful = rows.filter(
+      (i, n) =>
+        !isBare(i.quote) &&
+        // A definition of done mentions features without ordering them again.
+        !(
+          i.area === "Features" &&
+          rows.some((x) => x.at === i.at && x.area === "Handover")
+        ) &&
+        rows.findIndex((x) => x.area === i.area && x.quote === i.quote) === n,
+    );
+    if (
+      numbered &&
+      useful.every((i) => i.area === "Other") &&
+      !block.text.includes("\n")
+    ) {
+      const quote = block.text.replace(/[.! ]+$/, "");
+      if (!answered(slot, quote)) short(quote, slot, true, order);
+      continue;
+    }
+    const about = slot?.item;
+    // The number already says what this answers, even when the client uses
+    // words that belong to another part of the brief.
+    if (
+      about &&
+      useful.length &&
+      !useful.some((row) => suits(row, about) || elsewhere(row, about))
+    ) {
+      const quote = block.text.replace(/\s*\n\s*/g, " ");
+      drafts.push({
+        slot,
+        numbered,
+        bare: true,
+        block: order,
+        row: {
+          ...useful[0],
+          area: about.area,
+          title: about.title,
+          question: about.question,
+          at: 0,
+          quote,
+          text: quote,
+          status:
+            doubtful.test(quote) ||
+            (about.area === "Budget" && !currencies(quote).size) ||
+            (about.area === "Deadline" && !/\d|day\b|tomorrow/i.test(quote))
+              ? "Unclear"
+              : "Confirmed",
+        },
+      });
+      continue;
+    }
+    let group: Draft | undefined;
+    for (const row of useful) {
+      if (
+        group &&
+        group.row.at + group.row.quote.length <= row.at &&
+        belongs(group.row, row)
+      ) {
+        const quote = block.text
+          .slice(group.row.at, row.at + row.quote.length)
+          .replace(/\s*\n\s*/g, " ");
+        if (!contradicts(group.row.area, group.row.quote, row.quote)) {
+          const at = group.row.at;
+          // Keep the raw span while measuring, then store the tidy text.
+          group.row = { ...joined(group.row, quote), at };
+          continue;
+        }
+      }
+      group = { row, slot, numbered, bare: false, block: order };
+      drafts.push(group);
+    }
+  }
+  const fits = (d: Draft) =>
+    !!d.slot?.item && (d.bare || suits(d.row, d.slot.item));
+  // One answer under the wrong number may be a slip, so a person decides.
+  // Several mean the client used their own numbering, so the topics decide.
+  const strays = drafts.filter(
+    (d) =>
+      sent.trim() &&
+      d.numbered &&
+      !d.bare &&
+      d.row.area !== "Other" &&
+      !drafts.some((x) => x.slot === d.slot && fits(x)) &&
+      !(d.slot && retired(d.slot, d.row)),
+  );
+  // The brief may have moved on since the list was sent.
+  function retired(slot: Slot, row: Item) {
+    if (slot.item) return false;
+    const old = items.find((i) => i.question === slot.question);
+    return !old || old.area === row.area;
+  }
+  const ownNumbers = new Set(strays.map((d) => d.slot?.number)).size > 1;
+  let linked = drafts.map((d) => {
+    let match = "",
+      byNumber = false;
+    if (fits(d)) {
+      match = d.slot!.item!.id;
+      byNumber = true;
+    } else if (!d.bare && (ownNumbers || !strays.includes(d))) {
+      const options = relatedItems(d.row, items);
+      if (options.length === 1) match = options[0].id;
+    }
+    const row: Item = { ...d.row, match };
+    return { ...d, row, linked: byNumber };
+  });
+  // The same decision can continue under the next number.
+  linked = linked.reduce<typeof linked>((out, d) => {
+    const same = out.find(
+      (x) =>
+        !!d.row.match &&
+        x.row.match === d.row.match &&
+        !x.bare &&
+        !d.bare &&
+        settled(x.row) &&
+        settled(d.row) &&
+        x.row.area === d.row.area &&
+        !contradicts(d.row.area, x.row.quote, d.row.quote),
+    );
+    if (same) same.row = joined(same.row, same.row.quote + " " + d.row.quote);
+    else out.push(d);
+    return out;
+  }, []);
+  const tidy = (s: string) => s.toLowerCase().replace(/[.! ]+$/, "");
+  return linked
+    .filter(
+      ({ row, bare }) =>
+        bare ||
+        !items.some(
+          (i) =>
+            safe(i) && i.area === row.area && tidy(i.quote) === tidy(row.quote),
+        ),
+    )
+    .map(({ row, linked, bare, block }, index) => {
+      const key = index + ":" + row.quote;
+      const about = items.find((i) => i.id === assigned[key]);
+      const next = {
+        ...row,
+        id: "reply-" + batch + "-" + index,
+        // Positions stay distinct between separate numbered answers.
+        at: block * 10000 + (bare ? index : row.at),
+      };
+      return {
+        key,
+        row: about ? answerFor(next, about) : next,
+        linked: linked || !!about,
+      };
+    });
+}
+export function reconcilePlan(
+  plan: Answer[],
+  items: Item[],
+  done: string[],
+  omit: string[],
+) {
+  return reconcileReply(
+    plan.map((p) => p.row),
+    items,
+    done,
+    omit,
+    new Set(plan.filter((p) => p.linked).map((p) => p.row)),
+  );
+}
+
 // Older projects can contain a single ID for multiple features, or a second
 // content row for "photo gallery". Repair only parser-created lines, keeping
 // IDs on accepted replies, edits, ideas and custom questions.
@@ -275,6 +698,7 @@ export function refineScope(source: string, items: Item[]) {
   const byId = new Map(intake.map((x) => [x.id, x]));
   const parts = intake.filter((x) => x.area === "Features" && x.at >= 0);
   const next: Item[] = [];
+  const priced = intake.some((x) => x.area === "Budget" && x.at >= 0);
   for (const item of items) {
     const untouched = item.quote === item.text && !item.asked && !item.idea;
     if (!untouched) {
@@ -310,6 +734,8 @@ export function refineScope(source: string, items: Item[]) {
       !byId.has(item.id)
     )
       continue;
+    if (item.area === "Budget" && item.at >= 0 && priced && !byId.has(item.id))
+      continue;
     const fresh = byId.get(item.id);
     if (
       item.area === "Features" &&
@@ -328,8 +754,7 @@ export function refineScope(source: string, items: Item[]) {
       !key ||
       next.some(
         (x) =>
-          x.id === feature.id ||
-          (x.area === "Features" && featureKey(x.quote) === key),
+          x.id === feature.id || (x.area === "Features" && itemKey(x) === key),
       )
     )
       continue;
@@ -353,11 +778,20 @@ export function reanalyseSaved(
   done: string[],
   omit: string[],
   skipped: string[] = [],
+  sent = "",
+  waiting: Item[] = [],
 ) {
   const scope = refineScope(source, items);
-  const rows = analyseReply(raw, scope).filter(
-    (row) => !skipped.some((q) => q && row.quote.includes(q)),
+  const plan = planReply(raw, scope, sent).filter(
+    ({ row }) => !skipped.some((q) => q && row.quote.includes(q)),
   );
+  // Keep the place a person already chose for an answer still in review.
+  for (const p of plan) {
+    const earlier = waiting.find((w) => w.quote === p.row.quote);
+    if (earlier?.match && scope.some((i) => i.id === earlier.match))
+      p.row.match = earlier.match;
+  }
+  const rows = plan.map((p) => p.row);
   // An older reply must never replace a freelancer's later manual revision.
   const editable = rows.filter((row) => {
     const old = scope.find((x) => x.id === row.match);
@@ -366,7 +800,12 @@ export function reanalyseSaved(
       (old.quote === old.text && (!old.reply || row.quote.includes(old.quote)))
     );
   });
-  const result = reconcileReply(editable, scope, done, omit);
+  const result = reconcilePlan(
+    plan.filter((p) => editable.includes(p.row)),
+    scope,
+    done,
+    omit,
+  );
   result.pending.push(...rows.filter((row) => !editable.includes(row)));
   return result;
 }

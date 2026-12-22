@@ -111,3 +111,21 @@ for (const s of [
     }),
   );
 }
+test("the problem statement's own example", () => {
+  const list = read("Build a modern website quickly");
+  expect(list.some(safe)).toBe(false);
+  expect(list.filter((i) => i.status === "Unclear").map((i) => i.area)).toEqual(
+    ["Deadline", "Style"],
+  );
+  const asked = questions(list).map((q) => q.question);
+  expect(asked).toHaveLength(7);
+  expect(asked.join()).toContain("What does “modern” look like to you?");
+  expect(asked).toContain("What date do you need the site live by?");
+});
+test("small talk, contact details and discussion never become agreed work", () => {
+  const list = read(
+    "Hi, I'm Rahul. Our budget is around 40k, but we can discuss it depending on the features. Mail me at rahul@example.com.",
+  );
+  expect(list.some(safe)).toBe(false);
+  expect(list.filter((i) => i.quote).map((i) => i.area)).toEqual(["Budget"]);
+});

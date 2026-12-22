@@ -1,0 +1,463 @@
+// Browser checks for the built public site. Run "npm run build" first.
+// Uses the installed Microsoft Edge, so no browser is downloaded.
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { mkdirSync } from "node:fs";
+import { extname } from "node:path";
+import { chromium } from "playwright-core";
+import axe from "@axe-core/playwright";
+
+const AxeBuilder = axe.default || axe;
+const live = process.env.SITE_URL; // Checks a deployed copy instead.
+const { headers } = JSON.parse(await readFile("vercel.json", "utf8"));
+const types = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+};
+const server = createServer(async (req, res) => {
+  const path = req.url === "/" ? "/index.html" : req.url.split("?")[0];
+  for (const h of headers[0].headers) res.setHeader(h.key, h.value);
+  try {
+    const body = await readFile("dist" + path);
+    res.setHeader(
+      "Content-Type",
+      types[extname(path)] || "application/octet-stream",
+    );
+    res.end(body);
+  } catch {
+    res.statusCode = 404;
+    res.end();
+  }
+});
+if (!live) await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const url = live || "http://127.0.0.1:" + server.address().port + "/";
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || "msedge",
+});
+let passed = 0;
+const failures = [];
+function ok(value, name) {
+  if (value) passed++;
+  else failures.push(name);
+  console.log((value ? "  ok  " : " FAIL ") + name);
+}
+mkdirSync("test-results", { recursive: true });
+
+async function visitor(options = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    ...options,
+  });
+  if (!options.noClipboard)
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: new URL(url).origin,
+    });
+  const page = await context.newPage();
+  const problems = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => {
+    // The AI endpoint is optional. A missing one is handled in the page.
+    if (m.type() === "error" && !m.location().url.includes("/api/review"))
+      problems.push(m.text());
+  });
+  await page.goto(url);
+  const button = (name, exact = false) =>
+    page.getByRole("button", { name, exact });
+  const tab = (name) => page.locator(".tabs button", { hasText: name }).click();
+  const clip = () =>
+    page
+      .evaluate(() => navigator.clipboard.readText())
+      .then((s) => s.replace(/\r/g, ""));
+  const saved = () =>
+    page.locator(".top small", { hasText: /^Saved$/ }).waitFor();
+  const reply = async (s) => {
+    await tab("Reply");
+    await page.getByLabel("Paste reply").fill(s);
+    await button("Analyse reply").click();
+    await page.waitForTimeout(150);
+  };
+  const start = async (text) => {
+    await page.getByLabel("Client’s message").fill(text);
+    await button("Review this request").click();
+    await page.locator(".tabs").waitFor();
+  };
+  return { context, page, problems, button, tab, clip, saved, reply, start };
+}
+const serious = async (page, name) => {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  for (const v of violations)
+    console.log(
+      "       " +
+        v.id +
+        ": " +
+        v.nodes
+          .slice(0, 3)
+          .map((n) => n.target + " " + (n.any[0]?.message || ""))
+          .join(" | "),
+    );
+  ok(violations.length === 0, "Accessibility rules pass on " + name);
+};
+const fits = (page) =>
+  page.evaluate(
+    () =>
+      document.documentElement.scrollWidth <=
+      document.documentElement.clientWidth,
+  );
+
+try {
+  console.log("\nFirst visit");
+  const a = await visitor();
+  const { page, button, tab, clip, saved, reply } = a;
+  const outside = [];
+  page.on("request", (r) => {
+    if (!r.url().startsWith(new URL(url).origin)) outside.push(r.url());
+  });
+  await button("Delete “might”").click();
+  ok(
+    await page
+      .getByText("Removing “might” can turn a possibility into a promise.")
+      .isVisible(),
+    "Demo warns when “might” is deleted",
+  );
+  await page
+    .getByLabel("Your brief says")
+    .fill("We might need online ordering, honestly.");
+  ok(
+    await page.getByText("Check this.").isVisible(),
+    "Demo checks wording a visitor types",
+  );
+  await button("Put the word back").click();
+  ok(
+    await page.getByText("Matches the client’s words.").isVisible(),
+    "Demo returns to a match",
+  );
+  ok(
+    await button("Review this request").isDisabled(),
+    "An empty request cannot be reviewed",
+  );
+  await serious(page, "the first screen");
+  await page.screenshot({ path: "test-results/home.png" });
+
+  console.log("\nBakery request, start to finish");
+  await button("Bakery", true).click();
+  await button("Review this request").click();
+  await page.locator(".tabs").waitFor();
+  ok((await page.locator(".pick").count()) === 9, "Nine points found");
+  for (const [k, n] of [
+    ["Confirmed", 4],
+    ["Unclear", 3],
+    ["Missing", 2],
+    ["All", 9],
+  ]) {
+    await page.locator(".filters button", { hasText: k }).click();
+    ok((await page.locator(".pick").count()) === n, k + " filter shows " + n);
+  }
+  ok(
+    await page.getByText("“might” leaves this open.").isVisible(),
+    "Unclear points say why",
+  );
+  await page.locator(".phrase", { hasText: "three pages" }).click();
+  ok(
+    (await page.locator(".original mark").textContent()).includes(
+      "three pages",
+    ),
+    "Selecting the client’s words selects the point",
+  );
+  await page.locator(".phrase", { hasText: "No blog" }).focus();
+  await page.keyboard.press("Enter");
+  ok(
+    (await page.locator(".original mark").textContent()).includes("No blog"),
+    "Source phrases work from the keyboard",
+  );
+  await serious(page, "the review");
+  await page.screenshot({ path: "test-results/review.png" });
+
+  await button("Edit Online ordering").click();
+  await page.getByLabel(/^Edit requ/).fill("We need online ordering.");
+  ok(
+    await page.locator(".edit .warn").isVisible(),
+    "Edit that adds a promise needs review",
+  );
+  await button("Save edit").click();
+  await tab("Checklist");
+  ok(
+    !(await page.locator("main").innerText()).includes("online ordering"),
+    "The changed promise stays off the checklist",
+  );
+  await tab("Brief editor");
+  await button("Edit Launch date").click();
+  await page.getByLabel(/^Edit requ/).fill("Launch by 14 February 2027.");
+  ok(
+    !(await page.locator(".edit .warn").isVisible()),
+    "Harmless rewording passes",
+  );
+  await page.getByLabel(/^Edit requ/).fill("Launch by 14 March 2027.");
+  ok(
+    await page.locator(".edit .warn").isVisible(),
+    "A changed date needs review",
+  );
+  await button("Undo", true).click();
+  await button("Edit Online ordering").click();
+  await button("Keep as our idea").click();
+  await button("Save idea").click();
+  await button("Export").click();
+  await button("Copy brief").click();
+  const brief = await clip();
+  ok(
+    /Proposed by us · /.test(brief) &&
+      /Ask the client · /.test(brief) &&
+      /To be confirmed · /.test(brief) &&
+      /Confirmed · /.test(brief),
+    "Pasted brief keeps every label",
+  );
+  await tab("Checklist");
+  await page.getByRole("checkbox", { name: "Home page" }).check();
+  await button("Copy checklist").click();
+  ok(
+    (await clip()).includes("[x] Home page"),
+    "Checklist copies with progress",
+  );
+  await serious(page, "the checklist");
+
+  console.log("\nQuestions and a numbered reply");
+  await tab("Questions");
+  await serious(page, "the questions");
+  await button("Copy questions").click();
+  const asked = await clip();
+  ok(
+    asked.split("\n").length === 5 && asked.startsWith("1. "),
+    "Questions copy as a numbered list",
+  );
+  await reply(
+    "1. WhatsApp\n2. INR 40000, fixed\n3. Orders reach us and all pages work on mobile\n4. I will buy the domain and hosting\n5. Maybe",
+  );
+  const after = await page.locator("main").innerText();
+  ok(
+    after.includes("Updated automatically") && after.includes("1 pending"),
+    "Clear numbered answers apply and “Maybe” waits",
+  );
+  ok(
+    after.includes("open? — WhatsApp"),
+    "A one-word answer keeps its question",
+  );
+  await serious(page, "the reply");
+  await page.screenshot({ path: "test-results/reply.png" });
+  await button("Undo updates").click();
+  ok(
+    (await page.getByLabel("Paste reply").inputValue()).includes("INR 40000"),
+    "Undo restores the reply",
+  );
+  await button("Analyse reply").click();
+  await button("Skip", true).click();
+  await tab("Checklist");
+  ok(
+    (await page.locator("main").innerText()).includes("INR 40000"),
+    "Answers reach the checklist",
+  );
+  await reply("Looks good. Thanks!");
+  ok(
+    (await page.locator("main").innerText()).includes(
+      "Vague or repeated answers leave the brief unchanged",
+    ),
+    "“Looks good” confirms nothing",
+  );
+
+  console.log("\nDraft check, history and saving");
+  await tab("Draft check");
+  await page
+    .getByLabel("Outside draft")
+    .fill("Cash only. We need three pages (Home, Menu and Contact).");
+  await button("Compare draft").click();
+  const diff = await page.locator("main").innerText();
+  ok(
+    diff.includes("Cash only") && diff.includes("No blog"),
+    "Draft check finds what was added and dropped",
+  );
+  await serious(page, "the draft check");
+  await saved();
+  await tab("History");
+  await page.locator(".entries button").first().waitFor();
+  ok(
+    (await page.locator(".entries").innerText()).includes("Analysed reply"),
+    "History lists the reply",
+  );
+  await serious(page, "the history");
+  await page.reload();
+  await page.locator("button.record").first().waitFor();
+  ok(
+    (await page.locator("button.record").innerText()).includes("Crumb & Co."),
+    "Projects survive a reload",
+  );
+  await serious(page, "the project list");
+
+  console.log("\nTwo tabs");
+  const second = await a.context.newPage();
+  await second.goto(url);
+  for (const p of [page, second]) {
+    await p.locator("button.record").first().click();
+    await p.locator(".tabs").waitFor();
+  }
+  await page.locator(".tabs button", { hasText: "Checklist" }).click();
+  await page.getByRole("checkbox").nth(1).check();
+  await page.waitForTimeout(400);
+  await saved();
+  await second.locator(".tabs button", { hasText: "Checklist" }).click();
+  await second.getByRole("checkbox").nth(2).check();
+  await second.getByText("changed in another tab").waitFor({ timeout: 4000 });
+  ok(true, "An older tab cannot overwrite newer work");
+  await second.close();
+
+  console.log("\nOther requests");
+  await page.goto(url);
+  await a.start("Build a modern website quickly");
+  ok(
+    (await page.locator(".badge.Confirmed").count()) === 0,
+    "The problem statement’s example confirms nothing",
+  );
+  await tab("Questions");
+  ok(
+    (await page.locator("main").innerText()).includes(
+      "What does “modern” look like to you?",
+    ),
+    "It asks what “modern” means",
+  );
+  await page.goto(url);
+  await a.start(
+    "Hi, I'm Asha. I run a shop called Blue Door Books. Our dog is lovely. Email asha@example.com. We need 3 pages. <img src=x onerror=alert(1)>",
+  );
+  ok(
+    await page.getByText("Blue Door Books", { exact: true }).isVisible(),
+    "Client name is suggested from the message",
+  );
+  await page.locator(".leftover summary").click();
+  ok(
+    (await page.locator(".leftover").innerText()).includes("Our dog is lovely"),
+    "Left-out sentences are listed",
+  );
+  await button("Add to brief: Our dog is lovely.").click();
+  ok(
+    (await page
+      .locator(".detail", { hasText: "Our dog is lovely" })
+      .count()) === 1,
+    "A left-out sentence can be added",
+  );
+  ok(
+    (await page.locator(".original img").count()) === 0,
+    "Pasted HTML stays plain text",
+  );
+  await button("Delete", true).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete project" })
+    .click();
+  await page.locator("button.record").first().waitFor();
+  ok(
+    !(await page.locator("main").innerText()).includes("Blue Door"),
+    "A project can be deleted",
+  );
+  ok(outside.length === 0, "Nothing is requested from another website");
+  ok(
+    a.problems.length === 0,
+    "No page errors" + (a.problems[0] ? ": " + a.problems[0] : ""),
+  );
+
+  console.log("\nOptional AI");
+  const b = await visitor();
+  let sent;
+  await b.page.route("**/api/review", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: '{"points":[]}',
+    });
+  });
+  await b.page
+    .getByLabel("Client’s message")
+    .fill("We need 3 pages. Call 98765 43210 or mail me@shop.in.");
+  await b.page.getByRole("checkbox").check();
+  ok(
+    (await b.page.locator(".notice .pre").innerText()).includes("[phone]"),
+    "The masked copy is shown before sending",
+  );
+  await b.button("Review this request").click();
+  await b.page.locator(".tabs").waitFor();
+  ok(
+    sent && !/98765|shop\.in/.test(JSON.stringify(sent)),
+    "Contact details never leave the browser",
+  );
+  ok(
+    await b.page.getByText(/AI was unavailable/).isVisible(),
+    "The page says when AI was unavailable",
+  );
+  await b.context.close();
+
+  console.log("\nStorage blocked");
+  const c = await browser.newContext();
+  await c.addInitScript(() =>
+    Object.defineProperty(window, "indexedDB", {
+      get() {
+        throw new Error("blocked");
+      },
+    }),
+  );
+  const cp = await c.newPage();
+  await cp.goto(url);
+  await cp
+    .getByText("Not saved: this browser blocks storage")
+    .waitFor({ timeout: 4000 });
+  await cp.getByRole("button", { name: "Bakery", exact: true }).click();
+  await cp.getByRole("button", { name: "Review this request" }).click();
+  await cp.locator(".tabs").waitFor();
+  ok(true, "The review works without storage, and says so");
+  await c.close();
+
+  console.log("\nScreen sizes");
+  for (const width of [1920, 1280, 850, 390, 320]) {
+    const v = await visitor({ viewport: { width, height: 800 } });
+    ok(await fits(v.page), "First screen fits " + width);
+    await v.button("Yoga studio").click();
+    await v.button("Review this request").click();
+    await v.page.locator(".tabs").waitFor();
+    const bad = [];
+    for (const t of [
+      "Review",
+      "Brief editor",
+      "Checklist",
+      "Questions",
+      "Reply",
+      "Draft check",
+      "History",
+    ]) {
+      await v.tab(t);
+      await v.page.waitForTimeout(60);
+      if (!(await fits(v.page))) bad.push(t);
+    }
+    ok(
+      !bad.length,
+      "Project fits " + width + (bad.length ? " except " + bad : ""),
+    );
+    if (width === 390) {
+      await v.tab("Review");
+      await v.page.screenshot({ path: "test-results/phone.png" });
+      await v.page.goto(url);
+      await v.page.locator("button.record").waitFor();
+      ok(await fits(v.page), "Project list fits a phone");
+      await v.page.screenshot({ path: "test-results/phone-home.png" });
+    }
+    await v.context.close();
+  }
+} catch (e) {
+  failures.push("Stopped early: " + e.message);
+  console.error(e);
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log("\n" + passed + " passed, " + failures.length + " failed");
+for (const f of failures) console.log(" - " + f);
+process.exitCode = failures.length ? 1 : 0;

@@ -126,3 +126,48 @@ test("inline numbers stay with their own answers", () => {
   const r = run("3) Yes 2) No");
   expect(r.applied.map((i) => i.match)).toEqual([blog.id, gallery.id]);
 });
+const studio = read(
+  "Currently, most of our customers contact us through Instagram. It would be nice if customers could book classes on the website. I'm thinking about online payments. My budget is somewhere around 40–50k. Ideally, I'd like the website ready before April.",
+);
+const studioList = questions(studio)
+  .map((q, j) => j + 1 + ". " + q.question)
+  .join("\n");
+const titles = (rows: { match?: string }[]) =>
+  rows.map((r) => studio.find((i) => i.id === r.match)?.title);
+test("a numbered answer may use words from another part of the brief", () => {
+  const r = reconcilePlan(
+    planReply(
+      "1. Contact form and WhatsApp\n5. When bookings work on mobile\n7. 15 March 2027",
+      studio,
+      studioList,
+    ),
+    studio,
+    [],
+    [],
+  );
+  expect(titles(r.applied)).toEqual([
+    "Contact options",
+    "Definition of done",
+    "Launch date",
+  ]);
+  expect(r.pending).toHaveLength(0);
+});
+test("quick replies without punctuation are matched, and vague ones wait", () => {
+  const r = reconcilePlan(
+    planReply(
+      "1 form\n2 on the site\n4 50k inr max\n5 u decide\n6 5 pages\n7 asap",
+      studio,
+      studioList,
+    ),
+    studio,
+    [],
+    [],
+  );
+  expect(titles(r.applied)).toEqual([
+    "Contact options",
+    "Bookings",
+    "Project budget",
+    "Website pages",
+  ]);
+  expect(titles(r.pending)).toEqual(["Definition of done", "Launch date"]);
+});

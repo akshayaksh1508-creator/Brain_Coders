@@ -177,7 +177,9 @@ const app = createServer(async (req, res) => {
   const file = path === "/" ? "/index.html" : path;
   if (file !== "/index.html" && !page.includes('"' + file + '"'))
     return json(404);
-  if (!/^\/(?:index\.html|assets\/[\w.-]+\.(?:js|css|svg))$/.test(file))
+  if (
+    !/^\/(?:index\.html|icon\.svg|assets\/[\w.-]+\.(?:js|css|svg))$/.test(file)
+  )
     return json(404);
   try {
     const data = await readFile(new URL("./public" + file, import.meta.url));

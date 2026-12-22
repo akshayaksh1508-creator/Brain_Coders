@@ -45,10 +45,22 @@ const features =
   /\b(blogs?|checkout|payment\w*|ordering|orders?|carts?|shop|contact|menu|home|about|book\w*|accounts?|sign[ -]?in|login|whatsapp|galler\w*|reviews?|photos?|copy|content|hosting|domain|logo|text|mobile|only|before|after|by|until|at least|up to|fixed|maximum|minimum)\b/gi;
 const actor = /\b(i|we|you|our|your|client|developer|team|they)\b/gi;
 const tokens = (s: string, re: RegExp) => (s.match(re) || []).join("|");
+// "We need it live by Friday" and "Launch by Friday" promise the same thing.
+// Only the asking words go. "Might", "no" and who does the work all stay.
+const plain = (s: string) =>
+  s
+    .replace(/^(?:we|i) (?:need|want|require)(?: (?:it|this))?(?: to be)? /, "")
+    .replace(/^(?:(?:our|my) )?(?:website|site) (?=live|launch)/, "")
+    .replace(/\b(?:go live|live|launched)\b/g, "launch")
+    .trim();
 export function check(source: string, draft: string) {
   const a = normal(source),
     b = normal(draft);
-  if (a === b && source.includes("?") === draft.includes("?")) return null;
+  if (
+    (a === b || plain(a) === plain(b)) &&
+    source.includes("?") === draft.includes("?")
+  )
+    return null;
   const lost = a
     .replace(/\bmay\s+(?=\d)/g, "")
     .split(" ")
@@ -67,7 +79,7 @@ export function check(source: string, draft: string) {
     reason = "A quantity, price or date changed.";
   else if (tokens(a, units) !== tokens(b, units))
     reason = "The unit, currency or date changed.";
-  else if (tokens(a, actor) !== tokens(b, actor))
+  else if (tokens(plain(a), actor) !== tokens(plain(b), actor))
     reason = "Check who is responsible.";
   else if (tokens(a, features) !== tokens(b, features))
     reason = "The requested scope or a limit changed.";

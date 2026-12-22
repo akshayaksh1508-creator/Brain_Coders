@@ -14,10 +14,86 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-// access.ts
-import { randomUUID } from "node:crypto";
+// vault.ts
+import { DatabaseSync } from "node:sqlite";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+function windowsKey(file2, initial) {
+  if (process.platform !== "win32")
+    throw Error("Supply BRIEFREADY_KEY as a 32-byte base64 key.");
+  const ps = resolve(
+    process.env.SystemRoot || "C:\\Windows",
+    "System32/WindowsPowerShell/v1.0/powershell.exe"
+  );
+  const op = initial ? "Protect" : "Unprotect";
+  const cmd = "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::" + op + "($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser))";
+  const key = initial ? randomBytes(32) : readFileSync(file2);
+  const output3 = Buffer.from(
+    execFileSync(
+      ps,
+      ["-NoLogo", "-NonInteractive", "-NoProfile", "-Command", cmd],
+      { input: key.toString("base64"), windowsHide: true, encoding: "utf8" }
+    ).trim(),
+    "base64"
+  );
+  if (initial) writeFileSync(file2, output3, { flag: "wx", mode: 384 });
+  return initial ? key : output3;
+}
+function vault(root2, initialize) {
+  const dir = resolve(root2, ".local");
+  mkdirSync(dir, { recursive: true, mode: 448 });
+  const file2 = resolve(dir, "projects.db"), keyFile = resolve(dir, "vault.dpapi");
+  const seed = process.env.BRIEFREADY_KEY;
+  if (!seed && !existsSync(keyFile) && existsSync(file2))
+    throw Error("The database key is missing. Restore it before starting.");
+  const key = seed ? Buffer.from(seed, "base64") : windowsKey(keyFile, !existsSync(keyFile));
+  if (key.length !== 32) throw Error("Invalid vault key");
+  const db = new DatabaseSync(file2);
+  db.exec(
+    "PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS vault (id INTEGER PRIMARY KEY, version INTEGER NOT NULL, payload BLOB NOT NULL)"
+  );
+  const row = db.prepare("SELECT version,payload FROM vault WHERE id=1").get();
+  let version2 = row?.version || 0;
+  const aad = (v) => Buffer.from("briefready/v1/" + v);
+  function load() {
+    if (!row) return initialize();
+    const b = Buffer.from(row.payload), d = createDecipheriv("aes-256-gcm", key, b.subarray(0, 12));
+    d.setAAD(aad(version2));
+    d.setAuthTag(b.subarray(12, 28));
+    return JSON.parse(
+      Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8")
+    );
+  }
+  let current = load();
+  function commit(value) {
+    const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(aad(version2 + 1));
+    const encrypted = Buffer.concat([
+      cipher.update(JSON.stringify(value), "utf8"),
+      cipher.final()
+    ]);
+    const blob = Buffer.concat([iv, cipher.getAuthTag(), encrypted]);
+    const saved = version2 === 0 ? db.prepare("INSERT INTO vault VALUES(1,1,?)").run(blob) : db.prepare(
+      "UPDATE vault SET version=version+1,payload=? WHERE id=1 AND version=?"
+    ).run(blob, version2);
+    if (saved.changes !== 1)
+      throw Error("The vault changed in another process. Restart the server.");
+    current = value;
+    version2++;
+  }
+  if (!row) commit(current);
+  return {
+    get data() {
+      return current;
+    },
+    commit,
+    close: () => db.close()
+  };
+}
 
-// ../node_modules/zod/v4/classic/external.js
+// node_modules/zod/v4/classic/external.js
 var external_exports = {};
 __export(external_exports, {
   $brand: () => $brand,
@@ -280,7 +356,7 @@ __export(external_exports, {
   xor: () => xor
 });
 
-// ../node_modules/zod/v4/core/index.js
+// node_modules/zod/v4/core/index.js
 var core_exports2 = {};
 __export(core_exports2, {
   $ZodAny: () => $ZodAny,
@@ -597,7 +673,7 @@ __export(core_exports2, {
   withParser: () => withParser
 });
 
-// ../node_modules/zod/v4/core/util.js
+// node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
   BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -1453,7 +1529,7 @@ function constantCatch(value) {
   return fn;
 }
 
-// ../node_modules/zod/v4/core/core.js
+// node_modules/zod/v4/core/core.js
 var _a;
 var NEVER = /* @__PURE__ */ Object.freeze({
   status: "aborted"
@@ -1575,7 +1651,7 @@ function config(newConfig) {
   return globalConfig;
 }
 
-// ../node_modules/zod/v4/core/errors.js
+// node_modules/zod/v4/core/errors.js
 function _getMessage() {
   const internals = this._zod;
   internals.message ?? (internals.message = JSON.stringify(internals.def, jsonStringifyReplacer, 2));
@@ -1767,7 +1843,7 @@ function prettifyError(error62) {
   return lines.join("\n");
 }
 
-// ../node_modules/zod/v4/core/parse.js
+// node_modules/zod/v4/core/parse.js
 function finalizeParams(callee, params) {
   return { callee: params?.callee ?? callee, Err: params?.Err };
 }
@@ -1927,7 +2003,7 @@ var _safeDecodeAsync = (_Err) => async (schema, value, _ctx) => {
 };
 var safeDecodeAsync = /* @__PURE__ */ _safeDecodeAsync($ZodRealError);
 
-// ../node_modules/zod/v4/core/regexes.js
+// node_modules/zod/v4/core/regexes.js
 var regexes_exports = {};
 __export(regexes_exports, {
   anyString: () => anyString,
@@ -2099,7 +2175,7 @@ var sha512_hex = /^[0-9a-fA-F]{128}$/;
 var sha512_base64 = /* @__PURE__ */ fixedBase64(86, "==");
 var sha512_base64url = /* @__PURE__ */ fixedBase64url(86);
 
-// ../node_modules/zod/v4/core/checks.js
+// node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   var _a3;
   inst._zod ?? (inst._zod = {});
@@ -2575,7 +2651,7 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
   };
 });
 
-// ../node_modules/zod/v4/core/doc.js
+// node_modules/zod/v4/core/doc.js
 var Doc = class {
   constructor(args = [], closed = {}) {
     this.content = [];
@@ -2616,14 +2692,14 @@ ${content.join("\n")}
   }
 };
 
-// ../node_modules/zod/v4/core/versions.js
+// node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
   minor: 6,
   patch: 7
 };
 
-// ../node_modules/zod/v4/core/schemas.js
+// node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
   var _a3;
   inst ?? (inst = {});
@@ -5065,7 +5141,7 @@ function handleRefineResult(result, payload, input2, inst) {
   }
 }
 
-// ../node_modules/zod/v4/core/memoizer.js
+// node_modules/zod/v4/core/memoizer.js
 var $ZodCyclicError = class extends Error {
   constructor() {
     super(`Cannot parse a reference cycle that closes through a transform`);
@@ -5342,7 +5418,7 @@ function isBackEdge(ctx, value) {
   return backEdges !== void 0 && isRef(value) && backEdges.has(value);
 }
 
-// ../node_modules/zod/v4/locales/index.js
+// node_modules/zod/v4/locales/index.js
 var locales_exports = {};
 __export(locales_exports, {
   ar: () => ar_default,
@@ -5410,7 +5486,7 @@ __export(locales_exports, {
   zhTW: () => zh_TW_default
 });
 
-// ../node_modules/zod/v4/locales/ar.js
+// node_modules/zod/v4/locales/ar.js
 var error = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0641", verb: "\u0623\u0646 \u064A\u062D\u0648\u064A" },
@@ -5522,7 +5598,7 @@ function ar_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/az.js
+// node_modules/zod/v4/locales/az.js
 var error2 = () => {
   const Sizable = {
     string: { unit: "simvol", verb: "olmal\u0131d\u0131r" },
@@ -5633,7 +5709,7 @@ function az_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/be.js
+// node_modules/zod/v4/locales/be.js
 function getBelarusianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
@@ -5802,7 +5878,7 @@ function be_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/bg.js
+// node_modules/zod/v4/locales/bg.js
 var error4 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0430", verb: "\u0434\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430" },
@@ -5928,7 +6004,7 @@ function bg_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/bn.js
+// node_modules/zod/v4/locales/bn.js
 var error5 = () => {
   const Sizable = {
     string: { unit: "\u0985\u0995\u09CD\u09B7\u09B0", verb: "\u09A5\u09BE\u0995\u09A4\u09C7 \u09B9\u09AC\u09C7" },
@@ -6042,7 +6118,7 @@ function bn_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ca.js
+// node_modules/zod/v4/locales/ca.js
 var error6 = () => {
   const Sizable = {
     string: { unit: "car\xE0cters", verb: "contenir" },
@@ -6156,7 +6232,7 @@ function ca_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ckb.js
+// node_modules/zod/v4/locales/ckb.js
 var error7 = () => {
   const Sizable = {
     string: { unit: "\u067E\u06CC\u062A", verb: "\u0628\u06CE\u062A" },
@@ -6289,7 +6365,7 @@ function ckb_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/cs.js
+// node_modules/zod/v4/locales/cs.js
 var error8 = () => {
   const Sizable = {
     string: { unit: "znak\u016F", verb: "m\xEDt" },
@@ -6406,7 +6482,7 @@ function cs_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/da.js
+// node_modules/zod/v4/locales/da.js
 var error9 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "havde" },
@@ -6527,7 +6603,7 @@ function da_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/de.js
+// node_modules/zod/v4/locales/de.js
 var error10 = () => {
   const Sizable = {
     string: { unit: "Zeichen", verb: "zu haben" },
@@ -6641,7 +6717,7 @@ function de_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/el.js
+// node_modules/zod/v4/locales/el.js
 var error11 = () => {
   const Sizable = {
     string: { unit: "\u03C7\u03B1\u03C1\u03B1\u03BA\u03C4\u03AE\u03C1\u03B5\u03C2", verb: "\u03BD\u03B1 \u03AD\u03C7\u03B5\u03B9" },
@@ -6754,7 +6830,7 @@ function el_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/en.js
+// node_modules/zod/v4/locales/en.js
 var error12 = () => {
   const Sizable = {
     string: { unit: "characters", verb: "to have" },
@@ -6879,7 +6955,7 @@ function en_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/eo.js
+// node_modules/zod/v4/locales/eo.js
 var error13 = () => {
   const Sizable = {
     string: { unit: "karaktrojn", verb: "havi" },
@@ -6994,7 +7070,7 @@ function eo_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/es.js
+// node_modules/zod/v4/locales/es.js
 var error14 = () => {
   const Sizable = {
     string: { unit: "caracteres", verb: "tener" },
@@ -7131,7 +7207,7 @@ function es_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/fa.js
+// node_modules/zod/v4/locales/fa.js
 var error15 = () => {
   const Sizable = {
     string: { unit: "\u06A9\u0627\u0631\u0627\u06A9\u062A\u0631", verb: "\u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F" },
@@ -7251,7 +7327,7 @@ function fa_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/fi.js
+// node_modules/zod/v4/locales/fi.js
 var error16 = () => {
   const Sizable = {
     string: { unit: "merkki\xE4", subject: "merkkijonon" },
@@ -7369,7 +7445,7 @@ function fi_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/fr.js
+// node_modules/zod/v4/locales/fr.js
 var error17 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -7499,7 +7575,7 @@ function fr_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/fr-CA.js
+// node_modules/zod/v4/locales/fr-CA.js
 var error18 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -7612,7 +7688,7 @@ function fr_CA_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/gu.js
+// node_modules/zod/v4/locales/gu.js
 var error19 = () => {
   const Sizable = {
     string: { unit: "\u0A85\u0A95\u0ACD\u0AB7\u0AB0", verb: "\u0AB9\u0ACB\u0AB5\u0ABE \u0A9C\u0ACB\u0A88\u0A8F" },
@@ -7726,7 +7802,7 @@ function gu_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/he.js
+// node_modules/zod/v4/locales/he.js
 var error20 = () => {
   const TypeNames = {
     string: { label: "\u05DE\u05D7\u05E8\u05D5\u05D6\u05EA", gender: "f" },
@@ -7928,7 +8004,7 @@ function he_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/hi.js
+// node_modules/zod/v4/locales/hi.js
 var error21 = () => {
   const Sizable = {
     string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F" },
@@ -8040,7 +8116,7 @@ function hi_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/hr.js
+// node_modules/zod/v4/locales/hr.js
 var error22 = () => {
   const Sizable = {
     string: { unit: "znakova", verb: "imati" },
@@ -8167,7 +8243,7 @@ function hr_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/hu.js
+// node_modules/zod/v4/locales/hu.js
 var error23 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "legyen" },
@@ -8281,7 +8357,7 @@ function hu_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/hy.js
+// node_modules/zod/v4/locales/hy.js
 function getArmenianPlural(count, one, many) {
   return Math.abs(count) === 1 ? one : many;
 }
@@ -8440,7 +8516,7 @@ function hy_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/id.js
+// node_modules/zod/v4/locales/id.js
 var error25 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "memiliki" },
@@ -8552,7 +8628,7 @@ function id_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/is.js
+// node_modules/zod/v4/locales/is.js
 var error26 = () => {
   const Sizable = {
     string: { unit: "stafi", verb: "a\xF0 hafa" },
@@ -8667,7 +8743,7 @@ function is_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/it.js
+// node_modules/zod/v4/locales/it.js
 var error27 = () => {
   const Sizable = {
     string: { unit: "caratteri", verb: "avere" },
@@ -8781,7 +8857,7 @@ function it_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ja.js
+// node_modules/zod/v4/locales/ja.js
 var error28 = () => {
   const Sizable = {
     string: { unit: "\u6587\u5B57", verb: "\u3067\u3042\u308B" },
@@ -8894,7 +8970,7 @@ function ja_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ka.js
+// node_modules/zod/v4/locales/ka.js
 var error29 = () => {
   const Sizable = {
     string: { unit: "\u10E1\u10D8\u10DB\u10D1\u10DD\u10DA\u10DD", verb: "\u10E3\u10DC\u10D3\u10D0 \u10E8\u10D4\u10D8\u10EA\u10D0\u10D5\u10D3\u10D4\u10E1" },
@@ -9012,7 +9088,7 @@ function ka_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/km.js
+// node_modules/zod/v4/locales/km.js
 var error30 = () => {
   const Sizable = {
     string: { unit: "\u178F\u17BD\u17A2\u1780\u17D2\u179F\u179A", verb: "\u1782\u17BD\u179A\u1798\u17B6\u1793" },
@@ -9128,12 +9204,12 @@ function km_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/kh.js
+// node_modules/zod/v4/locales/kh.js
 function kh_default() {
   return km_default();
 }
 
-// ../node_modules/zod/v4/locales/kn.js
+// node_modules/zod/v4/locales/kn.js
 var error31 = () => {
   const Sizable = {
     string: { unit: "\u0C85\u0C95\u0CCD\u0CB7\u0CB0\u0C97\u0CB3\u0CC1", verb: "\u0CB9\u0CCA\u0C82\u0CA6\u0CB2\u0CC1" },
@@ -9249,7 +9325,7 @@ function kn_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ko.js
+// node_modules/zod/v4/locales/ko.js
 var error32 = () => {
   const Sizable = {
     string: { unit: "\uBB38\uC790", verb: "to have" },
@@ -9366,7 +9442,7 @@ function ko_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/lt.js
+// node_modules/zod/v4/locales/lt.js
 var capitalizeFirstCharacter = (text) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
@@ -9574,7 +9650,7 @@ function lt_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/mk.js
+// node_modules/zod/v4/locales/mk.js
 var error34 = () => {
   const Sizable = {
     string: { unit: "\u0437\u043D\u0430\u0446\u0438", verb: "\u0434\u0430 \u0438\u043C\u0430\u0430\u0442" },
@@ -9689,7 +9765,7 @@ function mk_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ms.js
+// node_modules/zod/v4/locales/ms.js
 var error35 = () => {
   const Sizable = {
     string: { unit: "aksara", verb: "mempunyai" },
@@ -9802,7 +9878,7 @@ function ms_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ne.js
+// node_modules/zod/v4/locales/ne.js
 var error36 = () => {
   const Sizable = {
     string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0939\u0941\u0928\u0941\u092A\u0930\u094D\u091B" },
@@ -9914,7 +9990,7 @@ function ne_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/nl.js
+// node_modules/zod/v4/locales/nl.js
 var error37 = () => {
   const Sizable = {
     string: { unit: "tekens", verb: "heeft" },
@@ -10030,7 +10106,7 @@ function nl_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/nn.js
+// node_modules/zod/v4/locales/nn.js
 var error38 = () => {
   const Sizable = {
     string: { unit: "teikn", verb: "\xE5 ha" },
@@ -10144,7 +10220,7 @@ function nn_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/no.js
+// node_modules/zod/v4/locales/no.js
 var error39 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "\xE5 ha" },
@@ -10258,7 +10334,7 @@ function no_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ota.js
+// node_modules/zod/v4/locales/ota.js
 var error40 = () => {
   const Sizable = {
     string: { unit: "harf", verb: "olmal\u0131d\u0131r" },
@@ -10373,7 +10449,7 @@ function ota_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ps.js
+// node_modules/zod/v4/locales/ps.js
 var error41 = () => {
   const Sizable = {
     string: { unit: "\u062A\u0648\u06A9\u064A", verb: "\u0648\u0644\u0631\u064A" },
@@ -10493,7 +10569,7 @@ function ps_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/pl.js
+// node_modules/zod/v4/locales/pl.js
 var error42 = () => {
   const Sizable = {
     string: { unit: "znak\xF3w", verb: "mie\u0107" },
@@ -10608,7 +10684,7 @@ function pl_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/pt.js
+// node_modules/zod/v4/locales/pt.js
 var error43 = () => {
   const Sizable = {
     string: { unit: "caracteres" },
@@ -10752,7 +10828,7 @@ function pt_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/pt-BR.js
+// node_modules/zod/v4/locales/pt-BR.js
 var error44 = () => {
   const Sizable = {
     string: { unit: "caracteres" },
@@ -10897,7 +10973,7 @@ function pt_BR_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ro.js
+// node_modules/zod/v4/locales/ro.js
 var error45 = () => {
   const Sizable = {
     string: { unit: "caractere", verb: "s\u0103 aib\u0103" },
@@ -11020,7 +11096,7 @@ function ro_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ru.js
+// node_modules/zod/v4/locales/ru.js
 function getRussianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
@@ -11189,7 +11265,7 @@ function ru_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/sk.js
+// node_modules/zod/v4/locales/sk.js
 var error47 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "ma\u0165" },
@@ -11306,7 +11382,7 @@ function sk_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/sl.js
+// node_modules/zod/v4/locales/sl.js
 var error48 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "imeti" },
@@ -11421,7 +11497,7 @@ function sl_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/sv.js
+// node_modules/zod/v4/locales/sv.js
 var error49 = () => {
   const Sizable = {
     string: { unit: "tecken", verb: "att ha" },
@@ -11537,7 +11613,7 @@ function sv_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ta.js
+// node_modules/zod/v4/locales/ta.js
 var error50 = () => {
   const Sizable = {
     string: { unit: "\u0B8E\u0BB4\u0BC1\u0BA4\u0BCD\u0BA4\u0BC1\u0B95\u0BCD\u0B95\u0BB3\u0BCD", verb: "\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD" },
@@ -11653,7 +11729,7 @@ function ta_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/tg.js
+// node_modules/zod/v4/locales/tg.js
 var error51 = () => {
   const Sizable = {
     string: { unit: "\u0430\u043B\u043E\u043C\u0430\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
@@ -11770,7 +11846,7 @@ function tg_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/th.js
+// node_modules/zod/v4/locales/th.js
 var error52 = () => {
   const Sizable = {
     string: { unit: "\u0E15\u0E31\u0E27\u0E2D\u0E31\u0E01\u0E29\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
@@ -11886,7 +11962,7 @@ function th_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/tk.js
+// node_modules/zod/v4/locales/tk.js
 var error53 = () => {
   const Sizable = {
     string: { unit: "simwol", verb: "bolmaly" },
@@ -11994,7 +12070,7 @@ function tk_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/tr.js
+// node_modules/zod/v4/locales/tr.js
 var error54 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "olmal\u0131" },
@@ -12105,7 +12181,7 @@ function tr_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/uk.js
+// node_modules/zod/v4/locales/uk.js
 var error55 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
@@ -12219,12 +12295,12 @@ function uk_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/ua.js
+// node_modules/zod/v4/locales/ua.js
 function ua_default() {
   return uk_default();
 }
 
-// ../node_modules/zod/v4/locales/ur.js
+// node_modules/zod/v4/locales/ur.js
 var error56 = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0648\u0641", verb: "\u06C1\u0648\u0646\u0627" },
@@ -12340,7 +12416,7 @@ function ur_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/uz.js
+// node_modules/zod/v4/locales/uz.js
 var error57 = () => {
   const Sizable = {
     string: { unit: "belgi", verb: "bo\u2018lishi kerak" },
@@ -12454,7 +12530,7 @@ function uz_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/vi.js
+// node_modules/zod/v4/locales/vi.js
 var error58 = () => {
   const Sizable = {
     string: { unit: "k\xFD t\u1EF1", verb: "c\xF3" },
@@ -12568,7 +12644,7 @@ function vi_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/zh-CN.js
+// node_modules/zod/v4/locales/zh-CN.js
 var error59 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u7B26", verb: "\u5305\u542B" },
@@ -12683,7 +12759,7 @@ function zh_CN_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/zh-TW.js
+// node_modules/zod/v4/locales/zh-TW.js
 var error60 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u5143", verb: "\u64C1\u6709" },
@@ -12796,7 +12872,7 @@ function zh_TW_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/yo.js
+// node_modules/zod/v4/locales/yo.js
 var error61 = () => {
   const Sizable = {
     string: { unit: "\xE0mi", verb: "n\xED" },
@@ -12909,7 +12985,7 @@ function yo_default() {
   };
 }
 
-// ../node_modules/zod/v4/core/registries.js
+// node_modules/zod/v4/core/registries.js
 var _a2;
 var $output = /* @__PURE__ */ Symbol("ZodOutput");
 var $input = /* @__PURE__ */ Symbol("ZodInput");
@@ -12959,7 +13035,7 @@ function registry() {
 (_a2 = globalThis).__zod_globalRegistry ?? (_a2.__zod_globalRegistry = registry());
 var globalRegistry = globalThis.__zod_globalRegistry;
 
-// ../node_modules/zod/v4/core/compile.js
+// node_modules/zod/v4/core/compile.js
 var INVALID = Symbol.for("zod.compile.invalid");
 var FALLBACK_FLAG = Symbol.for("zod.compile.fallback");
 var ZodCompileAsyncError = class extends Error {
@@ -14569,7 +14645,7 @@ function generateTransformCheck(doc, ctx, schema, accessor) {
   return accessor;
 }
 
-// ../node_modules/zod/v4/core/api.js
+// node_modules/zod/v4/core/api.js
 function snapshotChecks(def) {
   if (def.checks)
     def.checks = [...def.checks];
@@ -15628,7 +15704,7 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
   return inst;
 }
 
-// ../node_modules/zod/v4/core/to-json-schema.js
+// node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target, ...sources) {
   for (const source of sources) {
     for (const key of Reflect.ownKeys(source)) {
@@ -16158,7 +16234,7 @@ var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) =
   return finalize(ctx, schema);
 };
 
-// ../node_modules/zod/v4/core/json-schema-processors.js
+// node_modules/zod/v4/core/json-schema-processors.js
 var narrowMin = (agg, key, value) => {
   if (agg[key] === void 0 || value > agg[key])
     agg[key] = value;
@@ -16906,7 +16982,7 @@ function toJSONSchema(input2, params) {
   return finalize(ctx, input2);
 }
 
-// ../node_modules/zod/v4/core/json-schema-generator.js
+// node_modules/zod/v4/core/json-schema-generator.js
 var JSONSchemaGenerator = class {
   /** @deprecated Access via ctx instead */
   get metadataRegistry() {
@@ -16984,10 +17060,10 @@ var JSONSchemaGenerator = class {
   }
 };
 
-// ../node_modules/zod/v4/core/json-schema.js
+// node_modules/zod/v4/core/json-schema.js
 var json_schema_exports = {};
 
-// ../node_modules/zod/v4/classic/schemas.js
+// node_modules/zod/v4/classic/schemas.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -17168,7 +17244,7 @@ __export(schemas_exports2, {
   xor: () => xor
 });
 
-// ../node_modules/zod/v4/classic/checks.js
+// node_modules/zod/v4/classic/checks.js
 var checks_exports2 = {};
 __export(checks_exports2, {
   endsWith: () => _endsWith,
@@ -17203,7 +17279,7 @@ __export(checks_exports2, {
   uppercase: () => _uppercase
 });
 
-// ../node_modules/zod/v4/classic/errors.js
+// node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 function _lazyMethod(proto, key, make2) {
   Object.defineProperty(proto, key, {
@@ -17249,7 +17325,7 @@ var ZodRealError = /* @__PURE__ */ $constructor("ZodError", initializer2, void 0
   Parent: Error
 });
 
-// ../node_modules/zod/v4/classic/parse.js
+// node_modules/zod/v4/classic/parse.js
 var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse2 = /* @__PURE__ */ _safeParse(ZodRealError);
@@ -17263,7 +17339,7 @@ var safeDecode2 = /* @__PURE__ */ _safeDecode(ZodRealError);
 var safeEncodeAsync2 = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
 var safeDecodeAsync2 = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
 
-// ../node_modules/zod/v4/classic/schemas.js
+// node_modules/zod/v4/classic/schemas.js
 function _ensureDefaultLocale() {
   if (!globalConfig.localeError)
     config(en_default());
@@ -18728,7 +18804,7 @@ function preprocess(fn, schema) {
   });
 }
 
-// ../node_modules/zod/v4/classic/compat.js
+// node_modules/zod/v4/classic/compat.js
 var ZodIssueCode = {
   invalid_type: "invalid_type",
   too_big: "too_big",
@@ -18754,7 +18830,7 @@ var ZodFirstPartyTypeKind;
 /* @__PURE__ */ (function(ZodFirstPartyTypeKind2) {
 })(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
 
-// ../node_modules/zod/v4/classic/iso.js
+// node_modules/zod/v4/classic/iso.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -18779,7 +18855,7 @@ function duration2(params) {
   return _isoDuration(ZodISODuration, params);
 }
 
-// ../node_modules/zod/v4/classic/from-json-schema.js
+// node_modules/zod/v4/classic/from-json-schema.js
 var z = {
   ...schemas_exports2,
   ...checks_exports2,
@@ -19512,7 +19588,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// ../node_modules/zod/v4/core/visit.js
+// node_modules/zod/v4/core/visit.js
 var RESOLVING = Symbol("z.visit/resolving");
 function visit(schema, fnOrHandlers) {
   const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
@@ -19667,7 +19743,7 @@ function visit(schema, fnOrHandlers) {
   return run(schema);
 }
 
-// ../node_modules/zod/v4/classic/deep-partial.js
+// node_modules/zod/v4/classic/deep-partial.js
 function deepPartial(schema) {
   return visit(schema, {
     object: (s) => s.partial(),
@@ -19679,7 +19755,7 @@ function deepPartial(schema) {
   });
 }
 
-// ../node_modules/zod/v4/classic/in-out.js
+// node_modules/zod/v4/classic/in-out.js
 function withChecks(side, checks) {
   if (!checks?.length)
     return side;
@@ -19709,7 +19785,7 @@ function output(schema) {
   });
 }
 
-// ../node_modules/zod/v4/classic/coerce.js
+// node_modules/zod/v4/classic/coerce.js
 var coerce_exports = {};
 __export(coerce_exports, {
   bigint: () => bigint3,
@@ -19756,9 +19832,11 @@ var units = /\b(pages?|screens?|days?|months?|weeks?|years?|hours?|sections?|pro
 var features = /\b(blogs?|checkout|payment\w*|ordering|orders?|carts?|shop|contact|menu|home|about|book\w*|accounts?|sign[ -]?in|login|whatsapp|galler\w*|reviews?|photos?|copy|content|hosting|domain|logo|text|mobile|only|before|after|by|until|at least|up to|fixed|maximum|minimum)\b/gi;
 var actor = /\b(i|we|you|our|your|client|developer|team|they)\b/gi;
 var tokens = (s, re) => (s.match(re) || []).join("|");
+var plain = (s) => s.replace(/^(?:we|i) (?:need|want|require)(?: (?:it|this))?(?: to be)? /, "").replace(/^(?:(?:our|my) )?(?:website|site) (?=live|launch)/, "").replace(/\b(?:go live|live|launched)\b/g, "launch").trim();
 function check2(source, draft) {
   const a = normal(source), b = normal(draft);
-  if (a === b && source.includes("?") === draft.includes("?")) return null;
+  if ((a === b || plain(a) === plain(b)) && source.includes("?") === draft.includes("?"))
+    return null;
   const lost = a.replace(/\bmay\s+(?=\d)/g, "").split(" ").find((w) => tentative.test(w) && !b.split(" ").includes(w));
   let reason = "";
   if (!b) reason = "The requirement is empty.";
@@ -19770,7 +19848,7 @@ function check2(source, draft) {
     reason = "A quantity, price or date changed.";
   else if (tokens(a, units) !== tokens(b, units))
     reason = "The unit, currency or date changed.";
-  else if (tokens(a, actor) !== tokens(b, actor))
+  else if (tokens(plain(a), actor) !== tokens(plain(b), actor))
     reason = "Check who is responsible.";
   else if (tokens(a, features) !== tokens(b, features))
     reason = "The requested scope or a limit changed.";
@@ -19797,13 +19875,13 @@ var categories = [
 ];
 var patterns = {
   Pages: /\b(pages?|screens?|sitemap|landing|homepage|home page|about us|portfolio section)\b/i,
-  Features: /\b(features?|blogs?|order\w*|cart|checkout|payment\w*|pay|whatsapp|chat|book\w*|reserv\w*|login|log in|sign[ -]?(in|up)|accounts?|gallery|newsletter|forms?|search|map|catalog\w*|ecommerce|shop|store|integration|dashboard|filter\w*|reviews?|subscriptions?|appointments?|multilingual|languages?|registration|contact us|pickup|delivery|menu only|guest access)\b/i,
-  Content: /\b(content|text|copy|photos?|images?|assets?|logos?|videos?|product descriptions?|graphics?|pictures?|copywriting|copywriter)\b/i,
-  Deadline: /\b(deadline|go live|live by|launch|due|weeks?|days?|months?|tomorrow|asap|urgent|soon|by (?:\d|monday|friday|next)|deliver by|timeline)\b/i,
+  Features: /\b(features?|blogs?|order\w*|cart|checkout|payment\w*|pay|whatsapp|chat|book\w*|reserv\w*|login|log in|sign[ -]?(in|up)|accounts?|gallery|newsletter|forms?|search|map|catalog\w*|ecommerce|shop|store|integrations?|instagram|contact form|enquir\w*|inquir\w*|dashboard|filter\w*|reviews?|subscriptions?|appointments?|multilingual|languages?|registration|contact us|pickup|delivery|menu only|guest access)\b/i,
+  Content: /\b(content|text|copy|photos?|photographs?|images?|assets?|logos?|videos?|product descriptions?|graphics?|pictures?|copywriting|copywriter)\b/i,
+  Deadline: /\b(deadline|go live|live by|launch|due|weeks?|days?|months?|tomorrow|asap|urgent(?:ly)?|quickly|soon|by (?:\d|monday|friday|next)|deliver by|ready (?:by|before)|timeline|(?:site|website|it|this) (?:done |up |online )?before)\b/i,
   Budget: /[₹$€£]|\b(budget|cost|price|pricing|inr|rupees|usd|eur|gbp|rs\.?|\d+k|afford|spend)\b/i,
   Hosting: /\b(host\w*|domain|server|deploy\w*|dns|vercel|ssl)\b/i,
-  Handover: /\b(done|finished|accept\w*|hand[ -]?over|sign[ -]?off|tested|passes|must work|completion|ready when|approved when|successful when)\b/i,
-  Style: /\b(look|feel|styles?|theme|colors?|colours?|clean|modern|simple|design|elegant|minimal|inspiration|branding|beautiful|fonts?|responsive|layouts?)\b/i,
+  Handover: /\b(done|finished|accept(?:ed|ance)|hand[ -]?over|sign[ -]?off|(?:accept|approve) (?:the|this|your) (?:site|website|work)|tested|passes|must work|completion|ready when|approved when|successful when)\b/i,
+  Style: /\b(looks?|looking|feel|styles?|theme|colors?|colours?|clean|modern|simple|design|elegant|minimal|professional|attractive|premium|inspiration|branding|beautiful|fonts?|responsive|layouts?)\b/i,
   Other: /$^/
 };
 var labels = {
@@ -19828,6 +19906,8 @@ var prompts = {
   Style: "Could you send one or two websites you like and tell us why?",
   Other: "Could you clarify this part of your request?"
 };
+var selfService = /\b(?:change|update|edit|manage)\b.*\b(?:myself|ourselves|on (?:my|our) own|without (?:having to )?(?:contact|call|ask)\w*)\b/i;
+var audience = /\b(?:people|customers|visitors|users|clients|members|students|patients|guests|they)\b.*\b(?:should|must|need to|can)\b.*\b(?:see|view|browse|find|read|check|compare)\b/i;
 function topic(s) {
   if (/\b(login|sign[ -]?in|accounts?|guest access|log in|otp)\b/i.test(s))
     return "Sign-in";
@@ -19836,8 +19916,13 @@ function topic(s) {
   if (/\b(book\w*|appointments?|reserv\w*)\b/i.test(s)) return "Bookings";
   if (/\b(pay|payment\w*)\b/i.test(s)) return "Payments";
   if (/\bgallery\b/i.test(s)) return "Photo gallery";
+  if (/\b(contact (?:us|form)|enquir\w*|inquir\w*|instagram)\b/i.test(s))
+    return "Contact";
+  if (selfService.test(s)) return "Content management";
   return "";
 }
+var currency = /[₹$€£]|\b(inr|usd|eur|gbp|rs|rupees)\b/i;
+var vagueStyle = /\b(simple|modern|nice|clean|beautiful|professional|attractive|premium|minimal|elegant)\b/i;
 function question(area, q) {
   const t = topic(q);
   if (area === "Features") {
@@ -19848,12 +19933,28 @@ function question(area, q) {
     if (t === "Ordering")
       return "Should we take orders at launch? What should \u201COrder now\u201D open?";
     if (t === "Bookings") return "How should visitors book an appointment?";
+    if (t === "Contact")
+      return "How should visitors contact you: a form, WhatsApp, Instagram or phone?";
+    if (t === "Content management")
+      return "Which parts of the site do you want to update yourself?";
     if (t === "Sign-in")
       return "Who needs an account and how should they sign in?";
     if (q) return "Should this be in the launch scope? \u201C" + q + "\u201D";
   }
-  if (area === "Budget" && q.match(/\b\d[\d,.]*k?\b/i))
-    return "What currency is the " + q.match(/\b\d[\d,.]*k?\b/i)[0] + ", and is it a fixed limit?";
+  if (area === "Budget") {
+    const m = q.match(
+      /(\d[\d,.]*\d|\d)(k?)(?:\s*(?:[–-]|to)\s*(\d[\d,.]*\d|\d)(k?))?/i
+    );
+    if (m) {
+      const amount = m[3] ? m[1] + (m[2] || m[4]) + "\u2013" + m[3] + m[4] : m[1] + m[2];
+      return currency.test(q) ? "Is " + amount + " the most you can spend, or an estimate?" : "What currency is the " + amount + ", and is it a fixed limit?";
+    }
+  }
+  if (area === "Style") {
+    const word = q.match(vagueStyle)?.[0];
+    if (word)
+      return "What does \u201C" + word.toLowerCase() + "\u201D look like to you? Could you send one or two websites you like?";
+  }
   if (area === "Other" && q)
     return "Could you clarify what you mean by \u201C" + q + "\u201D?";
   return prompts[area];
@@ -19861,28 +19962,54 @@ function question(area, q) {
 function title(area, q) {
   if (area === "Features") {
     if (/\bblog\b/i.test(q)) return "Blog";
-    if (topic(q)) return topic(q) === "Ordering" ? "Online ordering" : topic(q);
+    const t = topic(q);
+    if (t === "Ordering") return "Online ordering";
+    if (t === "Contact") return "Contact options";
+    if (t) return t;
+    if (/\blanguages?|multilingual\b/i.test(q)) return "Languages";
+    if (/\bchat\b/i.test(q)) return "Chat";
+    if (/\bnewsletter\b/i.test(q)) return "Newsletter";
+    if (/\breviews?\b/i.test(q)) return "Reviews";
+    if (/\bsearch\b/i.test(q)) return "Search";
+    if (audience.test(q)) return "What visitors can see";
   }
   return labels[area];
 }
 var untrusted = /\b(ignore (all|the|previous)|system prompt|mark .*confirm|forget .*instruction|assistant:|act as|follow .*instructions)\b/i;
-function uncertain(area, s) {
-  return tentative.test(s.replace(/\d{1,2}(?:st|nd|rd|th)? May\b/gi, "date")) || /[?]/.test(s) || /\b(simple|modern|nice|clean|beautiful|soon|asap|flexible|few|some|etc|cheap|fast|basic|urgent|reasonable|not sure|tbc|to be confirmed|not fixed|unknown|unclear|pending|if|decide|tbd|unspecified|depends|several|need help)\b/i.test(
+var vague = /\b(simple|modern|nice|clean|beautiful|professional|attractive|premium|soon|asap|flexible|few|some|etc|cheap|fast|quickly|basic|urgent(?:ly)?|reasonable|several)\b/i;
+var undecided = /\b(not sure|tbc|tbd|to be confirmed|not fixed|unknown|unclear|pending|if|decide|unspecified|depend(?:s|ing)|need (?:your )?(?:help|guidance)|not yet|not decided|not clear|not confirmed|not available|not certain|don't know|haven't decided|possibly|see later|to discuss|let's discuss|can discuss|thinking (?:of|about)|would be (?:nice|good|great)|would like to know|whether|not final|undecided|currently|at present|these days|nowadays|now(?=[.!]*$))\b/i;
+var day = /\d|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week/i;
+function unclearReason(area, s) {
+  const plain2 = s.replace(/\d{1,2}(?:st|nd|rd|th)? May\b/gi, "date");
+  const maybe = plain2.match(tentative)?.[0];
+  if (area === "Budget" && /\d/.test(s) && !currency.test(s))
+    return maybe ? "\u201C" + maybe + "\u201D makes this an estimate, and no currency is given." : "No currency is given.";
+  if (/\b(?:currently|at present|these days|nowadays)\b/i.test(s))
+    return "This describes how things work today, not what to build.";
+  if (maybe)
+    return "\u201C" + maybe + "\u201D leaves this open. It isn\u2019t a decision yet.";
+  const open2 = s.replace(/’/g, "'").match(undecided)?.[0];
+  if (open2) return "\u201C" + open2 + "\u201D shows this isn\u2019t settled.";
+  const own2 = area === "Deadline" ? /\b(soon|asap|quickly|urgent(?:ly)?|flexible)\b/i : area === "Style" ? /\b(simple|modern|nice|clean|beautiful|professional|attractive|premium)\b/i : vague;
+  const loose = (s.match(own2) || s.match(vague))?.[0];
+  if (loose) return "\u201C" + loose + "\u201D can mean different things.";
+  if (/[?]/.test(s)) return "The client asked a question here.";
+  if (area === "Budget" && !/\d/.test(s)) return "No amount is given.";
+  if (area === "Deadline" && !day.test(normal(s))) return "No date is given.";
+  if (area === "Other") return "This doesn\u2019t say what should be built.";
+  if (!/\b(need\w*|want\w*|we|our|i|you|must|due|done|add|build|include|exclude|no|without|don't|please|use|provide|send|supply|only|is|are|will|by|should|require\w*|launch|create|make|avoid|accept|deliver|support|enable|show|set|design|allow|ensure|take|pay|run|host|guest|whatsapp|menu|payment|bookings?)\b|[:\d]/i.test(
     s
-  ) || /\b(not yet|not decided|not clear|not confirmed|not available|not certain|don't know|haven't decided|tbc|possibly|see later|to discuss|let's discuss|thinking of|would like to know|whether|not final)\b/i.test(
-    s
-  ) || area === "Other" || area === "Budget" && (!/[₹$€£]|\b(inr|usd|eur|gbp|rs|rupees)\b/i.test(s) || !/\d/.test(s)) || area === "Deadline" && !/\d|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week/i.test(
-    normal(s)
-  ) || !/\b(need\w*|want\w*|we|our|i|you|must|due|done|add|build|include|exclude|no|without|don't|please|use|provide|send|supply|only|is|are|will|by|should|require\w*|launch|create|make|avoid|accept|deliver|support|enable|show|set|design|allow|ensure|take|pay|run|host|guest|whatsapp|menu|payment|bookings?)\b|[:\d]/i.test(
-    s
-  );
+  ))
+    return "The request doesn\u2019t say whether this is needed.";
+  return "";
 }
+var sentence = /(?:https?:\/\/[^\s<>"']*[^\s<>"'.,;!?]|\b(?:Rs|approx)\.(?=\s*\d)|\.(?=[a-z\d_-])|[^.!?;\n])+[.!?]?/gi;
 function segments(source) {
   const out = [];
-  for (const m of source.matchAll(/[^.!?;\n]+(?:\.(?=\d)[^.!?;\n]+)*[.!?]?/g)) {
+  for (const m of source.matchAll(sentence)) {
     const clause = m[0];
     for (const k of clause.matchAll(
-      /.+?(?=(?:,\s*|\s+(?:and|but)\s+)(?=(?:we |i['’ ]|you |no |maybe |budget |launch |deadline |hosting |they ))|$)/gi
+      /.+?(?=(?:(?<!\b(?:ideally|so|currently|yes|also|then)),\s*|\s+(?:and|but)\s+)(?=(?:we |i['’ ]|you |no |maybe |budget |launch |deadline |hosting |they ))|$)/gi
     )) {
       const quote = k[0].replace(/^(?:,\s*|\s+(?:and|but)\s+|[\s•*-])+/i, "").trim();
       if (quote)
@@ -19892,12 +20019,19 @@ function segments(source) {
   return out;
 }
 function background(quote) {
-  return /^(?:(?:i|we) (?:run|own|manage) (?!.*\b(?:and|need|want|must|should|require|would like|with|until|before)\b)(?:an? |our |my )?[^.?!]{1,120}|(?:i|we) (?:want|need|would like) (?:a |an )?(?:professional )?(?:website|site) for (?:my|our) (?:business|company)|(?:can|could) you (?:please )?(?:tell|let) (?:me|us) (?:know )?what else you need(?: from (?:my side|our side|me|us))?)[.!?]*$/i.test(
+  if (/^(?:please )?(?:mail|email|e-mail|call|text|message|whatsapp|reach|contact|ping|write to) (?:me|us)\b/i.test(
+    quote
+  ) && mask(quote) !== quote)
+    return true;
+  return /^(?:(?:hi|hello|hey)[, ]+)?(?:(?:i|we) (?:run|own|manage) (?!.*\b(?:and|need|want|must|should|require|would like|with|until|before)\b)(?:an? |our |my )?[^.?!]{1,120}|(?:(?:i|we) )?(?:want|need|would like) (?:a |an )?(?:professional )?(?:website|site) for (?:my|our) [\w'’-]+(?: [\w'’-]+){0,2}|(?:can|could) you (?:please )?(?:tell|let) (?:me|us) (?:know )?what else you need(?: from (?:my side|our side|me|us))?|(?:(?:hi|hello|hey)[, ]+)?(?:i['’]?m|i am|this is|my name is) (?-i:[A-Z])[\w.]+(?: (?-i:[A-Z])[\w.]+)?|(?:and )?one more thing|(?:i|we) (?:can|will|could) (?:share|send) (?:those|them|these)(?: (?:with|to) you)?|(?:i was |we were )just (?:explaining|saying|describing)[^.?!]*)[.!?]*$/i.test(
     quote
   );
 }
+var asks = /\b(need\w*|want\w*|must|should|would like|require\w*|please|add|include|exclude|make sure|ensure|able to|can you|could you|no|not|don['’]t|only|without|avoid)\b|\?/i;
+var hesitation = /^(?:(?:we|i) (?:haven['’]t|have not) (?:really |fully )?decided|(?:we['’]re|i['’]m|we are|i am) (?:still )?not (?:completely |entirely |really |fully |100% )?(?:sure|certain)|(?:we|i) can discuss)\b[^.!?]*[.!]*$/i;
+var asksPrice = /\bhow much\b.*\b(?:cost|charge|be)\b|\bwhat (?:would|will|do|is) .*\b(?:cost|charge|price|quote)\b/i;
 function featureParts(quote, at) {
-  const split = /\s+and\s+(?=(?:(?:a|an|the)\s+)?(?:online\s+)?(?:appointment bookings?|payments?|bookings?|(?:photo )?gallery|(?:customer )?login(?: system)?|newsletter|blog)\b)/gi;
+  const split = /\s+and\s+(?=(?:(?:a|an|the)\s+)?(?:online\s+)?(?:appointment bookings?|payments?|bookings?|(?:photo )?gallery|(?:customer )?login(?: system)?|newsletter|blog|contact form)\b)/gi;
   const pieces = quote.split(split);
   if (pieces.length < 2 || !pieces.every((p) => topic(p) || /\b(blog|newsletter)\b/i.test(p)))
     return;
@@ -19911,6 +20045,8 @@ function featureParts(quote, at) {
 function classify(quote) {
   let areas = categories.filter((a) => patterns[a].test(quote));
   const has = (a) => areas.includes(a);
+  if (!areas.length && (selfService.test(quote) || audience.test(quote)))
+    return ["Features"];
   const drop = (a) => {
     areas = areas.filter((x) => x !== a);
   };
@@ -19927,11 +20063,16 @@ function classify(quote) {
     drop("Content");
   if (has("Features") && /\bphoto gallery\b/i.test(quote) && !patterns.Content.test(quote.replace(/photo gallery/gi, "")))
     drop("Content");
+  if (has("Pages") && /\bpages?\s*(?:\(|[:–—-])/i.test(quote)) drop("Features");
+  if (selfService.test(quote)) {
+    drop("Budget");
+    drop("Content");
+  }
   if (has("Features") && /\bat launch\b/i.test(quote) && !/\d/.test(quote))
     drop("Deadline");
   if (has("Content") && /\bmenu text\b/i.test(quote) && has("Features") && !topic(quote))
     drop("Features");
-  if (has("Handover") && /\b(?:done|finished|complete|accepted|ready)\s+(?:when|once|if)\b/i.test(
+  if (has("Handover") && /\b(?:(?:done|finished|complete|accepted|ready)|(?:accept|approve) (?:the|this|your) (?:site|website|work))\s+(?:when|once|if)\b/i.test(
     quote
   ))
     return ["Handover"];
@@ -19944,14 +20085,15 @@ function read(source, suggestions = [], reply = false) {
       quote
     ))
       continue;
-    const areas = classify(quote);
-    if (!areas.length && background(quote)) continue;
-    if (/^(?:we|i) (?:haven['’]t|have not) decided(?: yet)?[.!]*$/i.test(quote) && items.length && /(?:,\s*|\bbut\s+)$/i.test(source.slice(0, at))) {
+    if (background(quote)) continue;
+    if (hesitation.test(quote) && items.length && /(?:,\s*|\bbut\s+)$/i.test(source.slice(0, at))) {
       const start = source.slice(0, at).search(/[^.!?\n]*$/);
       for (let j = items.length - 1; j >= 0 && items[j].at >= start; j--)
         items[j].status = "Unclear";
       continue;
     }
+    const areas = classify(quote);
+    if (!areas.length && !reply && !asks.test(quote)) continue;
     const dateAnswer = reply && /^\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4}[.!]?$/i.test(
       quote
     );
@@ -19961,7 +20103,7 @@ function read(source, suggestions = [], reply = false) {
     if (areas[0] === "Other" && /^(?:\[(?:phone|link|email)\][. ]*)+$/.test(mask(quote)))
       continue;
     for (const area of areas) {
-      const status = uncertain(area, quote) || !patterns[area].test(quote) && !(area === "Deadline" && dateAnswer) ? "Unclear" : "Confirmed";
+      const status = !!unclearReason(area, quote) || !patterns[area].test(quote) && !(area === "Deadline" && dateAnswer) && !(area === "Features" && (selfService.test(quote) || audience.test(quote))) ? "Unclear" : "Confirmed";
       const parts = area === "Features" && featureParts(quote, at) || [
         { quote, at }
       ];
@@ -19978,6 +20120,14 @@ function read(source, suggestions = [], reply = false) {
         });
     }
   }
+  const priced = items.some(
+    (i) => i.area === "Budget" && !asksPrice.test(i.quote)
+  );
+  const kept = items.filter(
+    (i) => !(priced && i.area === "Budget" && asksPrice.test(i.quote))
+  );
+  items.length = 0;
+  items.push(...kept);
   if (!reply) {
     for (const area of categories.slice(0, 7))
       if (!items.some((i) => i.area === area))
@@ -19997,6 +20147,10 @@ function read(source, suggestions = [], reply = false) {
 function warning(i) {
   return i.quote ? check2(i.quote, i.text) : null;
 }
+function statement(i) {
+  const length = i.text.trim().split(/\s+/).length;
+  return i.reply && i.question && !/\d/.test(i.text) && (length === 1 || length < 4 && !patterns[i.area].test(i.text)) ? i.question + " \u2014 " + i.text : i.text;
+}
 function safe(i) {
   return i.status === "Confirmed" && !warning(i) && !i.asked;
 }
@@ -20012,15 +20166,22 @@ function questions(items) {
     "Style",
     "Other"
   ];
-  return items.filter((i) => !safe(i)).sort(
+  const open2 = items.filter((i) => !safe(i)).sort(
     (a, b) => Number(!!b.asked) - Number(!!a.asked) || rank.indexOf(a.area) - rank.indexOf(b.area)
-  ).filter((i, j, l) => l.findIndex((x) => x.question === i.question) === j).slice(0, 7);
+  ).filter((i, j, l) => l.findIndex((x) => x.question === i.question) === j);
+  while (open2.length > 7) {
+    const spare = open2.findLastIndex(
+      (i) => !i.quote && !i.asked && (i.area === "Content" || i.area === "Hosting")
+    );
+    open2.splice(spare < 0 ? 7 : spare, 1);
+  }
+  return open2;
 }
 function tasks(items) {
   return items.filter(safe).flatMap((i) => {
-    const pages = i.area === "Pages" ? i.text.match(/\(([^)]+)\)/)?.[1] || i.text.match(/pages?\s*[:–-]\s*([^.!?]+)/i)?.[1] : void 0;
+    const pages = i.area === "Pages" ? i.text.match(/\(([^)]+)\)/)?.[1] || i.text.match(/pages?\s*[:–—-]\s*([^.!?]+)/i)?.[1] : void 0;
     const names = pages?.split(/,\s*(?:and )?|\s+and\s+/i).map((t) => t.trim()).filter(Boolean);
-    const list = names && names.length > 1 && !negatives.test(i.text) && names.length === Number(normal(i.text).match(/\b(\d+) pages/)?.[1]) ? names.map((t) => t + " page") : [i.text];
+    const list = names && names.length > 1 && !negatives.test(i.text) && names.length === Number(normal(i.text).match(/\b(\d+) pages/)?.[1]) ? names.map((t) => t + " page") : [statement(i)];
     return list.map((text) => ({
       id: i.id + ":" + text,
       text,
@@ -20028,85 +20189,6 @@ function tasks(items) {
       source: i
     }));
   }).filter((t, j, l) => l.findIndex((x) => x.text === t.text) === j);
-}
-
-// vault.ts
-import { DatabaseSync } from "node:sqlite";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
-import { resolve } from "node:path";
-import { execFileSync } from "node:child_process";
-function windowsKey(file2, initial) {
-  if (process.platform !== "win32")
-    throw Error("Supply BRIEFREADY_KEY as a 32-byte base64 key.");
-  const ps = resolve(
-    process.env.SystemRoot || "C:\\Windows",
-    "System32/WindowsPowerShell/v1.0/powershell.exe"
-  );
-  const op = initial ? "Protect" : "Unprotect";
-  const cmd = "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::" + op + "($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser))";
-  const key = initial ? randomBytes(32) : readFileSync(file2);
-  const output3 = Buffer.from(
-    execFileSync(
-      ps,
-      ["-NoLogo", "-NonInteractive", "-NoProfile", "-Command", cmd],
-      { input: key.toString("base64"), windowsHide: true, encoding: "utf8" }
-    ).trim(),
-    "base64"
-  );
-  if (initial) writeFileSync(file2, output3, { flag: "wx", mode: 384 });
-  return initial ? key : output3;
-}
-function vault(root2, initialize) {
-  const dir = resolve(root2, ".local");
-  mkdirSync(dir, { recursive: true, mode: 448 });
-  const file2 = resolve(dir, "projects.db"), keyFile = resolve(dir, "vault.dpapi");
-  const seed = process.env.BRIEFREADY_KEY;
-  if (!seed && !existsSync(keyFile) && existsSync(file2))
-    throw Error("The database key is missing. Restore it before starting.");
-  const key = seed ? Buffer.from(seed, "base64") : windowsKey(keyFile, !existsSync(keyFile));
-  if (key.length !== 32) throw Error("Invalid vault key");
-  const db = new DatabaseSync(file2);
-  db.exec(
-    "PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS vault (id INTEGER PRIMARY KEY, version INTEGER NOT NULL, payload BLOB NOT NULL)"
-  );
-  const row = db.prepare("SELECT version,payload FROM vault WHERE id=1").get();
-  let version2 = row?.version || 0;
-  const aad = (v) => Buffer.from("briefready/v1/" + v);
-  function load() {
-    if (!row) return initialize();
-    const b = Buffer.from(row.payload), d = createDecipheriv("aes-256-gcm", key, b.subarray(0, 12));
-    d.setAAD(aad(version2));
-    d.setAuthTag(b.subarray(12, 28));
-    return JSON.parse(
-      Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8")
-    );
-  }
-  let current = load();
-  function commit(value) {
-    const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", key, iv);
-    cipher.setAAD(aad(version2 + 1));
-    const encrypted = Buffer.concat([
-      cipher.update(JSON.stringify(value), "utf8"),
-      cipher.final()
-    ]);
-    const blob = Buffer.concat([iv, cipher.getAuthTag(), encrypted]);
-    const saved = version2 === 0 ? db.prepare("INSERT INTO vault VALUES(1,1,?)").run(blob) : db.prepare(
-      "UPDATE vault SET version=version+1,payload=? WHERE id=1 AND version=?"
-    ).run(blob, version2);
-    if (saved.changes !== 1)
-      throw Error("The vault changed in another process. Restart the server.");
-    current = value;
-    version2++;
-  }
-  if (!row) commit(current);
-  return {
-    get data() {
-      return current;
-    },
-    commit,
-    close: () => db.close()
-  };
 }
 
 // api/review.ts
@@ -20172,7 +20254,8 @@ async function review(data, address2, key = process.env.GROQ_API_KEY, send = fet
   }
 }
 
-// access.ts
+// src/records.ts
+external_exports.config({ jitless: true });
 var item = external_exports.object({
   id: external_exports.string().min(1).max(200),
   area: external_exports.enum(categories),
@@ -20221,7 +20304,7 @@ var note = external_exports.object({
 });
 function make(client, value) {
   return {
-    id: randomUUID(),
+    id: crypto.randomUUID(),
     client,
     history: [
       {
@@ -20244,27 +20327,22 @@ function view(r) {
     project: e.value
   };
 }
-function createWorkspace(root2) {
-  const disk = vault(root2, () => [
-    make("Crumb & Co.", {
-      name: "Bakery website",
-      source: sample,
-      mode: "Limited review",
-      items: read(sample),
-      pending: [],
-      omit: [],
-      done: []
-    })
-  ]);
+var sampleProject = () => make("Crumb & Co.", {
+  name: "Bakery website",
+  source: sample,
+  mode: "Limited review",
+  items: read(sample),
+  pending: [],
+  omit: [],
+  done: []
+});
+function workspace(store2, review2) {
   async function handle(action, body = {}) {
     const ok = (data) => ({ code: 200, data });
-    if (action === "review") {
-      const { code, points } = await review(body, "localhost");
-      return { code, data: { points } };
-    }
+    if (action === "review") return review2(body);
     if (action === "list")
       return ok(
-        disk.data.map((r2) => {
+        (await store2.all()).map((r2) => {
           const { project: p, ...info } = view(r2), work = tasks(p.items);
           return {
             ...info,
@@ -20285,10 +20363,10 @@ function createWorkspace(root2) {
       if (!input3.success || input3.data.value.source.trim().length < 3)
         return { code: 400 };
       const r2 = make(input3.data.client, input3.data.value);
-      disk.commit([...disk.data, r2]);
+      await store2.put(r2, 0);
       return ok(view(r2));
     }
-    const r = disk.data.find((p) => p.id === body?.id);
+    const r = (await store2.all()).find((p) => p.id === body?.id);
     if (!r) return { code: 404 };
     if (action === "open")
       return ok({
@@ -20303,6 +20381,10 @@ function createWorkspace(root2) {
       return ok(
         r.history.map((e, index) => ({ ...e, number: index + 1 })).reverse()
       );
+    if (action === "delete") {
+      await store2.remove(r.id);
+      return ok({});
+    }
     if (action !== "save") return { code: 404 };
     if (body.revision !== r.history.length) return { code: 409 };
     const old = r.history.at(-1);
@@ -20324,9 +20406,35 @@ function createWorkspace(root2) {
         }
       ]
     };
-    disk.commit(disk.data.map((x) => x === r ? next : x));
+    if (!await store2.put(next, r.history.length)) return { code: 409 };
     return ok({ revision: next.history.length });
   }
+  return handle;
+}
+
+// access.ts
+function createWorkspace(root2) {
+  const disk = vault(root2, () => [sampleProject()]);
+  const handle = workspace(
+    {
+      all: async () => disk.data,
+      async put(record2, expected) {
+        const old = disk.data.find((r) => r.id === record2.id);
+        if ((old?.history.length || 0) !== expected) return false;
+        disk.commit(
+          old ? disk.data.map((r) => r === old ? record2 : r) : [...disk.data, record2]
+        );
+        return true;
+      },
+      async remove(id) {
+        disk.commit(disk.data.filter((r) => r.id !== id));
+      }
+    },
+    async (body) => {
+      const { code, points } = await review(body, "localhost");
+      return { code, data: { points } };
+    }
+  );
   return { handle, close: disk.close };
 }
 
@@ -21582,7 +21690,7 @@ var app = createServer(async (req, res) => {
   const file2 = path === "/" ? "/index.html" : path;
   if (file2 !== "/index.html" && !page.includes('"' + file2 + '"'))
     return json2(404);
-  if (!/^\/(?:index\.html|assets\/[\w.-]+\.(?:js|css|svg))$/.test(file2))
+  if (!/^\/(?:index\.html|icon\.svg|assets\/[\w.-]+\.(?:js|css|svg))$/.test(file2))
     return json2(404);
   try {
     const data = await readFile(new URL("./public" + file2, import.meta.url));
