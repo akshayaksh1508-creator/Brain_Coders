@@ -23,8 +23,10 @@ export function createWorkspace(root: string) {
       },
     },
     async (body) => {
-      const { code, points } = await review(body, "localhost");
-      return { code, data: { points } };
+      if (!body)
+        return { code: 200, data: { available: !!process.env.GROQ_API_KEY } };
+      const { code, ...data } = await review(body, "localhost");
+      return { code, data };
     },
   );
   return { handle, close: disk.close };

@@ -14,7 +14,8 @@
     "dev": "vite",
     "build:local": "npm run check && vite build --mode windows && node bundle.mjs",
     "preview": "vite preview --port 4180",
-    "format": "prettier --write src api tests \"*.ts\" index.html"
+    "format": "prettier --write src api tests \"*.ts\" index.html",
+    "test:ai": "vite-node tests/accuracy/live.ts"
   },
   "dependencies": {
     "jose": "6.2.18",

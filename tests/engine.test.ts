@@ -129,3 +129,7 @@ test("small talk, contact details and discussion never become agreed work", () =
   expect(list.some(safe)).toBe(false);
   expect(list.filter((i) => i.quote).map((i) => i.area)).toEqual(["Budget"]);
 });
+test("contact details are not a feature", () => {
+  const list = read("We need 3 pages. Call 98765 43210 or mail me@shop.in.");
+  expect(list.filter((i) => i.quote).map((i) => i.area)).toEqual(["Pages"]);
+});

@@ -79,10 +79,7 @@ try {
   assert.notEqual(first.url, base);
   assert.match(first.out, /busy/);
   assert.equal(await (await fetch(base)).text(), "Another local app");
-  assert.match(
-    await (await fetch(first.url)).text(),
-    /<title>BriefReady/,
-  );
+  assert.match(await (await fetch(first.url)).text(), /<title>BriefReady/);
   await verifyDuplicate(second, first.url);
   console.log("PASS concurrent launches and occupied port", first.url);
   const before = readFileSync(join(dir, ".local", "projects.db"));
@@ -115,10 +112,7 @@ try {
     const local = await run(+process.argv[3]);
     console.log(local.out.trim());
     if (!local.existing) {
-      assert.match(
-        await (await fetch(local.url)).text(),
-        /<title>BriefReady/,
-      );
+      assert.match(await (await fetch(local.url)).text(), /<title>BriefReady/);
       await verifyDuplicate(await run(+process.argv[3]), local.url);
       await stop(local.p);
     }

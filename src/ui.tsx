@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CircleAlert,
   CircleCheck,
@@ -6,9 +6,9 @@ import {
   CircleHelp,
   X,
 } from "lucide-react";
-import { safe, warning, type Item } from "./engine";
+import { safe, warning, type Item, type Suggestion } from "./engine";
 import { mask } from "./rules";
-import { request } from "./transport";
+import { isLocal, request } from "./transport";
 import type { Project } from "./records";
 
 export type Tab =
@@ -119,7 +119,11 @@ export const date = (n: number) =>
     hour: "numeric",
     minute: "2-digit",
   });
-export async function suggestions(message: string, consent: boolean) {
+// Null means that AI was not asked or did not answer.
+export async function suggestions(
+  message: string,
+  consent: boolean,
+): Promise<Suggestion[] | null> {
   if (consent)
     try {
       const res = await request("review", {
@@ -128,7 +132,18 @@ export async function suggestions(message: string, consent: boolean) {
       });
       if (res.ok) return (await res.json()).points || [];
     } catch {}
-  return [];
+  return null;
+}
+let known: Promise<boolean> | undefined;
+export function useAi() {
+  const [available, set] = useState(false);
+  useEffect(() => {
+    known ||= request("ai")
+      .then(async (r) => r.ok && !!(await r.json()).available)
+      .catch(() => false);
+    known.then(set);
+  }, []);
+  return available;
 }
 export function OptIn({
   text,
@@ -139,6 +154,7 @@ export function OptIn({
   ai: boolean;
   allow: (b: boolean) => void;
 }) {
+  if (!useAi()) return null;
   return (
     <>
       <label className="check">
@@ -147,15 +163,18 @@ export function OptIn({
           checked={ai}
           onChange={(e) => allow(e.target.checked)}
         />
-        Allow Groq to review a masked copy
+        Also use AI to look for anything the rules miss
       </label>
       {ai ? (
         <div className="notice">
-          Remove any sensitive details still visible before sending.
+          This masked copy goes to Groq, a US company that runs the AI model.
+          Remove anything private that you can still see.
           <p className="pre">{mask(text)}</p>
         </div>
       ) : (
-        <small>Analysis runs locally. No message is sent to Groq.</small>
+        <small>
+          Off: the message stays in this {isLocal ? "computer" : "browser"}.
+        </small>
       )}
     </>
   );

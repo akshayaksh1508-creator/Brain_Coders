@@ -18,6 +18,10 @@
 - A booking feature was confirmed from the sentence "We accept the site once ten test bookings pass", and that definition of done was missed.
 - "Can we get the site before the exams?" was not recognised as a deadline.
 
+## AI
+
+These scores are for the rules alone. **We have not yet scored the live AI models.** `npm run test:ai` does that with eight harder messages in Hinglish, with typos, or with needs that are only implied. The tests that run without a key use made-up AI answers. They prove the safety rules and the fallback, not how good the models are.
+
 ## Edit checks
 
 All 25 edit pairs pass: each harmless rewrite is accepted and each changed promise is flagged. The rules were developed with these pairs, so this is a regression test and not an independent score.

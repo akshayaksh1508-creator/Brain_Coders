@@ -27,6 +27,8 @@ const item = z
     asked: z.boolean().optional(),
     reply: z.boolean().optional(),
     match: z.string().optional(),
+    ai: z.enum(["found", "questioned"]).optional(),
+    note: z.string().max(200).optional(),
   })
   .strict();
 const project = z
@@ -123,6 +125,7 @@ export function workspace(
   async function handle(action: string, body: any = {}): Promise<Reply> {
     const ok = (data: any) => ({ code: 200, data });
     if (action === "review") return review(body);
+    if (action === "ai") return review(null);
     if (action === "list")
       return ok(
         (await store.all())

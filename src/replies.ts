@@ -526,7 +526,11 @@ export function planReply(
       }
       continue;
     }
-    const rows = combineDetails(block.text, read(block.text, points, true));
+    const rows = combineDetails(
+      block.text,
+      // The question number already says what a numbered answer is about.
+      read(block.text, numbered ? [] : points, true),
+    );
     const useful = rows.filter(
       (i, n) =>
         !isBare(i.quote) &&
@@ -700,7 +704,8 @@ export function refineScope(source: string, items: Item[]) {
   const next: Item[] = [];
   const priced = intake.some((x) => x.area === "Budget" && x.at >= 0);
   for (const item of items) {
-    const untouched = item.quote === item.text && !item.asked && !item.idea;
+    const untouched =
+      !item.ai && item.quote === item.text && !item.asked && !item.idea;
     if (!untouched) {
       next.push(item);
       continue;

@@ -48,6 +48,7 @@ import {
   Search,
   History,
   FolderOpen,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import {
@@ -59,6 +60,7 @@ import {
   safe,
   exportBrief,
   audit,
+  dismissAi,
   leftover,
   statement,
   title as titleFor,
@@ -490,6 +492,16 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
               )}
             </div>
           </div>
+          {mode === "AI assisted" && tab === "Review" && (
+            <p className="aiLine">
+              <Sparkles />
+              {items.some((i) => i.ai)
+                ? "AI raised " +
+                  items.filter((i) => i.ai).length +
+                  " of these points. It cannot confirm anything, so check each one."
+                : "AI also read a masked copy. None of its points are open now."}
+            </p>
+          )}
           {tab === "Review" ? (
             <div className="filters">
               {statuses.map((s) => (
@@ -545,8 +557,17 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                         <span className="why">
                           {i.asked
                             ? "Waiting for the client’s answer."
-                            : unclearReason(i.area, i.quote) ||
+                            : i.note ||
+                              unclearReason(i.area, i.quote) ||
                               "The client hasn’t settled this yet."}
+                        </span>
+                      )}
+                      {i.ai && (
+                        <span className="byAi">
+                          <Sparkles />
+                          {i.ai === "found"
+                            ? "Found by AI"
+                            : "AI doubts this. The rules had confirmed it."}
                         </span>
                       )}
                     </span>
@@ -582,6 +603,31 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                         </button>
                       </>
                     }
+                  </div>
+                )}
+                {active && i.ai && editing !== i.id && (
+                  <div className="aiChoice">
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        const next = dismissAi(items, i, source);
+                        set(next);
+                        if (!next.some((x) => x.id === i.id))
+                          select(next[0]?.id || "");
+                        notify(
+                          i.ai === "found"
+                            ? "Removed from the brief"
+                            : "Confirmed again from the client’s words",
+                        );
+                      }}
+                    >
+                      {i.ai === "found"
+                        ? "Not a requirement"
+                        : "The wording is clear"}
+                    </button>
+                    <button className="link" onClick={() => openQuestion(i)}>
+                      Ask the client <ArrowRight />
+                    </button>
                   </div>
                 )}
                 {active && editing !== i.id && i.status === "Missing" && (
@@ -848,7 +894,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
     try {
       const points = await suggestions(cleanReply(reply), ai);
       const scope = refineScope(source, items);
-      let plan = planReply(reply, scope, lastQuestions, omit, {}, points);
+      let plan = planReply(reply, scope, lastQuestions, omit, {}, points || []);
       const about = scope.find((i) => i.id === target);
       if (about && plan.length === 1)
         plan = [
@@ -858,7 +904,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
         reply,
         reconcilePlan(plan, scope, done, omit),
         "Analysed reply",
-        ai && !points.length ? "AI unavailable. Local analysis. " : "",
+        ai && !points ? "AI unavailable. Local analysis. " : "",
       );
     } finally {
       wait(false);
@@ -1784,7 +1830,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
               <p>
                 {mode === "Limited review"
                   ? "Local rules checked the message. AI analysis was skipped or unavailable. Some wording may be missed."
-                  : "Groq suggested source passages. Local checks decided which ones are supported."}
+                  : "AI looked for points that the rules missed. It can raise a point or doubt one. Only the rules, using the client’s own words, can confirm."}
               </p>
 
               <p>

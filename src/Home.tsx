@@ -68,15 +68,15 @@ export function Home() {
         value: {
           name: name.trim() || "Website brief",
           source,
-          mode: points.length ? "AI assisted" : "Limited review",
-          items: read(source, points),
+          mode: points ? "AI assisted" : "Limited review",
+          items: read(source, points || []),
           pending: [],
           omit: [],
           done: [],
         },
       });
       if (!res.ok) throw Error();
-      open({ ...(await res.json()), aiSkipped: ai && !points.length });
+      open({ ...(await res.json()), aiSkipped: ai && !points });
       window.scrollTo(0, 0);
       choose("All");
       search("");

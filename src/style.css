@@ -2005,3 +2005,32 @@ progress::-webkit-progress-value {
     margin-left: -11px;
   }
 }
+.byAi,
+.aiLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #5b4b8a !important;
+  font-size: 13px;
+}
+.byAi svg,
+.aiLine svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.aiLine {
+  padding: 0 24px 16px;
+  font-size: 14px;
+}
+.aiChoice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 24px 16px 75px;
+}
+@media (max-width: 560px) {
+  .aiChoice {
+    padding-left: 20px;
+  }
+}

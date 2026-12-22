@@ -16,7 +16,11 @@ src/records.ts   validate, version and describe each change
 
 ## Main decisions
 
-**Rules decide, AI only suggests.** A model can sound certain about something the client never said. Our rules need the client's words to support a point, so the same message always gives the same result and works offline. If a user allows AI, the model may only suggest an area for a sentence the rules could not place, and that point stays unclear.
+**Rules decide, AI only suggests.** A model can sound certain about something the client never said. Our rules need the client's words to support a point, so the same message always gives the same labels and works offline. AI has two powers: add a point as Unclear, or doubt one that the rules confirmed. Both show a reason, and a person can overrule either. Being wrong in that direction costs one extra question. A false Confirmed could cost unpaid work.
+
+**Three layers, so the review always finishes.** `api/review.ts` asks `gpt-oss-120b`, then `qwen3.8-27b`, and the browser's rules need neither. A limit, an outage, a nine-second timeout or an unusable answer moves on to the next layer. A model that reports its limit rests for the time it asks for. We chose two models from one provider so that messages go to one company only. If Groq itself is down, the rules carry on alone.
+
+**Every AI answer is checked.** Zod validates each point. The quote must appear in the masked message, and is then matched to the original sentence. Suggested questions with links or contact details are replaced by our own. AI is not used on numbered replies, because the number already says what was answered.
 
 **Projects live in the browser.** The first version kept every project in one local server. Publishing that would have shown each visitor everyone else's clients. The rules already ran in the browser, so storage moved there too. The site needs no database, and there is no client data for us to lose.
 

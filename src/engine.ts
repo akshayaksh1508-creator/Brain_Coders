@@ -27,8 +27,18 @@ export type Item = {
   asked?: boolean;
   reply?: boolean;
   match?: string;
+  // "found": only AI noticed it. "questioned": the rules confirmed it and AI
+  // disagreed. Both stay unclear until a person or the client settles them.
+  ai?: "found" | "questioned";
+  note?: string;
 };
-export type Suggestion = { area: Area; quote: string };
+export type Suggestion = {
+  area: Area;
+  quote: string;
+  clear?: boolean;
+  why?: string;
+  question?: string;
+};
 const patterns: Record<Area, RegExp> = {
   Pages:
     /\b(pages?|screens?|sitemap|landing|homepage|home page|about us|portfolio section)\b/i,
@@ -215,6 +225,12 @@ export function segments(source: string) {
 // Keep background in the original message without turning it into open work.
 export function background(quote: string) {
   if (
+    /^(?:please )?(?:call|mail|email|text|message|whatsapp|ping)(?: (?:at|on))? \[(?:phone|email|link)\]/i.test(
+      mask(quote),
+    )
+  )
+    return true;
+  if (
     /^(?:please )?(?:mail|email|e-mail|call|text|message|whatsapp|reach|contact|ping|write to) (?:me|us)\b/i.test(
       quote,
     ) &&
@@ -303,6 +319,87 @@ function classify(quote: string) {
     return ["Handover"] as Area[];
   return areas;
 }
+const tidyNote = (s = "") => s.replace(/\s+/g, " ").trim().slice(0, 200);
+// A suggested question may be sent to a client, so it must be one plain
+// question without links or contact details.
+function usable(q = "") {
+  const text = tidyNote(q);
+  return text.length > 8 && text.endsWith("?") && mask(text) === text
+    ? text
+    : "";
+}
+// AI can add an open point or doubt a confirmed one. It can never confirm.
+function addSuggestions(
+  source: string,
+  items: Item[],
+  suggestions: Suggestion[],
+  reply: boolean,
+) {
+  const parts = segments(source);
+  for (const s of suggestions) {
+    const part = parts.find(({ quote }) => {
+      const seen = mask(quote);
+      return (
+        seen === s.quote ||
+        (s.quote.length > 7 && seen.includes(s.quote)) ||
+        (seen.length > 7 && s.quote.includes(seen))
+      );
+    });
+    if (!part || untrusted.test(part.quote) || s.area === "Other") continue;
+    const end = part.at + part.quote.length;
+    const here = items.filter((i) => i.at >= part.at && i.at < end);
+    const same = here.filter((i) => i.area === s.area);
+    const why = tidyNote(s.why);
+    if (same.length) {
+      // Doubt needs a reason that a person can judge.
+      if (s.clear === false && why)
+        for (const i of same)
+          if (i.status === "Confirmed") {
+            i.status = "Unclear";
+            i.ai = "questioned";
+            i.note = why;
+            i.question = usable(s.question) || i.question;
+          }
+      continue;
+    }
+    // The rules already placed this sentence, so a second area is only noise.
+    if (here.some((i) => i.area !== "Other")) continue;
+    for (const i of here) items.splice(items.indexOf(i), 1);
+    items.push({
+      ...part,
+      area: s.area,
+      id: s.area + "-" + part.at,
+      title: title(s.area, part.quote),
+      text: part.quote,
+      status: "Unclear",
+      question: usable(s.question) || question(s.area, part.quote),
+      ai: "found",
+      note: why || "Our rules did not recognise this. Check it yourself.",
+      reply,
+    });
+  }
+  items.sort((a, b) => a.at - b.at);
+}
+// The person disagrees with AI, so the rules' own reading comes back.
+export function dismissAi(items: Item[], item: Item, source: string) {
+  if (item.ai === "questioned")
+    return items.map((i) =>
+      i === item
+        ? {
+            ...i,
+            status: "Confirmed" as const,
+            ai: undefined,
+            note: undefined,
+            question: question(i.area, i.quote),
+          }
+        : i,
+    );
+  const rest = items.filter((i) => i !== item);
+  const missing = rest.some((i) => i.area === item.area)
+    ? undefined
+    : read(source).find((i) => i.area === item.area && i.status === "Missing");
+  return missing ? [...rest, missing] : rest;
+}
 export function read(
   source: string,
   suggestions: Suggestion[] = [],
@@ -338,8 +435,7 @@ export function read(
         quote,
       );
     if (dateAnswer && !areas.includes("Deadline")) areas.push("Deadline");
-    const hint = suggestions.find((h) => mask(quote) === h.quote);
-    if (!areas.length) areas.push(hint?.area || "Other");
+    if (!areas.length) areas.push("Other");
 
     if (
       areas[0] === "Other" &&
@@ -382,6 +478,7 @@ export function read(
   );
   items.length = 0;
   items.push(...kept);
+  addSuggestions(source, items, suggestions, reply);
   if (!reply)
     for (const area of categories.slice(0, 7))
       if (!items.some((i) => i.area === area))

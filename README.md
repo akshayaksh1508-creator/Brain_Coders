@@ -44,7 +44,16 @@ BriefReady compares every edit with the client's own words. If the promise chang
 
 The public site has no accounts. Projects are stored in the visitor's own browser and are never uploaded. Clearing site data removes them, and they do not follow you to another device.
 
-AI is off unless the user allows it for that message. Email addresses, links and phone numbers are masked in the browser first, and the masked copy is shown before it is sent. Names and business details can remain, so the preview matters. AI can suggest where a sentence belongs. It can never mark a point as confirmed.
+AI is off unless the user allows it for that message. Email addresses, links and phone numbers are masked in the browser first, and the masked copy is shown before it is sent to Groq. Names and business details can remain, so the preview matters.
+
+## How AI is used
+
+**AI looks for what the rules miss. The rules decide what is confirmed.**
+
+- AI can add a point as Unclear, with a reason and a question. It must quote the message exactly, or the point is dropped.
+- AI can doubt a point that the rules confirmed. One click overrules it.
+- AI can never mark anything as Confirmed.
+- If the main model is full, slow or gives a bad answer, a second model is tried. If that fails too, the rules finish the review and the page says so.
 
 ## Run it
 
@@ -66,7 +75,7 @@ npm run dev
 
 ### Deploy to Vercel
 
-Import the repository. `vercel.json` already sets the build command, output folder and security headers. To offer optional AI, add `GROQ_API_KEY` as an environment variable. Everything else works without it.
+Import the repository. `vercel.json` already sets the build command, output folder and security headers. To offer optional AI, add a Groq key as an environment variable named `GROQ_API_KEY`, then deploy again. Without it the AI option is hidden and everything else works.
 
 ### Windows edition
 
@@ -74,13 +83,14 @@ Double-click `Start-BriefReady.cmd`. It runs the same app offline and keeps proj
 
 ## Known limits
 
-- The rules read English requests for websites. Hindi, Hinglish and other kinds of work are not supported yet.
+- The rules read English requests for websites. Optional AI may notice points in Hindi or Hinglish, but we have not measured that yet.
+- The free AI allowance is shared by everyone using the site.
 - They will miss some rewrites and flag some harmless ones. A person should read every brief before sending it.
 - There is no sync between devices.
 
 ## AI and other tools used
 
 - **Claude**, through Claude Code, helped write and test the public version, including rules, interface, tests and documentation. Claude and ChatGPT also helped prepare our Round 1 plan.
-- **Groq** with `gpt-oss-120b` is the optional model inside the product.
+- **Groq** runs the optional models inside the product: `gpt-oss-120b` first, then `qwen3.8-27b`.
 - Libraries: React, Zod, Lucide icons, jose, Vite, Vitest, Playwright and axe. See [Third-party-licenses.txt](Third-party-licenses.txt).
 - Crumb & Co., FitLife Yoga Studio and all sample messages are fictional.
