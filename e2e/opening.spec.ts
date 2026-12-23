@@ -88,9 +88,10 @@ test("with reduced motion nothing plays, and the button still explains it", asyn
   await expect(box(page)).toHaveValue("");
 
   // The other examples flip by hand too, and stay still.
+  expect(await lifts(page)).toBe(1); // The manual Enter above counts as one lift.
   await page.getByRole("button", { name: "Photographer" }).click();
   await page.waitForTimeout(1200);
-  expect(await lifts(page)).toBe(0);
+  expect(await lifts(page)).toBe(1); // Switching examples must not trigger another flip.
   await page.getByRole("button", { name: "Change “If budget allows” to “Please”" }).press("Enter");
   await expect(page.locator(".art-foot [role=status]")).toHaveText("The client wrote “If budget allows”. “Please” is an edit.");
   await expect(page.getByRole("button", { name: "Put “If budget allows” back" })).toBeFocused();

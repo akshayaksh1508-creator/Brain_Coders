@@ -54,6 +54,8 @@ export function PasteScreen({ message, onChange, onSort }: Props) {
           ref={field}
           autoFocus
           rows={6}
+          placeholder="Paste an email, chat or call notes here..."
+          aria-keyshortcuts="Control+Enter Meta+Enter"
           value={message}
           aria-invalid={Boolean(error)}
           aria-describedby={`${hintId}${error ? ` ${errorId}` : ""}`}
@@ -65,14 +67,19 @@ export function PasteScreen({ message, onChange, onSort }: Props) {
         />
         {error && <p className="error" id={errorId} role="alert">{error}</p>}
         <p className="paste-hint" id={hintId}>
-          An email, a chat or your call notes. It stays in this tab.
+          Your message stays in this tab.
           {message.length > MESSAGE_LIMIT * 0.75 && <span className="count"> {message.length.toLocaleString("en-IN")} of {MESSAGE_LIMIT.toLocaleString("en-IN")}</span>}
         </p>
-        <button type="submit" className="button primary paste-sort">Sort into a board</button>
+        <button type="submit" className="button primary paste-sort">
+          Sort into a board
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <path d="M2 9h14m-6-6 6 6-6 6" />
+          </svg>
+        </button>
       </form>
       <section className="example" aria-label="Fictional examples">
         <div className="example-head">
-          <p>Made-up examples</p>
+          <p>Try an example</p>
           <div className="example-picks">
             {SAMPLES.map((entry, index) => (
               <button key={entry.name} type="button" aria-pressed={index === example} onClick={() => pick(index)}>{entry.name}</button>

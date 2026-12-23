@@ -87,6 +87,13 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<Column | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [saved, setSaved] = useState(0);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = window.setTimeout(() => setSaved(0), 1800);
+    return () => window.clearTimeout(timer);
+  }, [saved]);
   const [spoken, setSpoken] = useState("");
   const copyButton = useRef<HTMLButtonElement>(null);
   const written = [...board.cards].sort((a, b) => (a.card.evidence[0]?.start ?? Infinity) - (b.card.evidence[0]?.start ?? Infinity));
@@ -129,6 +136,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
     const { id } = draft;
     const view = viewBoard(save()).cards.find((entry) => entry.card.id === id);
     setSpoken(view?.finding ? `${view.finding.level === "review" ? "Needs review" : "Check this"}. ${view.finding.reason}` : "Card saved.");
+    if (!view?.finding) setSaved((count) => count + 1);
     if (view?.finding && narrow) setChecking(id);
     else requestAnimationFrame(() => document.getElementById(`tile-${id}`)?.focus({ preventScroll: true }));
   };
@@ -157,8 +165,8 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
 
   const groups: { key: Column; name: string; about: string; empty: string }[] = [
     { key: "confirmed", name: "Confirmed", about: `${voice.subject} asked for it.`, empty: "Nothing is settled yet. Start with the questions." },
-    { key: "provides", name: voice.provides, about: "Not yours to make.", empty: `${voice.subject} hasn’t offered to supply anything.` },
-    { key: "ask", name: voice.ask, about: "Settle these before you quote.", empty: "No open questions." },
+    { key: "provides", name: voice.provides, about: "Assets supplied by the client.", empty: `${voice.subject} hasn’t offered to supply anything.` },
+    { key: "ask", name: voice.ask, about: "Settle these before you quote.", empty: "No open questions. Review the confirmed items before quoting." },
     { key: "excluded", name: "Not included", about: `${voice.subject} ruled it out.`, empty: "Nothing has been ruled out." },
   ];
 
@@ -199,6 +207,16 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
           </form>
         )}
         <div className="actions">
+          {!narrow && (
+            <button type="button" className="button ghost source-toggle" aria-controls="source"
+              aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}
+              aria-label={collapsed ? "Show original message" : "Hide original message"}
+              title={collapsed ? "Show original message" : "Hide original message"}>
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <rect x="2" y="3" width="16" height="14" rx="2" /><path d="M8 3v14" />
+              </svg>
+            </button>
+          )}
           <button type="button" className="button ghost small" onClick={onNew}>New brief</button>
           <button type="button" className="button soft wide-only" onClick={() => copy("questions")} disabled={!board.questions.length}>Copy questions</button>
           <button type="button" ref={copyButton} className="button primary wide-only" onClick={openCopy} aria-haspopup="dialog">
@@ -220,7 +238,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
 
       <div className="workspace">
         {!narrow && (
-          <aside className="message" aria-label={messageTitle}>
+          <aside id="source" className="message" inert={collapsed} aria-label={messageTitle}>
             <h2>{messageTitle}</h2>
             <p className="hint">Exactly as sent. Each underline matches its column.</p>
             {list}
@@ -291,10 +309,12 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
                         onSave={saveAndCheck}
                         onEdit={(entry) => {
                           if (draft) save();
+                          setCollapsed(false);
                           setFocus({ card: entry.card.id });
                           setDraft({ id: entry.card.id, text: entry.title, question: entry.question ?? "" });
                         }}
                         onShowQuote={(entry) => {
+                          setCollapsed(false);
                           setFocus({ card: entry.card.id });
                           if (narrow) setSheet("message");
                         }}
@@ -313,6 +333,9 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
         </main>
       </div>
 
+      {saved > 0 && <div key={saved} className="save-toast" aria-hidden="true">
+        <Tick /> Card saved
+      </div>}
       <div className="copybar narrow-only">
         <button type="button" className="button soft" onClick={() => copy("questions")} disabled={!board.questions.length}>Copy questions</button>
         <button type="button" className="button primary" onClick={openCopy} aria-haspopup="dialog">Copy</button>

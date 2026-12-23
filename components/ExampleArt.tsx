@@ -49,6 +49,7 @@ export function ExampleArt({ sample, busy, picked }: Props) {
   const frame = useRef(0);
   const { before, open, after, trail } = sample.line;
   const words = open.join(" ").replace(/,$/, "");
+  const signature = words === "might" && swap === "will";
   const block = open.join("\n");
   const edited = swap ? `${swap[0].toUpperCase()}${swap.slice(1)}` : "";
   const unsupported = `The client wrote “${words}”. “${edited}” is an edit.`;
@@ -86,7 +87,7 @@ export function ExampleArt({ sample, busy, picked }: Props) {
       if (flipped.has(sample.name) || !stage.current || prefers("(prefers-reduced-motion: reduce)")) return;
       const seen = new IntersectionObserver(
         ([entry]) => {
-          if (!entry.isIntersecting || flipped.has(sample.name)) return;
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.6 || flipped.has(sample.name)) return;
           flipped.add(sample.name);
           played = true;
           seen.disconnect();
@@ -95,7 +96,20 @@ export function ExampleArt({ sample, busy, picked }: Props) {
         { threshold: 0.6 },
       );
       seen.observe(stage.current);
-      return () => seen.disconnect();
+      const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const cancelPlayback = () => {
+        if (!motion.matches) return;
+        seen.disconnect();
+        if (timers.current.length) {
+          stop();
+          setOut(false);
+        }
+      };
+      motion.addEventListener("change", cancelPlayback);
+      return () => {
+        seen.disconnect();
+        motion.removeEventListener("change", cancelPlayback);
+      };
     }
     if (busy || picked) {
       played = true;
@@ -147,6 +161,8 @@ export function ExampleArt({ sample, busy, picked }: Props) {
   };
 
   const toggle = () => {
+    // Manual input owns the scene, even before the visibility observer fires.
+    if (swap) flipped.add(sample.name);
     stop();
     setEntrance(null);
     if (out) setOut(false);
@@ -188,7 +204,7 @@ export function ExampleArt({ sample, busy, picked }: Props) {
       <p className="visually-hidden">In this example the client wrote “{sampleLine(sample)}”</p>
       <div
         ref={stage}
-        className={`art${swap ? " art-flip" : ""}${out ? (swap ? " art-flipped" : " art-out") : ""}${picked ? " art-settle" : entrance ? ` art-${entrance}` : ""}`}
+        className={`art${signature ? " art-signature" : ""}${swap ? " art-flip" : ""}${out ? (swap ? " art-flipped" : " art-out") : ""}${picked ? " art-settle" : entrance ? ` art-${entrance}` : ""}`}
         style={sizes}
         aria-hidden="true"
         onPointerMove={follow}

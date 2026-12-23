@@ -1,11 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-const START = 250;
-const FALL = 640;
+const START = 60;
+const FALL = 360;
 /** Cards share this much time between them, so a long message doesn't mean a long wait. */
-const SPREAD = 950;
-const STEP = 150;
-const LEVEL = 800;
+const SPREAD = 300;
+const STEP = 55;
+const LEVEL = 360;
 /** Matches the tilt in globals.css. */
 const TILT = { x: (50 * Math.PI) / 180, z: (24 * Math.PI) / 180 };
 

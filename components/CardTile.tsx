@@ -116,6 +116,12 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
       id={`tile-${card.id}`}
       tabIndex={-1}
       className={`card card-${view.label}${editing ? " card-editing" : ""}${lit ? " card-lit" : ""}`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          event.currentTarget.querySelector<HTMLButtonElement>(".more")?.focus();
+        }
+      }}
       draggable={!editing}
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", line);
@@ -128,8 +134,12 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
         {view.tag || editing ? <Tag view={view} /> : <h3>{view.title}</h3>}
         {!editing && (
           <span className="card-tools">
-            <button type="button" className="link" onClick={() => onEdit(view)} aria-label={`Edit ${view.title}`}>Edit</button>
-            <button type="button" className="link more" aria-expanded={open} aria-label={`More for ${view.title}`} onClick={() => setOpen(!open)}>
+            <button type="button" className="link" onClick={() => onEdit(view)} aria-label={`Edit ${view.title}`} title="Edit card">
+              <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.65" fill="none" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 17l1-5L14 2l4 4L8 16zM12 4l4 4" />
+              </svg>
+            </button>
+            <button type="button" className="link more" aria-expanded={open} aria-label={`More for ${view.title}`} onClick={() => { setOpen(!open); setCopied(null); }}>
               <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" /></svg>
             </button>
           </span>
