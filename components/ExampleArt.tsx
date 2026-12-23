@@ -12,9 +12,11 @@ const RETURN_AT = 4600;
  * Each value is the edit as it would read in the sentence.
  */
 const SWAPS: Record<string, string> = { "Pottery studio": "will", Bakery: "will", "Hair salon": "Add", Photographer: "Please" };
-/** The tiles flip over, hold so the edit can be read, then flip back. About four seconds in all, once. */
+/** The opening pause and reading time are separate from the turn itself. */
 const FLIP_AT = 400;
 const UNFLIP_AT = 3200;
+const SIGNATURE_TURN_MS = 1800;
+const SIGNATURE_HOLD_MS = 1750;
 /** Space between tiles, in ems of the word. */
 const GAP = 0.04;
 
@@ -91,7 +93,8 @@ export function ExampleArt({ sample, busy, picked }: Props) {
           flipped.add(sample.name);
           played = true;
           seen.disconnect();
-          timers.current = [window.setTimeout(() => setOut(true), FLIP_AT), window.setTimeout(() => setOut(false), UNFLIP_AT)];
+          const returnAt = signature ? FLIP_AT + SIGNATURE_TURN_MS + SIGNATURE_HOLD_MS : UNFLIP_AT;
+          timers.current = [window.setTimeout(() => setOut(true), FLIP_AT), window.setTimeout(() => setOut(false), returnAt)];
         },
         { threshold: 0.6 },
       );
@@ -180,6 +183,7 @@ export function ExampleArt({ sample, busy, picked }: Props) {
   const tileEms = (ems - (cols - 1) * GAP) / cols;
   const sizes = {
     "--ems": ems.toFixed(2),
+    ...(signature ? { "--turn-time": `${SIGNATURE_TURN_MS}ms` } : {}),
     ...(swap
       ? {
           "--cols": cols,

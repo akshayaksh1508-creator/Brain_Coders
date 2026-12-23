@@ -1,11 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-const START = 60;
-const FALL = 360;
-/** Cards share this much time between them, so a long message doesn't mean a long wait. */
-const SPREAD = 300;
-const STEP = 55;
-const LEVEL = 360;
+const ENTRANCE_MS = 2000;
+const START_MS = 60;
+const LEVEL_MS = 660;
 /** Matches the tilt in globals.css. */
 const TILT = { x: (50 * Math.PI) / 180, z: (24 * Math.PI) / 180 };
 
@@ -30,16 +27,25 @@ export function useBoardDrop(arriving: boolean, narrow: boolean, order: string[]
     const seen = first.current
       .map((id) => document.getElementById(`tile-${id}`))
       .filter((tile): tile is HTMLElement => !!tile && tile.getBoundingClientRect().top < (narrow ? view.bottom : area.top + view.height * 1.4));
-    const step = Math.min(STEP, SPREAD / Math.max(1, seen.length - 1));
+    if (!seen.length) {
+      finish();
+      return;
+    }
+
+    // The phone has no tilt to unwind, so spend that time on the card cascade.
+    const levelAt = narrow ? ENTRANCE_MS : ENTRANCE_MS - LEVEL_MS;
+    const gaps = seen.length - 1;
+    const spread = narrow ? Math.min(980, gaps * 360) : Math.min(560, gaps * 180);
+    const step = gaps ? spread / gaps : 0;
+    const fall = levelAt - START_MS - spread - (narrow ? 0 : 80);
     seen.forEach((tile, index) => {
       tile.dataset.drop = "";
-      tile.style.setProperty("--fall-at", `${Math.round(START + index * step)}ms`);
+      tile.style.setProperty("--fall-at", `${Math.round(START_MS + index * step)}ms`);
     });
 
     const height = Math.min(area.height, view.height * 1.4);
     const wide = area.width * Math.cos(TILT.z) + height * Math.sin(TILT.z);
     const tall = (area.width * Math.sin(TILT.z) + height * Math.cos(TILT.z)) * Math.cos(TILT.x);
-    const level = START + step * Math.max(0, seen.length - 1) + FALL + 80;
     // The near edge looks bigger, so the board sits a little above the middle.
     const middle = view.top + view.height * 0.46;
     const values = {
@@ -47,11 +53,13 @@ export function useBoardDrop(arriving: boolean, narrow: boolean, order: string[]
       "--middle": `${height / 2}px`,
       "--shift": `${middle - area.top - height / 2}px`,
       "--eye": `${middle - area.top}px`,
-      "--level-at": `${Math.round(level)}ms`,
+      "--fall-duration": `${fall}ms`,
+      "--level-at": `${levelAt}ms`,
+      "--level-duration": `${LEVEL_MS}ms`,
     };
     for (const [name, value] of Object.entries(values)) columns.style.setProperty(name, value);
 
-    const timer = window.setTimeout(finish, narrow ? level : level + LEVEL);
+    const timer = window.setTimeout(finish, ENTRANCE_MS);
     const skip = (event: Event) => !(event instanceof KeyboardEvent && event.repeat) && finish();
     const stops = ["pointerdown", "keydown", "wheel", "touchmove", "resize"];
     stops.forEach((name) => window.addEventListener(name, skip, { capture: true, passive: true }));
