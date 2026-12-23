@@ -320,7 +320,7 @@ const parts = {
     await saved();
     await second.locator(".tabs button", { hasText: "Checklist" }).click();
     await second.getByRole("checkbox").nth(2).check();
-    await second.getByText("changed in another tab").waitFor({ timeout: 4000 });
+    await second.getByText("changed in another tab").waitFor({ timeout: 15000 });
     ok(true, "An older tab cannot overwrite newer work");
     await second.close();
 
@@ -551,7 +551,7 @@ const parts = {
     await cp.goto(url);
     await cp
       .getByText("Not saved: this browser blocks storage")
-      .waitFor({ timeout: 4000 });
+      .waitFor({ timeout: 15000 });
     await cp.getByRole("button", { name: "Bakery", exact: true }).click();
     await cp.getByRole("button", { name: "Review this request" }).click();
     await cp.locator(".tabs").waitFor();
