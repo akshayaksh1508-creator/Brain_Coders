@@ -177,3 +177,13 @@ describe("checking an edit", () => {
     ["Go live by 2 May 2027.", "Live on 2 May 2027", "review"],
   ])("%s edited to %s", (message, edit, level) => expect(verdict(message, edit)).toBe(level));
 });
+
+describe("client name extraction", () => {
+  it("stops at sentence boundaries", () => {
+    expect(reviewMessage("Hi, I run Bluebird Cafe. We need a menu page.").client).toBe("Bluebird Cafe");
+  });
+
+  it("keeps title abbreviations inside a business name", () => {
+    expect(reviewMessage("We're opening St. Jude Studio. We need a booking page.").client).toBe("St. Jude Studio");
+  });
+});

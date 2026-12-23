@@ -104,6 +104,19 @@ describe("sentences and copy", () => {
     expect(line).toBe("[Confirmed exclusion] No login for customers. The client wrote “No login needed for customers”");
   });
 
+  it("uses the edited card title in move notices, remove notices, and generated questions", () => {
+    const edited = run(MESSAGES.kiln, (board) => ({ type: "edit", id: id(board, /timetable/i), text: "Class timetable & schedule" }));
+    const moved = boardReducer(edited, { type: "move", id: id(edited, /timetable/i), to: "ask" }) as Board;
+    expect(moved.notice?.text).toContain("Class timetable & schedule");
+    expect(moved.notice?.text).not.toContain("Class timetable page");
+    const movedCard = viewBoard(moved).cards.find((view) => view.card.id === id(edited, /timetable/i));
+    expect(movedCard?.question).toContain("class timetable & schedule");
+
+    const removed = boardReducer(edited, { type: "remove", id: id(edited, /timetable/i) }) as Board;
+    expect(removed.notice?.text).toContain("Class timetable & schedule");
+    expect(removed.notice?.text).not.toContain("Class timetable page");
+  });
+
   it("copes with empty and unusual input", () => {
     for (const message of ["", "   \n ", "👍", "???", "ok", "a".repeat(4000), "We need a menu.\r\nNo blog.\r\n", "(((We need a menu"]) expect(() => copyText("everything", viewBoard(newBoard(message)))).not.toThrow();
   });

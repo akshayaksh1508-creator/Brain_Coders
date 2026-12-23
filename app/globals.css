@@ -83,12 +83,12 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 24px; background: var(--card); border-bottom: 1px solid var(--line); }
 .logo { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--brand); color: var(--on-brand); font-size: 16px; font-weight: 800; }
-.brand { font-size: 17px; font-weight: 700; color: var(--brand-ink); }
-.divider { width: 1px; height: 28px; background: var(--line); }
+.brand { flex: none; font-size: 17px; font-weight: 700; color: var(--brand-ink); white-space: nowrap; }
+.divider { flex: none; width: 1px; height: 28px; background: var(--line); }
 .project { min-width: 0; }
 .project h1 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .project h1 button { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-.project-sub { font-size: 14px; line-height: 20px; color: var(--muted); }
+.project-sub { font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; }
 .rename { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rename label { font-size: 14px; color: var(--muted); }
 .rename input { width: 180px; min-width: 0; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--line-brand); border-radius: 10px; background: var(--card); }
@@ -313,7 +313,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .board { padding: 20px 20px 40px; }
 }
 @media (max-width: 899px) {
-  .wide-only, .app-board .brand, .app-board .divider { display: none; }
+  .wide-only, .app-board .brand, .app-board .divider, .topbar:has(.actions) .brand, .topbar:has(.actions) .divider { display: none; }
   .topbar { gap: 10px; min-height: 66px; padding: 8px 16px; }
   .app-board .topbar { padding-right: 8px; }
   .project-sub { font-size: 14px; }
@@ -368,7 +368,8 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; gap: 24px 20px; }
   .column-ask { grid-column: 1; grid-row: 1 / span 3; }
   .column-confirmed, .column-provides, .column-excluded { grid-column: 2; min-height: 0; }
-  .jump { grid-template-columns: repeat(4, 1fr); }
+  .jump { display: flex; flex-wrap: wrap; }
+  .jump a { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .button, .option, .card { transition: background-color 120ms ease, border-color 120ms ease; }

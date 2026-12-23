@@ -1,6 +1,7 @@
 import { chatSender, plain } from "./text";
 
-const NAME = "([A-Z][\\w&'.-]*(?: (?:(?:&|and|of|the) )?[A-Z][\\w&'.-]*){0,3})";
+const WORD = "(?:(?:St|Mt|Dr|Mr|Mrs|Ms|[A-Z])\\.|[A-Z][\\w&'-]*(?:\\.[A-Z][\\w&'-]*)*)";
+const NAME = `(${WORD}(?: (?:(?:&|and|of|the) )?${WORD}){0,3})`;
 const KIND =
   "business|company|studio|shop|store|cafe|café|restaurant|bakery|salon|gym|clinic|school|academy|agency|charity|brand|firm|practice|hotel|club|startup|place|bar";
 const PATTERNS = [

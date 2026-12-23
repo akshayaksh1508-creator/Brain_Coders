@@ -101,6 +101,11 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
   const { card } = view;
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
   const editing = draft?.id === card.id;
   const blocked = state.blocked?.cardId === card.id ? state.blocked : null;
   const line = copyLine(view, board);
@@ -172,6 +177,7 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
             <button type="button" className="button ghost small" onClick={async () => setCopied((await onCopyLine(line)) ? "yes" : "no")}>{copied === "yes" ? "Line copied" : "Copy line"}</button>
             <button type="button" className="button ghost small" onClick={() => dispatch({ type: "remove", id: card.id })}>Take off the board</button>
           </div>
+          {copied === "yes" && <p className="asked" role="status">Copied to clipboard.</p>}
           {copied === "no" && <p className="error">Your browser blocked copying. Select this instead: {line}</p>}
         </div>
       )}

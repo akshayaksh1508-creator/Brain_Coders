@@ -139,7 +139,7 @@ export function viewBoard(board: Board): BoardView {
         card, title, label, column, quotes, tag: tagFor(card, label, words),
         finding: label === "review" || label === "check" ? finding : null,
         note: card.note,
-        question: column === "ask" ? change.question || card.question || `Just to confirm: is “${lowerFirst(card.title)}” right?` : undefined,
+        question: column === "ask" ? change.question || card.question || `Just to confirm: is “${lowerFirst(title)}” right?` : undefined,
         number: null,
         asked: Boolean(change.asked) && !finding,
         edited: change.text !== undefined && change.text !== card.title,
@@ -268,16 +268,17 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
       const names: Record<Column, string> = { confirmed: "Confirmed", provides: words.provides, ask: words.ask, excluded: "Not included" };
       return {
         ...patch(settle(board), card.id, { toAsk: action.to === "ask" && card.home !== "ask" }),
-        notice: { tone: "plain", cardId: card.id, undo: true, text: `Moved “${card.title}” to ${names[action.to]}.${action.to === "ask" && card.deliverable ? " It’s off the checklist for now." : ""}` },
+        notice: { tone: "plain", cardId: card.id, undo: true, text: `Moved “${current.title}” to ${names[action.to]}.${action.to === "ask" && card.deliverable ? " It’s off the checklist for now." : ""}` },
         before: { ...board, before: null },
       };
     }
     case "remove": {
       const card = findCard(board, action.id);
       if (!card) return board;
+      const title = board.changes[card.id]?.text ?? card.title;
       return {
         ...settle(board), removed: [...board.removed, card.id], before: { ...board, before: null },
-        notice: { tone: "plain", undo: true, text: `Took “${card.title}” off the board.${card.evidence.length ? ` ${words.possessiveStart} words are still in the message list.` : ""}` },
+        notice: { tone: "plain", undo: true, text: `Took “${title}” off the board.${card.evidence.length ? ` ${words.possessiveStart} words are still in the message list.` : ""}` },
       };
     }
     case "restore":

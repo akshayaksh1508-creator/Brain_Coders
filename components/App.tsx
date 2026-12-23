@@ -11,7 +11,23 @@ export function App() {
   const [screen, setScreen] = useState<"paste" | "board">("paste");
   const [arriving, setArriving] = useState(false);
 
-  if (screen === "board" && state) return <BoardScreen state={state} dispatch={dispatch} arriving={arriving} onNew={() => setScreen("paste")} />;
+  const clearHash = () => {
+    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  };
+
+  if (screen === "board" && state) {
+    return (
+      <BoardScreen
+        state={state}
+        dispatch={dispatch}
+        arriving={arriving}
+        onNew={() => {
+          clearHash();
+          setScreen("paste");
+        }}
+      />
+    );
+  }
 
   return (
     <div className="app">
@@ -30,6 +46,7 @@ export function App() {
         message={message}
         onChange={setMessage}
         onSort={() => {
+          clearHash();
           const fresh = !state || state.review.message !== message;
           if (fresh) dispatch({ type: "sort", message });
           setArriving(fresh);
