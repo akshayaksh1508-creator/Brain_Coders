@@ -1,0 +1,92 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { MESSAGE_LIMIT } from "@/lib/review";
+import { SAMPLES } from "@/lib/samples";
+import { ExampleArt } from "./ExampleArt";
+
+interface Props {
+  message: string;
+  onChange: (message: string) => void;
+  onSort: () => void;
+}
+
+export function PasteScreen({ message, onChange, onSort }: Props) {
+  const [tried, setTried] = useState(false);
+  const [example, setExample] = useState(() => Math.max(0, SAMPLES.findIndex((sample) => sample.text === message)));
+  const [picked, setPicked] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [fieldId, hintId, errorId] = [useId(), useId(), useId()];
+  const over = message.length - MESSAGE_LIMIT;
+  const error = over > 0 ? `That’s ${over.toLocaleString("en-IN")} characters too long. Trim it to ${MESSAGE_LIMIT.toLocaleString("en-IN")} and nothing will be cut off.` : tried && !message.trim() ? "Paste what your client sent you, even if it’s one line." : "";
+  const sample = SAMPLES[example];
+  const own = message.trim() !== "" && !SAMPLES.some((entry) => entry.text === message);
+
+  const sort = () => {
+    setTried(true);
+    if (!message.trim() || over > 0) field.current?.focus();
+    else onSort();
+  };
+
+  const pick = (index: number) => {
+    setExample(index);
+    setPicked(true);
+    setTyping(false);
+    // Someone's own message is never replaced just by looking at an example.
+    if (!own) onChange(SAMPLES[index].text);
+  };
+
+  return (
+    <main className="paste">
+      <form
+        className="paste-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          sort();
+        }}
+      >
+        <h1>Paste your client’s message</h1>
+        <p className="lede">See what’s confirmed, what the client provides, what to ask and what’s ruled out.</p>
+        <label htmlFor={fieldId}>Client’s message</label>
+        <textarea
+          id={fieldId}
+          ref={field}
+          autoFocus
+          rows={6}
+          value={message}
+          aria-invalid={Boolean(error)}
+          aria-describedby={`${hintId}${error ? ` ${errorId}` : ""}`}
+          onChange={(event) => {
+            setTyping(true);
+            onChange(event.target.value);
+          }}
+          onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === "Enter" && sort()}
+        />
+        {error && <p className="error" id={errorId} role="alert">{error}</p>}
+        <p className="paste-hint" id={hintId}>
+          An email, a chat or your call notes. It stays in this tab.
+          {message.length > MESSAGE_LIMIT * 0.75 && <span className="count"> {message.length.toLocaleString("en-IN")} of {MESSAGE_LIMIT.toLocaleString("en-IN")}</span>}
+        </p>
+        <button type="submit" className="button primary paste-sort">Sort into a board</button>
+      </form>
+      <section className="example" aria-label="Fictional examples">
+        <div className="example-head">
+          <p>Made-up examples</p>
+          <div className="example-picks">
+            {SAMPLES.map((entry, index) => (
+              <button key={entry.name} type="button" aria-pressed={index === example} onClick={() => pick(index)}>{entry.name}</button>
+            ))}
+          </div>
+        </div>
+        <ExampleArt key={sample.name} sample={sample} busy={typing} picked={picked} />
+        {picked && own && (
+          <p className="example-own">
+            Your own message is still in the box.{" "}
+            <button type="button" className="link" onClick={() => { setTyping(false); onChange(sample.text); }}>Replace it with this example</button>
+          </p>
+        )}
+      </section>
+    </main>
+  );
+}

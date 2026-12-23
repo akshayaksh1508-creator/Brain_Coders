@@ -1,43 +1,86 @@
-# BriefReady · Freelancer workspace
+# BriefReady
 
-Double-click Start-BriefReady.cmd on Windows with Node.js 24 or newer installed. No package installation is needed. The launcher opens the dashboard in your browser and prints its address. If port 4178 is busy, it selects an available local port. Running the launcher again reopens the existing workspace. Leave the original window running while you work. If a previous release is still running during an update, wait for Saved, press Ctrl+C in that original window and launch again. To upgrade from the older release, export any open brief first and stop the old server with Ctrl+C. Its project existed only in memory. Old account files are ignored.
+Paste a client's message and get a board that shows what they agreed to, what they will provide, what you still need to ask and what they ruled out. Edit it, then copy a brief, a checklist or a message full of questions.
 
-## Work with clients
+The point is to hand a brief to a teammate without accidentally promising extra work. If a client writes "we might take deposits later" and you shorten it to "Take deposits online", BriefReady says so and keeps it off the checklist.
 
-1. Choose New project, select or enter a client name and add a project title. Paste one client's original message. Choose Analyse request.
-2. Check each extracted requirement against the highlighted words. Edit a line, keep an idea separate or ask for clarification. Only supported, confirmed lines enter the checklist.
-3. In Questions, edit and select questions. Choose Copy questions and send them to the client in your preferred messaging app.
-4. Open Reply in the correct project. Paste one or more answers and choose Analyse reply. Clear matches update the requirements, brief, questions, checklist, draft comparison and export immediately. The original request stays locked. Check the summary and use Undo updates before making further edits if needed. Review uncertain, conflicting or unmatched changes separately. A vague acknowledgement does not resolve a question.
-5. Use History to inspect prior versions, questions, raw replies, draft checks and checklist states. Wait for Saved before closing. Unsaved form input and text you have not analysed are temporary. Mark complete moves a project into the Completed filter. Reopen project returns it to Active. Search by project or client.
-6. Review an outgoing draft with Draft check and export a plain-text brief. Treat mismatches as prompts to review wording.
+Built by Brain Coders for CodeWarriors India 2026.
 
-## Try a second client
+## Try it in a minute
 
-**Client** FitZone Fitness
+1. Paste any website request, or pick one of the made-up examples.
+2. Choose **Sort into a board**.
+3. Edit a card in the **Ask** column and remove the "might" or "maybe". Save it.
+4. Read the warning, then choose **Ask**, **Keep as our idea** or **Undo**.
+5. Choose **Copy**, then **Everything**. Paste it anywhere and look at the label on that line.
 
-**Project** Membership website
+Then try to make the brief promise more than the client asked for.
 
-> We need three pages (Home, Plans and Contact). We might need online payments. Budget is around 60k. We need the site live by 20 March 2027.
+## Run it
 
-**Reply**
+You need Node.js 20.9 or newer.
 
-> We need online payments. Our fixed budget is INR 60000. I will purchase the domain and hosting.
+```
+npm install
+npm run dev
+```
 
-Check that payments, budget and hosting updated automatically. Check the updated checklist and History. Open the bakery project to verify its original scope remains separate.
+Open http://localhost:3000. There are no keys, accounts or environment variables. To deploy, import the repository into Vercel and keep the defaults.
 
-## Storage and privacy
+## Rules it keeps
 
-This is a single-person app with no sign-in. Anyone with access to the running local service can see every client. Keep it on your computer and lock your Windows session when leaving. Projects have separate IDs and version checks. If a second tab edits an old version, copy any outstanding edits before reloading.
+- Every card shows the client's exact words, or says the message doesn't mention it.
+- Every sentence is accounted for. Unused ones stay visible and can be added back.
+- A flagged edit stays off the checklist until it is undone, asked about or kept as your own idea. Nothing in the app can approve work for the client.
+- The checklist holds only confirmed work for the freelancer. Background, dates, budgets, the client's own jobs and exclusions never appear on it.
+- Each line of a brief or checklist starts with its label, so it still makes sense when it is forwarded alone. Questions copy as a friendly message with no labels.
+- The message stays in the browser tab. The app makes no requests with it, and closing the tab clears it.
 
-The server binds to 127.0.0.1. Project request and response bodies use JOSE encryption over local HTTP. The local app and public key are delivered over HTTP. This does not authenticate the server against a compromised device. Do not expose the service publicly.
+## How it works
 
-The encrypted SQLite database is .local/projects.db. The AES-256-GCM key is protected by Windows CurrentUser DPAPI in .local/vault.dpapi. Preserve both files and the corresponding Windows profile. Back up the entire .local directory privately with the server stopped. Losing the key or Windows profile may make the data unrecoverable. If using an externally managed BRIEFREADY_KEY, set a consistent random 32-byte base64 value from the first launch. Clipboard text, external messages and downloaded exports are outside the local vault.
+| Step | File | What it does |
+| --- | --- | --- |
+| Split | `lib/text.ts` | Cuts the message into sentences and clauses and keeps the position of each in the original. Handles chat exports, bullets and headings. |
+| Detect | `lib/signals.ts` | Finds tentative words, negatives, dates and budgets. |
+| Sort | `lib/review.ts` | Turns clauses into cards, merges repeats, spots contradictions, lists missing decisions and ranks up to seven questions. |
+| Check | `lib/check.ts` | Compares an edit or a move with the client's words, never with an earlier edit. |
+| Board | `lib/board.ts` | Holds the original, the cards and your changes. One function derives everything on screen. |
+| Trace | `lib/trace.ts` | Underlines each part of the original message in the colour of the column it went to. |
+| Copy | `lib/copy.ts` | Builds every copy format from that same view, so the preview and the clipboard match. |
 
-Rules work offline. Optional Groq analysis requires GROQ_API_KEY on the server and separate consent on each message. Inspect the masked preview before opting in. Names or business details may remain visible. If the provider is unavailable, local rules still run. Always review wording and matches before approving.
+Two decisions matter most.
 
-## Development
+**Labels are worked out, not stored.** A card's label is recalculated from the client's words each time. No action sets a card to "Confirmed", so there is no path to approving something by mistake.
 
-Use npm ci, npm test, npm run build and npm start. The bundled application requires the local server. Test instructions are in TESTING.md.
+**When in doubt, it holds back.** A clause it can't read is shown as unused. A tentative word applies to the whole clause around it. If two sentences disagree, both are quoted and the card becomes a question.
 
+## Tests
 
+```
+npm test            # rules, edits, copy and random-action checks
+npm run build
+npm run test:e2e    # desktop and phone, in an installed copy of Chrome
+npm run evaluate    # 20 sample requests and 20 pairs of edits, scored
+```
 
+[The evaluation](evaluation/README.md) reports results on 30 requests and 25 pairs of edits, before and after we fixed the reading rules, including what it still gets wrong.
+
+`tests/approval.test.ts` applies 400 random actions to each of nine messages and checks after every one that nothing new reached the checklist and every copied line kept its label.
+
+## Known limits
+
+- English website requests only, up to 4,000 characters.
+- It reads with written rules. They found 67% of settled facts in our first evaluation and 95% after we fixed the mistakes it showed, on the same messages. A separate check on ten new messages found about 77%, with about 10 of 60 settled items wrong. We have fixed some of those causes since. Long, chatty messages are still the weak spot. Most of what it misses lands under "Not used yet", where you can ask about it. A card can still be settled wrongly, so read the board before you quote.
+- A question chosen for one feature may need rewording. Every question can be edited.
+- An edit that rephrases a line with new words can get a "Check this" warning even when the meaning is the same.
+- One brief at a time. Refreshing the page clears it.
+
+## Next
+
+1. **Let the client see the choice.** Show what a menu, a chat link and a checkout each involve, and bring back only the answer they pick.
+2. **Review a reply one decision at a time.** Match each part of the client's answer to a question and approve them separately.
+3. **Check the draft going out.** Compare a quote written elsewhere with the agreed facts and point to anything added, missing or reassigned.
+
+## Built with
+
+Next.js, React and TypeScript. Tested with Vitest and Playwright. The typeface is Public Sans, from Fontsource, under the SIL Open Font License. All example messages are fictional.
