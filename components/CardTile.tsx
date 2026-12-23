@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type Dispatch } from "react";
 import type { Action, Board, BoardView, CardView } from "@/lib/board";
+import { choiceTopicFor } from "@/lib/choices";
 import { copyLine } from "@/lib/copy";
 import type { Column } from "@/lib/types";
 
@@ -93,11 +94,13 @@ interface Props {
   onSave: () => void;
   onShowQuote: (view: CardView) => void;
   onCopyLine: (text: string) => Promise<boolean>;
+  onSeeOptions?: (view: CardView) => void;
+  changedSinceSignOff?: number | null;
   lit: boolean;
   setDragging: (id: string | null) => void;
 }
 
-export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit, onSave, onShowQuote, onCopyLine, lit, setDragging }: Props) {
+export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit, onSave, onShowQuote, onCopyLine, onSeeOptions, changedSinceSignOff, lit, setDragging }: Props) {
   const { card } = view;
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
@@ -109,6 +112,7 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
   const editing = draft?.id === card.id;
   const blocked = state.blocked?.cardId === card.id ? state.blocked : null;
   const line = copyLine(view, board);
+  const choiceTopic = choiceTopicFor(card);
   const places: [Column, string][] = [["confirmed", "Confirmed"], ["provides", board.voice.provides], ["ask", board.voice.ask], ["excluded", "Not included"]];
 
   return (
@@ -154,12 +158,16 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
           {view.finding && <p className="warning">{view.finding.reason}</p>}
           {view.finding && <WaysOut view={view} board={board} dispatch={dispatch} />}
           {view.asked && <p className="asked">Asked in question {view.number}. Still off the checklist.</p>}
+          {changedSinceSignOff ? <p className="warning">Changed since v{changedSinceSignOff} — needs fresh sign-off.</p> : null}
           {view.note && <p className="note">{view.note}</p>}
           {view.question && !view.finding && (
             <div className="question">
               {view.number ? <span className="number">{view.number}</span> : null}
               <p>{view.question}{!view.number && <small>Not in your message to {board.voice.inline}. Seven questions is plenty for one go.</small>}</p>
             </div>
+          )}
+          {choiceTopic && onSeeOptions && (
+            <button type="button" className="link choice-link" onClick={() => onSeeOptions(view)}>See options</button>
           )}
           {view.label === "proposed" && view.edited && !view.finding && (
             <button type="button" className="button ghost small undo" onClick={() => dispatch({ type: "undoEdit", id: card.id })}>Undo edit</button>

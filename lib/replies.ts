@@ -131,9 +131,10 @@ function scoreSegmentToQuestion(segment: string, view: CardView): number {
   return score;
 }
 
-const BARE_YES = /^(?:yes|yeah|yep|yup|sure|definitely|absolutely|correct|right|agreed|ok|okay|at launch|please)(?:[.,!\s]+(?:please|thanks|thank you))?[\s.!]*$/i;
-const BARE_NO = /^(?:no|nope|nah|neither|none|not needed|no need|skip|leave (?:it )?out|don't need(?: it| that)?|not at launch|not for now)(?:[.,!\s]+(?:thanks|thank you))?[\s.!]*$/i;
-const UNDECIDED = /\b(?:not sure|unsure|undecided|tbd|tbc|don't know|do not know|haven't decided|have not decided|still deciding|up in the air|no idea yet)\b/i;
+const BARE_YES = /^(?:yes|yeah|yep|yup|definitely|absolutely|correct|at launch|please|haan|ha|ji haan|chahiye|zaroor)(?:[.,!\s]+(?:please|thanks|thank you))?[\s.!]*$/i;
+const VAGUE_APPROVAL = /^(?:looks good|sounds good|all good|good|great|nice|fine|ok|okay|cool|alright|fair enough|works for me|that works|agreed|right|got it|noted|sure|theek hai|accha lag raha hai|👍|👌)(?:[.,!\s]+(?:thanks|thank you|for now|to me))?[\s.!]*$/i;
+const BARE_NO = /^(?:no|nope|nah|neither|none|not needed|no need|skip|leave (?:it )?out|don't need(?: it| that)?|not at launch|not for now|nahi|nhi|nahi chahiye|mat daalo|hata do|abhi nahi)(?:[.,!\s]+(?:thanks|thank you))?[\s.!]*$/i;
+const UNDECIDED = /\b(?:not sure|unsure|undecided|tbd|tbc|don't know|do not know|haven't decided|have not decided|still deciding|up in the air|no idea yet|pata nahi|dekhte hain|soch rahe hain|baad mein|shayad|confirm nahi)\b/i;
 const PROVIDES_REPLY = /\b(?:we(?:'ll| will| have| already)?|i(?:'ll| will| have| already)?|our \w+ will)\s+(?:send|provide|supply|give|have|own|use|sort|handle|register|buy)\b|\b(?:on|with)\s+(?:godaddy|namecheap|cloudflare|squarespace|wix|wordpress)\b/i;
 
 /** Decide what column, reading, and title a client's reply produces for a question card. */
@@ -141,6 +142,15 @@ export function interpretReply(replyText: string, view: CardView): { column: Col
   const clean = replyText.trim().replace(/\s+/g, " ");
   const hasConcreteBudget = view.card.topic === "budget" && Boolean(budgetIn(clean) || /[£$€₹]\s*\d|\d+\s?(?:k|lakhs?|thousand)\b/i.test(clean));
   const hasConcreteDate = view.card.topic === "deadline" && Boolean(deadlineIn(clean) || exactDateIn(clean));
+
+  if (VAGUE_APPROVAL.test(clean)) {
+    return {
+      column: "ask",
+      reading: "unclear",
+      title: view.title,
+      note: `Client replied “${clean}” — too vague to confirm. Keep open until they give a clear answer.`,
+    };
+  }
 
   if ((UNDECIDED.test(clean) || (hedgeIn(clean) && !hasConcreteBudget && !hasConcreteDate)) && !BARE_NO.test(clean)) {
     return {

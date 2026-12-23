@@ -55,11 +55,39 @@ export function copyBlocks(kind: CopyKind, board: BoardView): CopyBlock[] {
   if (kind === "checklist") return [{ lines: checklistLines(board) }];
   if (kind === "questions") return [{ lines: questionLines(board) }];
   const checklist = checklistLines(board);
+  const tbc = board.columns.ask.map((view) => `To be confirmed: ${view.title}`);
   return [
     { heading: "Brief", lines: [...contextLines(board), ...cardLines(board)] },
     { heading: "Checklist", lines: checklist.length ? checklist : ["Nothing is confirmed yet."] },
+    ...(tbc.length ? [{ heading: "To be confirmed", lines: tbc }] : []),
     ...(board.questions.length ? [{ heading: `Questions for ${board.voice.inline}`, lines: questionLines(board) }] : []),
   ];
+}
+
+/** Export the board as a clean Markdown document keeping every label and open decision visible. */
+export function boardToMarkdown(board: BoardView): string {
+  const sections: string[] = [`# ${board.voice.project}`, ""];
+  if (board.context.length) {
+    sections.push("## Project context", ...board.context.map((entry) => `- ${entry.line} (${board.voice.wrote} “${entry.quote}”)`), "");
+  }
+  sections.push(
+    "## Confirmed checklist",
+    ...(board.checklist.length ? board.checklist.map((view) => `- [ ] [Confirmed] ${view.title}`) : ["- Nothing is confirmed yet."]),
+    "",
+  );
+  if (board.columns.provides.length) {
+    sections.push(`## ${board.voice.provides}`, ...board.columns.provides.map((view) => `- ${copyLine(view, board)}`), "");
+  }
+  if (board.columns.excluded.length) {
+    sections.push("## Not included", ...board.columns.excluded.map((view) => `- ${copyLine(view, board)}`), "");
+  }
+  if (board.columns.ask.length) {
+    sections.push("## To be confirmed", ...board.columns.ask.map((view) => `- ${view.title} — To be confirmed`), "");
+  }
+  if (board.questions.length) {
+    sections.push(`## Questions for ${board.voice.inline}`, ...questionLines(board), "");
+  }
+  return sections.join("\n").trim() + "\n";
 }
 
 export const blocksToText = (blocks: CopyBlock[]) =>

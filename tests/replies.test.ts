@@ -94,4 +94,10 @@ describe("matchReplies & applyReplies", () => {
       note: "Client replied: “Still not sure about the budget”",
     });
   });
+
+  it.each(["Looks good", "Sounds good", "ok", "agreed", "Sure"])("keeps vague reply %j open instead of confirming", (reply) => {
+    const view = viewBoard(newBoard(MESSAGES.kiln));
+    const plan = matchReplies(`1. ${reply}`, view);
+    expect(plan.matches[0]).toMatchObject({ questionNumber: 1, column: "ask", reading: "unclear" });
+  });
 });

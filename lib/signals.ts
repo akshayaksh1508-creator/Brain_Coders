@@ -26,6 +26,7 @@ const HEDGES: RegExp[] = [
   /\b(?:but )?not (?:at|for|before) (?:launch|now|the start|the moment)\b(?=[^a-z]*$)/i,
   /\bnot (?:now|yet|right now|just yet|today|this time)\b(?=[^a-z]*$)/i,
   /\b(?:can wait|not (?:urgent|essential|a priority)|low priority)\b/i,
+  /\b(?:shayad|shyd|baad mein|badme|dekhte hain|pata nahi|confirm nahi|abhi nahi|soch rahe hain|agar budget|agar possible)\b/i,
 ];
 
 export interface HedgeSignal {
@@ -50,9 +51,9 @@ export function hedgeAt(text: string): HedgeSignal | null {
 export const hedgeIn = (text: string): string | null => hedgeAt(text)?.word ?? null;
 
 const NEGATION =
-  /\b(?:no|not|don't|do not|doesn't|does not|didn't|won't|will not|can't|cannot|isn't|aren't|haven't|hasn't|shouldn't|mustn't|without|never|skip|leave out|avoid|remove|drop|scrap|ditch|get rid of|rather not|exclud(?:e[ds]?|ing)|exclusions?|out of scope|nothing)\b/i;
+  /\b(?:no|not|don't|do not|doesn't|does not|didn't|won't|will not|can't|cannot|isn't|aren't|haven't|hasn't|shouldn't|mustn't|without|never|skip|leave out|avoid|remove|drop|scrap|ditch|get rid of|rather not|exclud(?:e[ds]?|ing)|exclusions?|out of scope|nothing|nahi chahiye|nhi chahiye|nahin chahiye|mat daalo|mat lagao|hata do|bina|nahi banana|nahi lagana|nahi karna)\b/i;
 const NOT_REALLY_NEGATIVE =
-  /\b(?:no later than|no more than|no less than|not only|not just|why not|no problem|no worries|no rush|no hurry|don't (?:forget|hesitate|worry)|not sure|can't wait|cannot wait|don't know|do not know|not urgent|no idea|no budget yet)\b/gi;
+  /\b(?:no later than|no more than|no less than|not only|not just|why not|no problem|no worries|no rush|no hurry|don't (?:forget|hesitate|worry)|not sure|can't wait|cannot wait|don't know|do not know|not urgent|no idea|no budget yet|pata nahi|confirm nahi|budget nahi|idea nahi)\b/gi;
 
 export const isNegative = (text: string) => NEGATION.test(withApostrophes(plain(text)).replace(NOT_REALLY_NEGATIVE, " "));
 
@@ -106,8 +107,8 @@ export function deadlineIn(text: string): DateSignal | null {
 }
 
 const CURRENCY = "₹|\\$|£|€|\\brs\\.?|\\binr|\\busd|\\bgbp|\\beur|\\baed";
-const CURRENCY_AFTER = "rupees?|dollars?|pounds?|euros?|inr|usd|gbp|eur|aed|bucks";
-const AMOUNT = "\\d[\\d,]*(?:\\.\\d+)?(?:\\s?(?:k|lakhs?|thousand|crores?|million)\\b)?";
+const CURRENCY_AFTER = "rupees?|dollars?|pounds?|euros?|inr|usd|gbp|eur|aed|bucks|hazaar|hazar";
+const AMOUNT = "\\d[\\d,]*(?:\\.\\d+)?(?:\\s?(?:k|lakhs?|thousand|hazaar|hazar|crores?|million)\\b)?";
 
 const ABOUT_BUDGET = /\b(?:budget|spend|afford|invest|(?:we|i) can pay|(?:we|i)'ll pay|will pay you|(?:can't|cannot|won't) (?:pay|go) (?:more than|over|above)|keep (?:it|the cost|costs)|do (?:it|this) for|build (?:it|this) for)\b/i;
 /** "The trust pays up to £4,000" and "50k is fine", but not "Members pay £20 a month". */

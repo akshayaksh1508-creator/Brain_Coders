@@ -2,6 +2,7 @@ import { checkEdit, checkMove, cleanDraft } from "./check";
 import { contextLine, voice, type Voice } from "./client";
 import { LABEL } from "./copy";
 import { QUESTION_LIMIT, reviewMessage } from "./review";
+import { templateMissingCards, type ProjectType } from "./templates";
 import { lowerFirst, slice, upperFirst } from "./text";
 import type { Card, Clause, Column, Finding, Label, Reading, Review, Sentence, UnusedReason } from "./types";
 
@@ -32,8 +33,16 @@ export interface Notice {
   undo?: boolean;
 }
 
+export interface VersionSnapshot {
+  version: number;
+  at: string;
+  signatures: Record<string, string>;
+  cardCount: number;
+}
+
 export interface Board {
   review: Review;
+  projectType?: ProjectType;
   client: string | null;
   person: boolean;
   changes: Record<string, Change>;
@@ -44,10 +53,12 @@ export interface Board {
   blocked: { cardId: string; reason: string; idea?: boolean } | null;
   notice: Notice | null;
   before: Board | null;
+  signedOff?: VersionSnapshot | null;
+  versions?: VersionSnapshot[];
 }
 
 export type Action =
-  | { type: "sort"; message: string }
+  | { type: "sort"; message: string; projectType?: ProjectType }
   | { type: "edit"; id: string; text: string; question?: string }
   | { type: "undoEdit"; id: string }
   | { type: "ask"; id: string }
@@ -60,12 +71,26 @@ export type Action =
   | { type: "askAbout"; clauseId: string }
   | { type: "rename"; name: string }
   | { type: "applyReplies"; updates: { cardId: string; title: string; quote: string; column: Column; reading: Reading; note?: string }[] }
+  | { type: "lockVersion"; at?: string }
   | { type: "dismiss" }
   | { type: "undoLast" };
 
-export const newBoard = (message: string): Board => {
+export const newBoard = (message: string, projectType: ProjectType = "website"): Board => {
   const review = reviewMessage(message);
-  return { review, client: review.client, person: review.person, changes: {}, added: [], removed: [], context: [], blocked: null, notice: null, before: null };
+  const extra = templateMissingCards(message, projectType);
+  return {
+    review: extra.length ? { ...review, cards: [...review.cards, ...extra] } : review,
+    projectType,
+    client: review.client,
+    person: review.person,
+    changes: {},
+    added: [],
+    removed: [],
+    context: [],
+    blocked: null,
+    notice: null,
+    before: null,
+  };
 };
 
 export interface Tag {
@@ -111,6 +136,8 @@ export interface BoardView {
   checklist: CardView[];
   /** Sentences still waiting for a decision. Greetings are shown but not counted. */
   waiting: number;
+  /** Card IDs added, edited, moved or removed since the last locked sign-off version. */
+  changedSinceSignOff: string[];
 }
 
 function tagFor(card: Card, label: Label, words: Voice): Tag | null {
@@ -188,6 +215,19 @@ export function viewBoard(board: Board): BoardView {
     };
   });
 
+  const changedSinceSignOff: string[] = [];
+  if (board.signedOff) {
+    const prev = board.signedOff.signatures;
+    const seen = new Set<string>();
+    for (const view of cards) {
+      seen.add(view.card.id);
+      if (prev[view.card.id] !== cardSignature(view)) changedSinceSignOff.push(view.card.id);
+    }
+    for (const id of Object.keys(prev)) {
+      if (!seen.has(id)) changedSinceSignOff.push(id);
+    }
+  }
+
   return {
     voice: words,
     greeting: board.client ? `Hi ${board.client}${board.person ? "" : " team"},` : "Hi,",
@@ -195,8 +235,11 @@ export function viewBoard(board: Board): BoardView {
     context: sentences.flatMap((view) => view.context.map(({ clause, text, line: said }) => ({ clauseId: clause.id, quote: text, line: said }))),
     checklist: cards.filter((view) => view.onChecklist),
     waiting: sentences.filter((view) => view.unused.some((entry) => entry.reason !== "courtesy") || (view.removed.length > 0 && !view.cards.length)).length,
+    changedSinceSignOff,
   };
 }
+
+const cardSignature = (view: CardView) => `${view.column}|${view.label}|${view.title}|${view.question ?? ""}`;
 
 const order = (view: CardView) => (view.card.home === "ask" ? view.card.rank : 5);
 const raised = (view: CardView) => view.asked || view.label === "asking" || Boolean(view.card.origin);
@@ -246,7 +289,7 @@ function takeOut(board: Board, id: string, how: "ask" | "idea"): Board {
 }
 
 export function boardReducer(board: Board | null, action: Action): Board | null {
-  if (action.type === "sort") return newBoard(action.message);
+  if (action.type === "sort") return newBoard(action.message, action.projectType);
   if (!board) return board;
   const words = voice(board.client);
   switch (action.type) {
@@ -340,6 +383,27 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
           tone: "plain",
           undo: true,
           text: `Updated ${count} ${count === 1 ? "card" : "cards"} from ${words.possessive} ${count === 1 ? "reply" : "replies"}.`,
+        },
+      };
+    }
+    case "lockVersion": {
+      const current = viewBoard(board);
+      const version = (board.versions?.length ?? 0) + 1;
+      const signatures: Record<string, string> = {};
+      for (const view of current.cards) signatures[view.card.id] = cardSignature(view);
+      const snapshot: VersionSnapshot = {
+        version,
+        at: action.at ?? new Date().toISOString(),
+        signatures,
+        cardCount: current.cards.length,
+      };
+      return {
+        ...settle(board),
+        signedOff: snapshot,
+        versions: [...(board.versions ?? []), snapshot],
+        notice: {
+          tone: "asked",
+          text: `Locked version v${version} (${snapshot.cardCount} cards). Any future edit will be flagged for fresh sign-off.`,
         },
       };
     }

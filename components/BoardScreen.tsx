@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
-import { blocksToText, copyBlocks, copyOptions, plural, type CopyBlock, type CopyKind } from "@/lib/copy";
+import { CHOICE_GUIDES, choiceTopicFor, type ChoiceOption, type ChoiceTopic } from "@/lib/choices";
+import { blocksToText, boardToMarkdown, copyBlocks, copyOptions, plural, type CopyBlock, type CopyKind } from "@/lib/copy";
 import { interpretReply, matchReplies } from "@/lib/replies";
 import { hedgeSpan } from "@/lib/trace";
 import type { Column, Reading, Span } from "@/lib/types";
@@ -66,15 +67,21 @@ function summary(board: BoardView, short: boolean): string {
   return `${cards}. Every sentence is sorted.`;
 }
 
+export interface ReviewStatus {
+  mode: "ai" | "limited";
+  text: string;
+}
+
 interface Props {
   state: Board;
   dispatch: Dispatch<Action>;
   /** The message was sorted just now, so the cards drop onto the board. */
   arriving: boolean;
+  reviewStatus?: ReviewStatus | null;
   onNew: () => void;
 }
 
-export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
+export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: Props) {
   const board = useMemo(() => viewBoard(state), [state]);
   const { voice } = board;
   const narrow = useMedia(NARROW);
@@ -82,9 +89,10 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const [current, setCurrent] = useCurrentGroup(order, narrow);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"copy" | "message" | "replies" | null>(null);
+  const [sheet, setSheet] = useState<"copy" | "message" | "replies" | "choices" | null>(null);
+  const [choiceView, setChoiceView] = useState<{ topic: ChoiceTopic; cardId?: string; picked?: string } | null>(null);
   const [replyText, setReplyText] = useState("");
-  const [replyOverrides, setReplyOverrides] = useState<Record<number, { cardId?: string; column?: Column }>>({});
+  const [replyOverrides, setReplyOverrides] = useState<Record<number, { cardId?: string; column?: Column; approved?: boolean }>>({});
   const [result, setResult] = useState<{ kind: CopyKind; ok: boolean; blocks: CopyBlock[]; title: string; about: string } | null>(null);
   const [focus, setFocus] = useState<{ card?: string; sentence?: string } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -175,15 +183,18 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
       const base = override?.cardId && targetView ? { ...match, cardId: targetView.card.id, questionNumber: targetView.number, questionText: targetView.question ?? targetView.title, ...interpretReply(match.segment.text, targetView) } : match;
       const column = override?.column ?? base.column;
       const reading: Reading = column === "excluded" ? "exclusion" : column === "ask" ? "unclear" : "confirmed";
-      return { ...base, column, reading };
+      const approved = override?.approved ?? false;
+      return { ...base, column, reading, approved };
     });
   }, [replyPlan.matches, replyOverrides, board.columns.ask]);
 
+  const approvedReplies = effectiveReplies.filter((item) => item.approved);
+
   const applyReplies = () => {
-    if (!effectiveReplies.length) return;
+    if (!approvedReplies.length) return;
     dispatch({
       type: "applyReplies",
-      updates: effectiveReplies.map((item) => ({
+      updates: approvedReplies.map((item) => ({
         cardId: item.cardId,
         title: item.title,
         quote: item.segment.text,
@@ -288,6 +299,17 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
         )}
         <main ref={main} className={`board${dropping ? " board-dropping" : ""}`}>
           <p className="visually-hidden" role="status">{spoken}</p>
+          {reviewStatus && (
+            <div className={`notice ${reviewStatus.mode === "limited" ? "notice-plain" : "notice-idea"}`} role="status">
+              <p>{reviewStatus.text}</p>
+            </div>
+          )}
+          {state.signedOff && board.changedSinceSignOff.length > 0 && (
+            <div className="notice notice-plain" role="status">
+              <p>{plural(board.changedSinceSignOff.length, "change")} since v{state.signedOff.version} sign-off — needs a fresh client decision.</p>
+              <button type="button" className="button soft small" onClick={() => dispatch({ type: "lockVersion" })}>Lock v{(state.versions?.length ?? 0) + 1}</button>
+            </div>
+          )}
           <div role="status">
             {notice && (
               <div className={`notice notice-${notice.tone}`}>
@@ -361,6 +383,13 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
                           if (narrow) setSheet("message");
                         }}
                         onCopyLine={writeClipboard}
+                        onSeeOptions={(entry) => {
+                          const topic = choiceTopicFor(entry.card);
+                          if (!topic) return;
+                          setChoiceView({ topic, cardId: entry.card.id });
+                          setSheet("choices");
+                        }}
+                        changedSinceSignOff={state.signedOff && board.changedSinceSignOff.includes(view.card.id) ? state.signedOff.version : null}
                         lit={lit(view)}
                         setDragging={setDragging}
                       />
@@ -427,7 +456,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
               {effectiveReplies.length > 0 ? (
                 <ul className="reply-list">
                   {effectiveReplies.map((item, index) => (
-                    <li key={`${item.cardId}-${index}`} className="reply-item">
+                    <li key={`${item.cardId}-${index}`} className={`reply-item${item.approved ? " reply-approved" : ""}`}>
                       <div className="reply-head">
                         <span className="tag tag-asking">
                           {item.questionNumber ? `Q${item.questionNumber}` : "Question"} · {item.matchedBy === "number" ? "Matched by number" : item.matchedBy === "topic" ? "Matched by topic" : "Matched by order"}
@@ -457,6 +486,17 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
                       </select>
                       <p className="quote">{voice.wrote} “{item.segment.text}”</p>
                       <p className="reply-result">Card: <strong>{item.title}</strong></p>
+                      <div className="row">
+                        <button
+                          type="button"
+                          className={`button small ${item.approved ? "primary" : "outline"}`}
+                          aria-pressed={item.approved}
+                          onClick={() => setReplyOverrides((prev) => ({ ...prev, [index]: { ...prev[index], approved: !item.approved } }))}
+                        >
+                          {item.approved ? "Approved" : "Approve"}
+                        </button>
+                        {item.column === "ask" && <span className="hint">Leaves question open</span>}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -469,11 +509,72 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
             </div>
           )}
           <div className="row row-end">
+            {effectiveReplies.length > 0 && approvedReplies.length < effectiveReplies.filter((r) => r.column !== "ask").length && (
+              <button
+                type="button"
+                className="button soft"
+                onClick={() => {
+                  const next: Record<number, { cardId?: string; column?: Column; approved?: boolean }> = { ...replyOverrides };
+                  effectiveReplies.forEach((r, idx) => {
+                    if (r.column !== "ask") next[idx] = { ...next[idx], approved: true };
+                  });
+                  setReplyOverrides(next);
+                }}
+              >
+                Approve clear answers
+              </button>
+            )}
             <button type="button" className="button ghost" onClick={() => setSheet(null)}>Cancel</button>
-            <button type="button" className="button primary" disabled={!effectiveReplies.length} onClick={applyReplies}>Apply to board</button>
+            <button type="button" className="button primary" disabled={!approvedReplies.length} onClick={applyReplies}>
+              Apply {approvedReplies.length ? `${approvedReplies.length} ` : ""}to board
+            </button>
           </div>
         </Sheet>
       )}
+      {sheet === "choices" && choiceView && (() => {
+        const guide = CHOICE_GUIDES[choiceView.topic];
+        const pickedOpt: ChoiceOption | undefined = guide.options.find((opt) => opt.id === choiceView.picked);
+        return (
+          <Sheet title={guide.heading} onClose={() => { setSheet(null); setChoiceView(null); }}>
+            <p className="hint">{guide.intro}</p>
+            <div className="choice-grid">
+              {guide.options.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`choice-card${choiceView.picked === opt.id ? " choice-picked" : ""}`}
+                  aria-pressed={choiceView.picked === opt.id}
+                  onClick={() => setChoiceView({ ...choiceView, picked: opt.id })}
+                >
+                  <div className="reply-head">
+                    <strong>{opt.label}</strong>
+                    <span className="count-pill">{opt.effort}</span>
+                  </div>
+                  <p>{opt.summary}</p>
+                  <p className="hint"><strong>Client provides:</strong> {opt.clientProvides}</p>
+                </button>
+              ))}
+            </div>
+            <div className="row row-end">
+              <button type="button" className="button ghost" onClick={() => { setSheet(null); setChoiceView(null); }}>Leave open</button>
+              <button
+                type="button"
+                className="button primary"
+                disabled={!pickedOpt || !choiceView.cardId}
+                onClick={() => {
+                  if (!pickedOpt || !choiceView.cardId) return;
+                  dispatch({ type: "edit", id: choiceView.cardId, text: pickedOpt.proposedTitle });
+                  dispatch({ type: "keepIdea", id: choiceView.cardId });
+                  setSheet(null);
+                  setChoiceView(null);
+                }}
+              >
+                Propose as our idea
+              </button>
+            </div>
+          </Sheet>
+        );
+      })()}
       {sheet === "copy" && (
         <Sheet title={narrow ? "Copy" : `Copy for your quote or for ${voice.inline}`} kind="menu" onClose={() => setSheet(null)}>
           <div className="options">
@@ -487,6 +588,46 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
           {flagged > 0 && <p className="menu-note menu-note-review">{plural(flagged, "card")} {flagged === 1 ? "needs review. It copies" : "need review. They copy"} with a warning label, never as confirmed.</p>}
           {ideas > 0 && <p className="menu-note menu-note-idea">{plural(ideas, "card")} {ideas === 1 ? "is your idea. It copies" : "are your ideas. They copy"} as [Proposed by us], never as {voice.possessive} request.</p>}
           {board.waiting > 0 && <p className="menu-note">{plural(board.waiting, "sentence")} of {voice.possessive} message {board.waiting === 1 ? "isn’t used yet, so it" : "aren’t used yet, so they"} won’t be in the copy.</p>}
+          <div className="row export-row">
+            <button
+              type="button"
+              className="button outline small"
+              onClick={() => {
+                const md = boardToMarkdown(board);
+                const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                const slug = (voice.project || "briefready").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                a.href = url;
+                a.download = `${slug || "brief"}.md`;
+                a.click();
+                URL.revokeObjectURL(url);
+                setSheet(null);
+              }}
+            >
+              Download .md
+            </button>
+            <button
+              type="button"
+              className="button outline small"
+              onClick={() => {
+                dispatch({ type: "lockVersion" });
+                setSheet(null);
+              }}
+            >
+              {state.signedOff ? `Lock v${(state.versions?.length ?? 0) + 1}` : "Lock v1 sign-off"}
+            </button>
+            <button
+              type="button"
+              className="button outline small"
+              onClick={() => {
+                setSheet(null);
+                requestAnimationFrame(() => window.print());
+              }}
+            >
+              Print / PDF
+            </button>
+          </div>
           <button type="button" className="button ghost narrow-only" onClick={() => setSheet(null)}>Cancel</button>
         </Sheet>
       )}

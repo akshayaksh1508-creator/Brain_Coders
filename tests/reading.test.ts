@@ -186,4 +186,10 @@ describe("client name extraction", () => {
   it("keeps title abbreviations inside a business name", () => {
     expect(reviewMessage("We're opening St. Jude Studio. We need a booking page.").client).toBe("St. Jude Studio");
   });
+
+  it("does not turn trailing 'not sure yet' into a separate card", () => {
+    const cards = reviewMessage("Maybe appointment booking, not sure yet.").cards;
+    expect(cards.map((c) => c.title)).not.toContain("Not sure, maybe");
+    expect(cards.some((c) => /appointment booking/i.test(c.title))).toBe(true);
+  });
 });
