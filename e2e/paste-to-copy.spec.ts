@@ -90,6 +90,15 @@ test("questions lead when there is no room for four columns", async ({ page }) =
   await expect.poll(names).toEqual(["Ask Kiln", "Confirmed", "Kiln provides", "Not included"]);
 });
 
+test("columns line up and short cards stay short", async ({ page }) => {
+  test.skip(isPhone(page), "Four columns are for wide screens");
+  await sort(page, CLINIC);
+  await expect(page.locator(".board-dropping")).toHaveCount(0);
+  const tops = await page.locator(".column .cards").evaluateAll((lists) => lists.map((list) => Math.round(list.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  expect((await card(page, "Blog").boundingBox())!.height).toBeLessThan(120);
+});
+
 test("the folded list shows where each sentence went", async ({ page }) => {
   await sort(page, KILN);
   if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
@@ -98,6 +107,45 @@ test("the folded list shows where each sentence went", async ({ page }) => {
   await page.getByText("Where each sentence went").click();
   await row.click();
   await expect(page.locator("li.card-lit")).toHaveCount(2);
+});
+
+test("showing a tentative card draws a line under its exact word, and leaves the text alone", async ({ page }) => {
+  await sort(page, KILN);
+  await card(page, "Deposits, maybe later").locator(".quote-link").click();
+  const bubble = page.locator(".bubble:visible");
+  const cue = bubble.locator(".cue");
+  await expect(cue).toHaveCount(1);
+  await expect(cue).toHaveText("might");
+  // Inside the clause that is already marked, which keeps its column underline.
+  await expect(bubble.locator("mark .cue")).toHaveCount(1);
+  await expect(cue.locator("xpath=ancestor::mark[1]")).toHaveClass("went-ask");
+  await expect(cue.locator("xpath=ancestor::mark[1]")).toContainText("We might take deposits later");
+  expect((await bubble.innerText()).replace(/\s+/g, " ").trim()).toBe(KILN);
+  // A card without a tentative word gets the mark but no line.
+  if (isPhone(page)) await page.getByRole("button", { name: "Close" }).click();
+  await card(page, "Gallery page").locator(".quote-link").click();
+  await expect(page.locator(".bubble:visible mark").first()).toBeVisible();
+  await expect(page.locator(".bubble:visible .cue")).toHaveCount(0);
+});
+
+test("picking a sentence draws the line only inside that sentence", async ({ page }) => {
+  await sort(page, KILN);
+  if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
+  await page.getByText("Where each sentence went").click();
+  await page.locator("button.place").filter({ hasText: "“We might take deposits later.”" }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "View" }).or(page.getByRole("button", { name: "Review" })).click();
+  const cue = page.locator(".bubble:visible .cue");
+  await expect(cue).toHaveText("might");
+  await expect(cue.locator("xpath=ancestor::mark[1]")).toContainText("might take deposits");
+});
+
+test("with reduced motion the line is simply there", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await sort(page, KILN);
+  await card(page, "Deposits, maybe later").locator(".quote-link").click();
+  const cue = page.locator(".bubble:visible .cue");
+  await expect(cue).toHaveText("might");
+  expect(await cue.evaluate((element) => [element.getAnimations().length, getComputedStyle(element).backgroundSize])).toEqual([0, "100% 1.5px"]);
 });
 
 test("every card shows the client’s words or says there are none", async ({ page }) => {
@@ -162,6 +210,7 @@ test("the whole path works from the keyboard", async ({ page }) => {
   await page.keyboard.insertText("Online booking");
   await page.keyboard.press("Enter");
   await expect(card(page, "Online booking")).toContainText("Needs review");
+  await expect(card(page, "Online booking")).toBeFocused();
   await page.getByRole("button", { name: "Copy", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();

@@ -1,4 +1,4 @@
-import { plain } from "./text";
+import { plain, withApostrophes } from "./text";
 
 const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const WEEKDAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
@@ -8,41 +8,56 @@ const HEDGES: RegExp[] = [
   // "may", but not the month in "by May" or "5 May".
   /(?<!\b(?:in|by|before|of|until|for|early|late|mid|end|\d{1,2}(?:st|nd|rd|th)?)[\s-])\b(?:may|May)\b(?!\s*\d)/,
   /\b(?:maybe|perhaps|possibly|probably|potentially|eventually|ideally|hopefully|optional(?:ly)?)\b/i,
-  /\b(?:not sure|unsure|undecided|haven't decided|still deciding|don't know|do not know|no idea|tbd|tbc)\b/i,
+  /\b(?:not sure|unsure|undecided|(?:haven't|hasn't|have not|has not|not)(?: yet)? decided|still deciding|don't know|do not know|no idea|tbd|tbc|unclear|(?:it )?depends|up in the air)\b/i,
+  // Headings that keep everything under them open.
+  /\b(?:still open|open questions?|to (?:be )?(?:decided?|confirm(?:ed)?|discuss(?:ed)?)|wish ?list|ideas?)(?=\s*:)/i,
   /\b(?:thinking (?:about|of)|considering|wondering|toying with|open to|hoping|i think|i guess|we think)\b/i,
   /\b(?:would be (?:nice|good|great|lovely|cool)|nice to have|bonus|if possible|if you can)\b/i,
   /\b(?:some ?day|one day|at some point|down the line|later on|in (?:the )?future|future|phase (?:2|two|3|three)|after (?:the )?launch|post[- ]launch)\b/i,
   /(?<!\bno )(?<!\bor )\blater\b(?! than)/i,
   /\bcould\b(?!\s+you\b)/i,
-  /\b(?:suggest(?:ed|s)?|recommend(?:ed|s)?|told (?:me|us)|says? (?:we|i) (?:need|should))\b/i,
+  // Somebody else's opinion of what is needed.
+  /\b(?:thinks?|feels?|believes?|reckons?|said|says?|saying) (?:that )?(?:we|i|you|it|the (?:site|website)) (?:\w+ )?(?:need|should|must|could|want)\b/i,
+  /\b(?:suggest(?:ed|s)?|recommend(?:ed|s)?|told (?:me|us)|(?:was|were|been) told|says? (?:we|i) (?:need|should))\b/i,
   /\b(?:what about|how about|what do you think|is it possible|would it be possible|do we (?:need|want)|do i (?:need|want)|should (?:we|i)|can (?:we|i|it|people|customers|visitors))\b(?=[^.!]*\?)/i,
   /\b(?:can|could|would|will) you do\b/i,
   /\b(?:either|some kind of|some sort of|something like|etc|and so on)\b/i,
   /\b(?:if|unless|depending|assuming|subject to|provided that)\b(?! you have any| you need| you'd like to (?:talk|know))/i,
   /\b(?:but )?not (?:at|for|before) (?:launch|now|the start|the moment)\b(?=[^a-z]*$)/i,
+  /\bnot (?:now|yet|right now|just yet|today|this time)\b(?=[^a-z]*$)/i,
   /\b(?:can wait|not (?:urgent|essential|a priority)|low priority)\b/i,
 ];
 
-/** The first word that keeps a statement open, exactly as the client typed it. */
-export function hedgeIn(text: string): string | null {
-  const source = plain(text);
-  let best: { at: number; word: string } | null = null;
-  for (const pattern of HEDGES) {
-    const match = pattern.exec(source);
-    if (match && (!best || match.index < best.at)) best = { at: match.index, word: text.slice(match.index, match.index + match[0].length) };
-  }
-  return best?.word ?? null;
+export interface HedgeSignal {
+  /** Offsets inside the text that was read. */
+  start: number;
+  end: number;
+  word: string;
 }
 
+/** The first word that keeps a statement open and where it sits, exactly as the client typed it. */
+export function hedgeAt(text: string): HedgeSignal | null {
+  const source = plain(text);
+  let best: HedgeSignal | null = null;
+  for (const pattern of HEDGES) {
+    const match = pattern.exec(source);
+    if (match && (!best || match.index < best.start)) best = { start: match.index, end: match.index + match[0].length, word: text.slice(match.index, match.index + match[0].length) };
+  }
+  return best;
+}
+
+/** The first word that keeps a statement open, exactly as the client typed it. */
+export const hedgeIn = (text: string): string | null => hedgeAt(text)?.word ?? null;
+
 const NEGATION =
-  /\b(?:no|not|don't|do not|doesn't|does not|didn't|won't|will not|can't|cannot|isn't|aren't|haven't|hasn't|shouldn't|mustn't|without|never|skip|leave out|avoid|remove|drop|scrap|ditch|get rid of|rather not|exclud(?:e|ing)|nothing)\b/i;
+  /\b(?:no|not|don't|do not|doesn't|does not|didn't|won't|will not|can't|cannot|isn't|aren't|haven't|hasn't|shouldn't|mustn't|without|never|skip|leave out|avoid|remove|drop|scrap|ditch|get rid of|rather not|exclud(?:e[ds]?|ing)|exclusions?|out of scope|nothing)\b/i;
 const NOT_REALLY_NEGATIVE =
   /\b(?:no later than|no more than|no less than|not only|not just|why not|no problem|no worries|no rush|no hurry|don't (?:forget|hesitate|worry)|not sure|can't wait|cannot wait|don't know|do not know|not urgent|no idea|no budget yet)\b/gi;
 
-export const isNegative = (text: string) => NEGATION.test(plain(text).replace(NOT_REALLY_NEGATIVE, " "));
+export const isNegative = (text: string) => NEGATION.test(withApostrophes(plain(text)).replace(NOT_REALLY_NEGATIVE, " "));
 
 export const VAGUE =
-  /\b(?:modern|simple|clean|nice|nice-looking|good|good-looking|great|cool|sleek|beautiful|pretty|attractive|professional|premium|elegant|minimal(?:ist)?|fresh|classy|stylish|unique|catchy|eye-catching|trendy|high[- ]quality|quality|user[- ]friendly|easy to use|easy to navigate|fast|basic|proper|amazing|awesome|luxur(?:y|ious)|friendly|warm|fun|bold|decent)\b/gi;
+  /\b(?:modern|simple|clean|nice|nice-looking|good|good-looking|great|cool|sleek|beautiful|pretty|attractive|professional|premium|elegant|minimal(?:ist)?|fresh|classy|stylish|unique|catchy|eye-catching|trendy|high[- ]quality|quality|user[- ]friendly|easy to use|easy to navigate|fast|basic|proper|amazing|awesome|luxur(?:y|ious)|friendly|warm|fun|bold|decent|calm|quiet|serious|co[sz]y|playful|colou?rful|trustworthy|polished|airy|bright|slick|inviting|welcoming|chic|rustic|vibrant|timeless|understated|fancy|tidy|uncluttered|energetic|youthful)\b/gi;
 
 const EXACT_DATE = `\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:${MONTHS})\\b(?:\\.?,? \\d{4})?|(?:${MONTHS})\\.? \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}`;
 const LOOSE_DATE = [
@@ -56,7 +71,13 @@ const LOOSE_DATE = [
 ].join("|");
 const RUSH = /\b(?:as soon as possible|a\.?s\.?a\.?p\.?|soon(?:er)?|quickly|quick|urgent(?:ly)?|right away|straight away|immediately|in a hurry|no rush|no hurry|speedy)\b/i;
 const LEAD = "(?:by|before|within|no later than|until|due|on|in|for|around|about|from)";
-const LAUNCH = /\b(?:live|launch(?:ed|ing)?|ready|up and running|be up|online by|finish(?:ed)?|done|complete(?:d)?|deliver(?:ed|y date)?|deadline|due|go(?:es|ing)? live|need(?:ed)? (?:it|this|the (?:site|website))|actually|instead|is fine|works|is ok(?:ay)?)\b/i;
+const LAUNCH = /\b(?:live|launch(?:ed|ing)?|ready|up and running|be up|online by|finish(?:ed)?|done|complete(?:d)?|deliver(?:ed|y date)?|deadline|due|go(?:es|ing)? live|need(?:ed)? (?:it|this|the (?:site|website))|actually|instead|is fine|works|is ok(?:ay)?|target(?: date)?(?: is|:)?)\b/i;
+
+/** A full date such as "3 February 2027", whatever it is about. */
+export function exactDateIn(text: string): string | null {
+  const match = new RegExp(EXACT_DATE, "i").exec(plain(text));
+  return match && text.slice(match.index, match.index + match[0].length);
+}
 
 export interface DateSignal {
   /** Offsets inside the clause, including any "by" before the date. */
@@ -78,7 +99,7 @@ export function deadlineIn(text: string): DateSignal | null {
     return { start: match.index, end: match.index + match[0].length, words: text.slice(match.index, match.index + match[0].length), exact };
   }
   const rush = RUSH.exec(source);
-  if (rush && !/\bquick (?:question|call|chat|note|update|links?)\b/i.test(source)) {
+  if (rush && !/\b(?:loads?|opens?|runs?|works?|responds?)\b[^.]*\bquick/i.test(source) && !/\bquick (?:question|call|chat|note|update|links?)\b/i.test(source)) {
     return { start: rush.index, end: rush.index + rush[0].length, words: text.slice(rush.index, rush.index + rush[0].length), exact: false };
   }
   return null;
@@ -87,6 +108,24 @@ export function deadlineIn(text: string): DateSignal | null {
 const CURRENCY = "₹|\\$|£|€|\\brs\\.?|\\binr|\\busd|\\bgbp|\\beur|\\baed";
 const CURRENCY_AFTER = "rupees?|dollars?|pounds?|euros?|inr|usd|gbp|eur|aed|bucks";
 const AMOUNT = "\\d[\\d,]*(?:\\.\\d+)?(?:\\s?(?:k|lakhs?|thousand|crores?|million)\\b)?";
+
+const ABOUT_BUDGET = /\b(?:budget|spend|afford|invest|(?:we|i) can pay|(?:we|i)'ll pay|will pay you|(?:can't|cannot|won't) (?:pay|go) (?:more than|over|above)|keep (?:it|the cost|costs)|do (?:it|this) for|build (?:it|this) for)\b/i;
+/** "The trust pays up to £4,000" and "50k is fine", but not "Members pay £20 a month". */
+const PAYS_FOR_IT = new RegExp(`\\b(?:pays?|can go|funds?|funding|grant)\\b[^.]*\\b(?:up to|max(?:imum)?(?: of)?|of)\\s*(?:${CURRENCY})`, "i");
+const SUM = `(?:${CURRENCY})\\s?\\d|\\d[\\d,.]*\\s?(?:k\\b|lakhs?\\b|thousand\\b|rupees?\\b|dollars?\\b|pounds?\\b|euros?\\b|${CURRENCY_AFTER})`;
+/** "The total must stay under £2,500", "We have ₹50,000 for this" and "no more than $900". */
+const LIMIT = new RegExp(
+  [
+    `\\bkeep (?:(?:the|our|all) )?(?:total|costs?|bill|whole thing|project)\\b[^.]*(?:${SUM})`,
+    `^(?:(?:the|our) )?(?:total(?: cost)?|costs?|whole thing|whole project|project|it|everything) (?:must|should|has to|needs to|can't|cannot|shouldn't|mustn't)\\b[^.]*\\b(?:under|below|max(?:imum)?|within|more than|over|above|exceed|up to)\\s*(?:${SUM})`,
+    `\\b(?:we|i)(?:'ve| have)(?: got)? (?:only |about |around |up to )?(?:${SUM})[^.]*\\b(?:for (?:this|it|the (?:site|website|project|work|job))|in total|set aside|to spend|altogether|saved)\\b`,
+    `\\b(?:need|want|get|have) (?:it|this|everything|the (?:site|website))(?: \\w+)? for (?:under |below |less than |up to |max )?(?:${SUM})`,
+    `^(?:(?:no|not) more than|(?:don't|do not|can't|cannot) (?:go|be) (?:over|above|more than)|max(?:imum)?) (?:${SUM})`,
+  ].join("|"),
+  "i",
+);
+const FIGURE_IS_FINE = new RegExp(`(?:(?:${CURRENCY})\\s?\\d[\\d,.]*(?:\\s?k\\b)?|\\d[\\d,.]*\\s?(?:k|lakhs?|thousand)\\b)[^.]{0,20}\\bis (?:ok|okay|fine|good|alright|the (?:max|maximum|limit|most)|our (?:max|limit))\\b`, "i");
+const PRICE_FOR_OTHERS = /\b(?:customers?|visitors?|members?|guests?|students?|parents?|patients?|clients?|people|users?|per|each|every|an? (?:month|week|year|day|class|session|night|person|head))\b/i;
 
 export interface BudgetSignal {
   start: number;
@@ -100,7 +139,7 @@ export interface BudgetSignal {
 
 export function budgetIn(text: string): BudgetSignal | null {
   const source = plain(text).replace(/\bif (?:the |our |my )?budget\b/gi, (words) => " ".repeat(words.length));
-  const about = /\b(?:budget|spend|afford|invest|(?:we|i) can pay|(?:we|i)'ll pay|will pay you|keep (?:it|the cost|costs)|do (?:it|this) for|build (?:it|this) for)\b/i.exec(source);
+  const about = ABOUT_BUDGET.exec(source) ?? (PRICE_FOR_OTHERS.test(source) ? null : LIMIT.exec(source) ?? PAYS_FOR_IT.exec(source) ?? FIGURE_IS_FINE.exec(source));
   if (!about) return null;
   const pattern = new RegExp(
     `(?:(?:up to|under|below|max(?:imum)?(?: of)?|around|about|roughly|like|approx(?:imately)?\\.?|~|between|at least|over)\\s*)?(?:${CURRENCY})?\\s?${AMOUNT}(?:\\s?(?:-|to|and)\\s?(?:${CURRENCY})?\\s?${AMOUNT})?(?:\\s?(?:${CURRENCY_AFTER})\\b)?(?:\\s?(?:max(?:imum)?|tops)\\b)?(?![\\d,.]*\\d|\\s*(?:%|(?:days?|weeks?|months?|pages?|products?|items?)\\b))`,
@@ -112,6 +151,12 @@ export function budgetIn(text: string): BudgetSignal | null {
   if (!money) {
     if (!/\bbudget\b|\bafford\b/i.test(source)) return null;
     return { start: about.index, end: about.index + about[0].length, words: about[0], firm: false, hasCurrency: false, hasAmount: false };
+  }
+  // In "must not cost more than £900" the figure is a ceiling, so "more than" would say the opposite.
+  const reversed = isNegative(source.slice(0, money.index + money[0].length)) ? /^\s*(?:over|more than|above)\s+/i.exec(money[0]) : null;
+  if (reversed) {
+    money.index += reversed[0].length;
+    money[0] = money[0].slice(reversed[0].length);
   }
   const phrase = money[0];
   const lead = phrase.length - phrase.trimStart().length;

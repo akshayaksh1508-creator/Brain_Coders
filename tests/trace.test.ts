@@ -1,8 +1,65 @@
 import { describe, expect, it } from "vitest";
 import { boardReducer, newBoard, viewBoard, type Action, type Board } from "../lib/board";
 import { SAMPLES } from "../lib/samples";
-import { trace } from "../lib/trace";
+import { hedgeAt, hedgeIn } from "../lib/signals";
+import { hedgeSpan, trace } from "../lib/trace";
+import type { Card, Span } from "../lib/types";
 import { MESSAGES } from "./messages";
+
+const word = (message: string, span: Span | null) => span && message.slice(span.start, span.end);
+const at = (message: string, text: string, from = 0): Span => {
+  const start = message.indexOf(text, from);
+  return { start, end: start + text.length };
+};
+const card = (evidence: Span[], hedge?: string): Card => ({ id: "c", topic: "feature", home: "ask", reading: "unclear", title: "Test", evidence, hedge, rank: 1, deliverable: false });
+
+describe("the line under the tentative word", () => {
+  it("finds the same word hedgeIn does, at its real place", () => {
+    for (const message of [...Object.values(MESSAGES), ...SAMPLES.map((sample) => sample.text)]) {
+      const found = hedgeAt(message);
+      expect(found?.word ?? null).toBe(hedgeIn(message));
+      if (found) expect(message.slice(found.start, found.end)).toBe(found.word);
+    }
+  });
+
+  it("sits under “might” in the deposits card, inside its own evidence", () => {
+    const view = viewBoard(newBoard(MESSAGES.kiln));
+    const deposits = view.cards.find((entry) => entry.card.hedge === "might")!;
+    const cue = hedgeSpan(MESSAGES.kiln, [deposits.card]);
+    expect(word(MESSAGES.kiln, cue)).toBe("might");
+    expect(deposits.card.evidence.some((span) => span.start <= cue!.start && span.end >= cue!.end)).toBe(true);
+  });
+
+  it("follows the selected evidence when the same word appears twice", () => {
+    const message = "We might add a shop. We might take deposits later.";
+    const second = at(message, "We might take deposits later.");
+    const cue = hedgeSpan(message, [card([second], "might")]);
+    expect(cue).toEqual({ start: second.start + 3, end: second.start + 8 });
+    expect(hedgeSpan(message, [card([at(message, "We might add a shop.")], "might")])).toEqual({ start: 3, end: 8 });
+  });
+
+  it("stays inside a picked sentence", () => {
+    const message = "We might add a shop. We might take deposits later.";
+    const [first, second] = [at(message, "We might add a shop."), at(message, "We might take deposits later.")];
+    expect(hedgeSpan(message, [card([first, second], "might")], second)).toEqual({ start: second.start + 3, end: second.start + 8 });
+  });
+
+  it("draws nothing without a certain match", () => {
+    const message = "Budget is around 40k. We need a gallery.";
+    expect(hedgeSpan(message, [card([at(message, "Budget is around 40k.")], "around")])).toBeNull();
+    expect(hedgeSpan(message, [card([at(message, "We need a gallery.")])])).toBeNull();
+    expect(hedgeSpan(message, [card([], "might")])).toBeNull();
+  });
+
+  it("never changes a character when the line is drawn", () => {
+    const view = viewBoard(newBoard(MESSAGES.kiln));
+    for (const entry of view.cards) {
+      const cue = hedgeSpan(MESSAGES.kiln, [entry.card]);
+      expect(trace(MESSAGES.kiln, view, entry.card.evidence).map((piece) => piece.text).join("")).toBe(MESSAGES.kiln);
+      if (cue) expect(entry.card.hedge).toBe(word(MESSAGES.kiln, cue));
+    }
+  });
+});
 
 const run = (board: Board, ...actions: Action[]) => actions.reduce((state, action) => boardReducer(state, action) as Board, board);
 const pieces = (board: Board) => trace(board.review.message, viewBoard(board), []);

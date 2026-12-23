@@ -1,5 +1,26 @@
 import type { BoardView } from "./board";
-import type { Column, Span } from "./types";
+import { hedgeAt } from "./signals";
+import type { Card, Column, Span } from "./types";
+
+/**
+ * Where the word that keeps a card open sits in the original message. It reads each piece of evidence on its own,
+ * in order, and only counts a match that is the card's own tentative word, so a repeated "might" elsewhere is never picked.
+ * `within` narrows the search to one sentence. Null when nothing matches for certain.
+ */
+export function hedgeSpan(message: string, cards: Card[], within?: Span): Span | null {
+  let best: Span | null = null;
+  for (const card of cards) {
+    if (!card.hedge) continue;
+    for (const span of card.evidence) {
+      if (within && (span.start < within.start || span.end > within.end)) continue;
+      const found = hedgeAt(message.slice(span.start, span.end));
+      if (!found || found.word !== card.hedge) continue;
+      if (!best || span.start + found.start < best.start) best = { start: span.start + found.start, end: span.start + found.end };
+      break;
+    }
+  }
+  return best;
+}
 
 export interface Piece {
   text: string;

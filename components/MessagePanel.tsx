@@ -21,28 +21,42 @@ interface Props {
   board: BoardView;
   message: string;
   marks: Span[];
+  /** The exact tentative word in what is marked, drawn with a thin ink line. */
+  cue: Span | null;
   dispatch: Dispatch<Action>;
   onPick: (view: SentenceView) => void;
   picked: string | null;
 }
 
+/** The words of one piece, with the part under the cue wrapped. Keyed by position, so a new pick draws the line again. */
+function withCue(text: string, at: number, cue: Span | null) {
+  if (!cue || cue.end <= at || cue.start >= at + text.length) return text;
+  const [from, to] = [Math.max(cue.start, at) - at, Math.min(cue.end, at + text.length) - at];
+  return [text.slice(0, from), <span key={`cue-${cue.start}-${cue.end}`} className="cue">{text.slice(from, to)}</span>, text.slice(to)];
+}
+
 /** The untouched message. Underlines show where each part went and the picked words are marked. */
-function Original({ board, message, marks, onPick }: Pick<Props, "board" | "message" | "marks" | "onPick">) {
+function Original({ board, message, marks, cue, onPick }: Pick<Props, "board" | "message" | "marks" | "cue" | "onPick">) {
   const place: Record<NonNullable<Piece["went"]>, string> = { ...names(board), unused: "Not used yet" };
+  let at = 0;
   return (
     <blockquote className="bubble">
       {trace(message, board, marks).map((piece, index) => {
-        if (!piece.went) return piece.marked ? <mark key={index}>{piece.text}</mark> : piece.text;
+        const start = at;
+        at += piece.text.length;
+        const words = withCue(piece.text, start, cue);
+        // The cue always sits inside a mark, so plain text stays plain text as before.
+        if (!piece.went) return piece.marked ? <mark key={index}>{words}</mark> : piece.text;
         const Words = piece.marked ? "mark" : "span";
         const view = board.sentences.find((entry) => entry.sentence.id === piece.sentenceId);
         // The list below offers the same thing to a keyboard.
-        return <Words key={index} className={`went-${piece.went}`} title={place[piece.went]} onClick={view?.cards.length ? () => onPick(view) : undefined}>{piece.text}</Words>;
+        return <Words key={index} className={`went-${piece.went}`} title={place[piece.went]} onClick={view?.cards.length ? () => onPick(view) : undefined}>{words}</Words>;
       })}
     </blockquote>
   );
 }
 
-export function MessageList({ board, message, marks, dispatch, onPick, picked }: Props) {
+export function MessageList({ board, message, marks, cue, dispatch, onPick, picked }: Props) {
   const place = names(board);
   const sorted = board.sentences.filter((view) => view.cards.length > 0);
   const polite = board.sentences.flatMap((view) => view.unused.filter((entry) => entry.reason === "courtesy"));
@@ -50,7 +64,7 @@ export function MessageList({ board, message, marks, dispatch, onPick, picked }:
 
   return (
     <>
-      <Original board={board} message={message} marks={marks} onPick={onPick} />
+      <Original board={board} message={message} marks={marks} cue={cue} onPick={onPick} />
       {board.sentences.map((view) => (
         <div key={view.sentence.id} className="loose">
           {view.context.map((entry) => (

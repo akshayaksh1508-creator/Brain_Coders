@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
 import { blocksToText, copyBlocks, copyOptions, plural, type CopyBlock, type CopyKind } from "@/lib/copy";
+import { hedgeSpan } from "@/lib/trace";
 import type { Column, Span } from "@/lib/types";
 import { CardTile, EditFields, Tag, WaysOut, type Draft } from "./CardTile";
 import { MessageList } from "./MessagePanel";
 import { Sheet, Tick } from "./Sheet";
+import { useBoardDrop } from "./useBoardDrop";
 
 const NARROW = "(max-width: 899px)";
 /** Below this there is no room for four columns, so the questions lead. */
@@ -66,10 +68,12 @@ function summary(board: BoardView, short: boolean): string {
 interface Props {
   state: Board;
   dispatch: Dispatch<Action>;
+  /** The message was sorted just now, so the cards drop onto the board. */
+  arriving: boolean;
   onNew: () => void;
 }
 
-export function BoardScreen({ state, dispatch, onNew }: Props) {
+export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const board = useMemo(() => viewBoard(state), [state]);
   const { voice } = board;
   const narrow = useMedia(NARROW);
@@ -85,9 +89,18 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [spoken, setSpoken] = useState("");
   const copyButton = useRef<HTMLButtonElement>(null);
+  const written = [...board.cards].sort((a, b) => (a.card.evidence[0]?.start ?? Infinity) - (b.card.evidence[0]?.start ?? Infinity));
+  const { board: main, dropping } = useBoardDrop(arriving, narrow, written.map((view) => view.card.id));
 
   const lit = (view: CardView) => focus?.card === view.card.id || Boolean(focus?.sentence && board.sentences.find((entry) => entry.sentence.id === focus.sentence)?.cards.includes(view));
   const marks: Span[] = focus?.card ? (board.cards.find((view) => view.card.id === focus.card)?.card.evidence ?? []) : focus?.sentence ? board.sentences.filter((entry) => entry.sentence.id === focus.sentence).map((entry) => entry.sentence) : [];
+  /** The exact tentative word inside what is marked, if it can be found for certain. */
+  const pickedSentence = focus?.sentence ? board.sentences.find((entry) => entry.sentence.id === focus.sentence) : undefined;
+  const cue = focus?.card
+    ? hedgeSpan(state.review.message, board.cards.filter((view) => view.card.id === focus.card).map((view) => view.card))
+    : pickedSentence
+      ? hedgeSpan(state.review.message, pickedSentence.cards.map((view) => view.card), pickedSentence.sentence)
+      : null;
 
   useEffect(() => {
     if (focus?.card && !narrow) document.querySelector(".message mark")?.scrollIntoView({ block: "nearest" });
@@ -157,7 +170,7 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
   const flagged = board.cards.filter((view) => view.finding).length;
   const ideas = board.cards.filter((view) => view.label === "proposed").length;
   const messageTitle = `${voice.possessiveStart} message`;
-  const list = <MessageList board={board} message={state.review.message} marks={marks} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} />;
+  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} />;
   const { notice } = state;
 
   return (
@@ -213,7 +226,7 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
             {list}
           </aside>
         )}
-        <main className="board">
+        <main ref={main} className={`board${dropping ? " board-dropping" : ""}`}>
           <p className="visually-hidden" role="status">{spoken}</p>
           <div role="status">
             {notice && (
@@ -242,6 +255,7 @@ export function BoardScreen({ state, dispatch, onNew }: Props) {
             </section>
           )}
           <div className="columns">
+            {dropping && !narrow && Array.from({ length: 5 }, (_, index) => <span key={index} className="slab" aria-hidden="true" />)}
             {columns.map((column) => (
               <section
                 key={column.key}

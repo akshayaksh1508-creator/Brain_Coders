@@ -12,6 +12,10 @@ export function plain(text: string): string {
     .replace(/[\u00A0\u2007\u202F\t]/g, " ");
 }
 
+/** Puts back the apostrophe people leave out when typing fast: "dont need a form". */
+export const withApostrophes = (text: string) =>
+  text.replace(/\b(do|does|did|wo|ca|is|are|was|have|has|should|must|would|could)nt\b/gi, "$1n't");
+
 export const slice = (message: string, span: Span) => message.slice(span.start, span.end);
 
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -100,7 +104,7 @@ const CLAUSE_START = new RegExp(
       "there (?:is|are|should|must|will)\\b",
       "(?:it|they|that|this) (?:must|should|needs? to|has to|have to)\\b",
       "(?:maybe|perhaps|possibly|probably|potentially|eventually|ideally|later|hopefully|if possible|if you can)\\b",
-      "(?:no|not|don't|do not|without|never|skip)\\b",
+      "(?:no|not|don't|dont|do not|without|never|skip)\\b",
       "(?:just|only)\\b",
       "(?:(?:our|my|the|total) )?(?:budget|deadline)\\b",
       "(?:please|build|add|create|make|design|include|set up|write|keep|use|remove|drop|scrap|ditch|get rid of)\\b",
@@ -109,6 +113,8 @@ const CLAUSE_START = new RegExp(
     ")",
   "i",
 );
+const SHARED_VERB = new RegExp(`^(?:(?:my|our|the|your|all|some|any) )?(?:(?!(?:and|or|but|we|i|you|it|they|he|she|there|no|please|maybe|perhaps)\\b)[a-z0-9'/-]+ ){1,3}(?:${VERBISH})\\b`, "i");
+const ANY_VERB = new RegExp(`\\b(?:${VERBISH}|need|want|like|love|please|build|add|create|make|design|include|write|keep|remove|take|yes|no|not)\\b|'(?:ll|re|ve|d|m)\\b`, "i");
 const SEPARATOR =
   /\s*[,;:]\s+(?:(?:and|but|so|also|then|though|although|while|plus)\s+)?|\s+(?:and|but|so|though|although|while|plus)\s+|\s+-+\s+/gi;
 /** Words that add doubt or timing but name nothing, as in "but not at launch". */
@@ -124,6 +130,8 @@ const namesNothing = (text: string) =>
 
 function clausesIn(text: string, sentence: Span): Span[] {
   const whole = text.slice(sentence.start, sentence.end);
+  // "Newsletter yes, chat no" is two answers.
+  const answer = /^[^,;]{2,40}? (?:yes|no)\b/i;
   // A condition at the front governs everything after it.
   if (/^(?:if|unless|once|when|depending|assuming|subject to|provided)\b/i.test(whole)) return [sentence];
   const parts: Span[] = [];
@@ -135,7 +143,9 @@ function clausesIn(text: string, sentence: Span): Span[] {
     const before = text.slice(sentence.start, at);
     if ((before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0)) continue;
     const rest = text.slice(next, sentence.end);
-    if (!CLAUSE_START.test(rest)) continue;
+    if (!CLAUSE_START.test(rest) && !(answer.test(rest) && /\s(?:yes|no)$/i.test(text.slice(from, at)))) continue;
+    // In "the logo and colours are on our Instagram", both words belong to "are".
+    if (/^\s+and\s+$/i.test(match[0]) && SHARED_VERB.test(rest) && !ANY_VERB.test(text.slice(from, at))) continue;
     // "a gallery, but it can wait" and "a shop, but not at launch" qualify what came before.
     const until = rest.search(/[,;]/);
     const head = until < 0 ? rest : rest.slice(0, until);
@@ -152,8 +162,8 @@ function clausesIn(text: string, sentence: Span): Span[] {
 export interface ReadClause extends Clause {
   /** Heading that governs this bullet, as in "We need:". */
   heading?: Clause;
-  /** Text of the clause just before it in the same sentence. */
-  previous?: string;
+  /** The clause just before it in the same sentence. */
+  previous?: Clause;
 }
 
 export function splitMessage(message: string): { sentences: Sentence[]; clauses: ReadClause[] } {
@@ -175,7 +185,7 @@ export function splitMessage(message: string): { sentences: Sentence[]; clauses:
         clauses.push({
           ...part,
           heading,
-          previous: index ? text.slice(parts[index - 1].start, parts[index - 1].end) : undefined,
+          previous: parts[index - 1],
         }),
       );
       if (/:\s*$/.test(text.slice(span.start, span.end))) heading = parts[parts.length - 1];
@@ -192,6 +202,7 @@ const SAME_WORD: Record<string, string> = {
   timetable: "schedule", picture: "photo", image: "photo", photograph: "photo", pic: "photo", homepage: "home", landing: "home",
   payment: "pay", purchase: "buy", login: "signin", logon: "signin", signon: "signin", pric: "price", cost: "price", text: "copy", wording: "copy",
   colour: "color", customer: "visitor", user: "visitor", people: "visitor", client: "visitor", shopper: "visitor", store: "shop", ecommerce: "shop",
+  shown: "show", sent: "send", written: "write",
   faq: "faqs", enquiry: "contact", inquiry: "contact", testimonial: "review", february: "feb", january: "jan", march: "mar", april: "apr",
   june: "jun", july: "jul", august: "aug", september: "sep", sept: "sep", october: "oct", november: "nov", december: "dec",
   rupee: "inr", "₹": "inr", rs: "inr", "$": "usd", dollar: "usd", "£": "gbp", pound: "gbp", "€": "eur", euro: "eur",

@@ -9,8 +9,9 @@ export function App() {
   const [message, setMessage] = useState("");
   const [state, dispatch] = useReducer(boardReducer, null);
   const [screen, setScreen] = useState<"paste" | "board">("paste");
+  const [arriving, setArriving] = useState(false);
 
-  if (screen === "board" && state) return <BoardScreen state={state} dispatch={dispatch} onNew={() => setScreen("paste")} />;
+  if (screen === "board" && state) return <BoardScreen state={state} dispatch={dispatch} arriving={arriving} onNew={() => setScreen("paste")} />;
 
   return (
     <div className="app">
@@ -21,7 +22,7 @@ export function App() {
         <span className="project"><span className="project-sub">New brief</span></span>
         {state && (
           <span className="actions always">
-            <button type="button" className="button soft" onClick={() => setScreen("board")}>Back to your board</button>
+            <button type="button" className="button soft" onClick={() => { setArriving(false); setScreen("board"); }}>Back to your board</button>
           </span>
         )}
       </header>
@@ -29,7 +30,9 @@ export function App() {
         message={message}
         onChange={setMessage}
         onSort={() => {
-          if (!state || state.review.message !== message) dispatch({ type: "sort", message });
+          const fresh = !state || state.review.message !== message;
+          if (fresh) dispatch({ type: "sort", message });
+          setArriving(fresh);
           setScreen("board");
           window.scrollTo(0, 0);
         }}

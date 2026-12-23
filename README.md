@@ -60,14 +60,17 @@ Two decisions matter most.
 npm test            # rules, edits, copy and random-action checks
 npm run build
 npm run test:e2e    # desktop and phone, in an installed copy of Chrome
+npm run evaluate    # 20 sample requests and 20 pairs of edits, scored
 ```
+
+[The evaluation](evaluation/README.md) reports results on 30 requests and 25 pairs of edits, before and after we fixed the reading rules, including what it still gets wrong.
 
 `tests/approval.test.ts` applies 400 random actions to each of nine messages and checks after every one that nothing new reached the checklist and every copied line kept its label.
 
 ## Known limits
 
 - English website requests only, up to 4,000 characters.
-- It reads with written rules. Unusual phrasing may land under "Not used yet", where you can ask about it.
+- It reads with written rules. They found 67% of settled facts in our first evaluation and 95% after we fixed the mistakes it showed, on the same messages. A separate check on ten new messages found about 77%, with about 10 of 60 settled items wrong. We have fixed some of those causes since. Long, chatty messages are still the weak spot. Most of what it misses lands under "Not used yet", where you can ask about it. A card can still be settled wrongly, so read the board before you quote.
 - A question chosen for one feature may need rewording. Every question can be edited.
 - An edit that rephrases a line with new words can get a "Check this" warning even when the meaning is the same.
 - One brief at a time. Refreshing the page clears it.
