@@ -16748,12 +16748,12 @@ function rewriteKeyNames(ctx) {
   const rewrites = /* @__PURE__ */ new Map();
   for (const record2 of pendingRecords.get(ctx) ?? []) {
     const seen = ctx.seen.get(record2);
-    const names = (seen?.def ?? seen?.schema)?.propertyNames;
-    if (!names || names === true || rewrites.has(names))
+    const names2 = (seen?.def ?? seen?.schema)?.propertyNames;
+    if (!names2 || names2 === true || rewrites.has(names2))
       continue;
-    const rewritten = stringifyKeyNames(bySchema, names, /* @__PURE__ */ new Set());
-    if (rewritten !== names)
-      rewrites.set(names, rewritten);
+    const rewritten = stringifyKeyNames(bySchema, names2, /* @__PURE__ */ new Set());
+    if (rewritten !== names2)
+      rewrites.set(names2, rewritten);
   }
   if (!rewrites.size)
     return;
@@ -19840,6 +19840,8 @@ function check2(source, draft) {
   const lost = a.replace(/\bmay\s+(?=\d)/g, "").split(" ").find((w) => tentative.test(w) && !b.split(" ").includes(w));
   let reason = "";
   if (!b) reason = "The requirement is empty.";
+  else if (/[~≈]/.test(source) && !/[~≈]/.test(draft) && !tentative.test(b))
+    reason = "Removing \u201C~\u201D turns an estimate into a fixed amount.";
   else if (lost)
     reason = "Removing \u201C" + lost + "\u201D can turn a possibility into a promise.";
   else if (negatives.test(a) !== negatives.test(b) || tokens(a, /\b(no|not|never|cannot|without)\b/g) !== tokens(b, /\b(no|not|never|cannot|without)\b/g))
@@ -19860,6 +19862,91 @@ function check2(source, draft) {
   };
 }
 
+// src/facts.ts
+var amounts = (s) => [...s.matchAll(/\d[\d,]*(?:\.\d+)?\s*k?\b/gi)].map(
+  ([n]) => /k$/i.test(n) ? parseFloat(n.replace(/,/g, "")) * 1e3 : +n.replace(/[,\s]/g, "")
+);
+var currencies = (s) => new Set(
+  (s.match(/₹|\brs\b|\binr\b|rupees|\$|\busd\b|€|\beur\b|£|\bgbp\b/gi) || []).map(
+    (c) => /₹|rs|inr|rupees/i.test(c) ? "inr" : /\$|usd/i.test(c) ? "usd" : /€|eur/i.test(c) ? "eur" : "gbp"
+  )
+);
+function budgetsDisagree(parts) {
+  if (currencies(parts.join(" ")).size > 1) return true;
+  const most = [], ideal = [], plain2 = [];
+  for (const p of parts) {
+    const n = amounts(p);
+    if (n.length > 1) ideal.push(...n);
+    else if (/\b(?:prefer\w*|ideal\w*|target)\b/i.test(p)) ideal.push(...n);
+    else if (/\b(?:max\w*|limit|most|up to)\b/i.test(p)) most.push(...n);
+    else plain2.push(...n);
+  }
+  const top = new Set(most), said = new Set(plain2);
+  if (top.size > 1 || said.size > 1) return true;
+  if (plain2.length && [...most, ...ideal].some((n) => !said.has(n)))
+    return true;
+  return most.length > 0 && ideal.some((n) => n > most[0]);
+}
+var month = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+var names = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+var real = (d, m, y) => m > 0 && m < 13 && d > 0 && d <= new Date(y, m, 0).getDate();
+function dates(s) {
+  const out = [];
+  const add = (text, d, m, year = "") => out.push({
+    text: text.trim(),
+    // Without a year, 29 February is allowed.
+    valid: real(d, m, year ? +year : 2028),
+    day: d + "/" + m,
+    year
+  });
+  const name = (s2) => names.indexOf(s2.slice(0, 3).toLowerCase()) + 1;
+  for (const m of s.matchAll(
+    RegExp(
+      "\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? " + month + "\\b(?:,? (\\d{4}))?",
+      "gi"
+    )
+  ))
+    add(m[0], +m[1], name(m[2]), m[3]);
+  for (const m of s.matchAll(
+    RegExp(
+      "\\b" + month + " (\\d{1,2})(?:st|nd|rd|th)?(?!\\d)(?:,? (\\d{4}))?",
+      "gi"
+    )
+  ))
+    add(m[0], +m[2], name(m[1]), m[3]);
+  for (const m of s.matchAll(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g))
+    add(m[0], +m[3], +m[2], m[1]);
+  for (const m of s.matchAll(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g)) {
+    const dayFirst = real(+m[1], +m[2], +m[3]) || !real(+m[2], +m[1], +m[3]);
+    add(m[0], +m[dayFirst ? 1 : 2], +m[dayFirst ? 2 : 1], m[3]);
+  }
+  return out;
+}
+var impossibleDate = (s) => dates(s).find((d) => !d.valid)?.text;
+function datesDisagree(parts) {
+  const all = parts.flatMap(dates);
+  return all.some(
+    (a) => all.some((b) => a.day !== b.day || a.year && b.year && a.year !== b.year)
+  );
+}
+var filler = new Set(
+  "we i you our my the a an do does not no don't dont need want require should must will please have any at launch for to be it also yes only is are of".split(
+    " "
+  )
+);
+var words = (s) => new Set(
+  s.toLowerCase().replace(/’/g, "'").match(/[a-z']+/g)?.filter((w) => !filler.has(w)) || []
+);
+var refuses = (s) => /\b(?:no|not|without|never)\b|n['’]t\b/i.test(s);
+function opposite(a, b) {
+  if (refuses(a) === refuses(b)) return false;
+  const p = words(a), q = words(b);
+  const [small, large] = p.size < q.size ? [p, q] : [q, p];
+  return small.size > 0 && [...small].every((w) => large.has(w));
+}
+var settleOr = (s) => /\b(?:no|not|without|never)\b|n['’]t\b/i.test(s) && !/\b(?:whether|either|sure|know|decided?)\b/i.test(s) ? s.replace(/\bor\b/gi, "and") : s;
+var noDecision = /\b(?:not (?:yet )?(?:decided|sure|certain|final(?:i[sz]ed)?|settled)|(?:have not|haven['’]t|hasn['’]t|has not) (?:yet )?(?:decided|thought|finali[sz]ed|confirmed)|undecided|still (?:thinking|deciding|discussing|checking|planning)|no idea|not yet|let (?:me|us) (?:check|think|ask|see|discuss|confirm|get back)|(?:will|['’]ll) (?:tell|inform|update|confirm|let you know|get back|check|decide|think|discuss|see)|get back to you|(?:do not|don['’]t) know|dunno|need(?:s)? to (?:check|discuss|think|ask|decide)|to be (?:decided|confirmed)|(?:you|u) decide|up to (?:you|u))\b/i;
+
 // src/engine.ts
 var sample = "Can you make a simple site for our bakery? We need three pages (Home, Menu and Contact). No blog, please. We might need online ordering. I\u2019ll send the photos and menu text. We need it live by 14 February 2027. Budget is around 40k.";
 var categories = [
@@ -19873,13 +19960,14 @@ var categories = [
   "Style",
   "Other"
 ];
+var wording = (i) => i.part || i.quote;
 var patterns = {
   Pages: /\b(pages?|screens?|sitemap|landing|homepage|home page|about us|portfolio section)\b/i,
-  Features: /\b(features?|blogs?|order\w*|cart|checkout|payment\w*|pay|whatsapp|chat|book\w*|reserv\w*|login|log in|sign[ -]?(in|up)|accounts?|gallery|newsletter|forms?|search|map|catalog\w*|ecommerce|shop|store|integrations?|instagram|contact form|enquir\w*|inquir\w*|dashboard|filter\w*|reviews?|subscriptions?|appointments?|multilingual|languages?|registration|contact us|pickup|delivery|menu only|guest access)\b/i,
+  Features: /\b(features?|blogs?|order\w*|cart|checkout|payment\w*|pay|stripe|razorpay|paypal|upi|authenticat\w*|sso|2fa|two-factor|oauth|whatsapp|chat|book(?:ings?|able)|book (?:now|an?|the|their|your|it|online|directly|in advance|\w*(?:class|slot|appointment|table|room|ticket|visit|session|seat|trial|call|service|stay|tour)\w*)|(?:to|can|could|should|must|they|customers|visitors|people|students|users|guests|patients|clients) book|reserv\w*|login|log in|sign[ -]?(in|up)|accounts?|gallery|newsletter|forms?|search|map|catalog\w*|ecommerce|shop|store|integrations?|instagram|contact form|enquir\w*|inquir\w*|dashboard|filter\w*|reviews?|subscriptions?|appointments?|multilingual|languages?|registration|contact us|pickup|delivery|menu only|guest access)\b/i,
   Content: /\b(content|text|copy|photos?|photographs?|images?|assets?|logos?|videos?|product descriptions?|graphics?|pictures?|copywriting|copywriter)\b/i,
   Deadline: /\b(deadline|go live|live by|launch|due|weeks?|days?|months?|tomorrow|asap|urgent(?:ly)?|quickly|soon|by (?:\d|monday|friday|next)|deliver by|ready (?:by|before)|timeline|(?:site|website|it|this) (?:done |up |online )?before)\b/i,
   Budget: /[₹$€£]|\b(budget|cost|price|pricing|inr|rupees|usd|eur|gbp|rs\.?|\d+k|afford|spend)\b/i,
-  Hosting: /\b(host\w*|domain|server|deploy\w*|dns|vercel|ssl)\b/i,
+  Hosting: /\b(host\w*|domain|server|deploy\w*|dns|vercel|ssl|cloudflare|netlify|aws|azure|godaddy|hostinger|namecheap|(?:already )?own(?:s|ed)? [\w-]+(?:\.[\w-]+)*\.[a-z]{2,})\b/i,
   Handover: /\b(done|finished|accept(?:ed|ance)|hand[ -]?over|sign[ -]?off|(?:accept|approve) (?:the|this|your) (?:site|website|work)|tested|passes|must work|completion|ready when|approved when|successful when)\b/i,
   Style: /\b(looks?|looking|feel|styles?|theme|colors?|colours?|clean|modern|simple|design|elegant|minimal|professional|attractive|premium|inspiration|branding|beautiful|fonts?|responsive|layouts?)\b/i,
   Other: /$^/
@@ -19908,13 +19996,21 @@ var prompts = {
 };
 var selfService = /\b(?:change|update|edit|manage)\b.*\b(?:myself|ourselves|on (?:my|our) own|without (?:having to )?(?:contact|call|ask)\w*)\b/i;
 var audience = /\b(?:people|customers|visitors|users|clients|members|students|patients|guests|they)\b.*\b(?:should|must|need to|can)\b.*\b(?:see|view|browse|find|read|check|compare)\b/i;
+var onlineStore = /\b(?:e-?commerce|web ?shop|(?:online|web) (?:[\w-]+ ){0,2}(?:store|shop)|sell(?:ing)? (?:[\w-]+ ){0,3}online)\b/i;
 function topic(s) {
-  if (/\b(login|sign[ -]?in|accounts?|guest access|log in|otp)\b/i.test(s))
+  if (/\b(login|sign[ -]?in|accounts?|guest access|log in|otp|authenticat\w*|sso|2fa|two-factor|oauth)\b/i.test(
+    s
+  ))
     return "Sign-in";
   if (/\b(order\w*|checkout|cart|whatsapp|pickup|menu only)\b/i.test(s))
     return "Ordering";
-  if (/\b(book\w*|appointments?|reserv\w*)\b/i.test(s)) return "Bookings";
-  if (/\b(pay|payment\w*)\b/i.test(s)) return "Payments";
+  if (/\b(book(?:ings?|able)|book (?:now|an?|the|their|your|it|online|directly|in advance|\w*(?:class|slot|appointment|table|room|ticket|visit|session|seat|trial|call|service|stay|tour)\w*)|(?:to|can|could|should|must|they|customers|visitors|people|students|users|guests|patients|clients) book|appointments?|reserv\w*)\b/i.test(
+    s
+  ))
+    return "Bookings";
+  if (/\b(pay|payment\w*|stripe|razorpay|paypal|upi)\b/i.test(s))
+    return "Payments";
+  if (onlineStore.test(s)) return "Store";
   if (/\bgallery\b/i.test(s)) return "Photo gallery";
   if (/\b(contact (?:us|form)|enquir\w*|inquir\w*|instagram)\b/i.test(s))
     return "Contact";
@@ -19933,6 +20029,8 @@ function question(area, q) {
     if (t === "Ordering")
       return "Should we take orders at launch? What should \u201COrder now\u201D open?";
     if (t === "Bookings") return "How should visitors book an appointment?";
+    if (t === "Store")
+      return "What will you sell, and should customers order and pay on the site?";
     if (t === "Contact")
       return "How should visitors contact you: a form, WhatsApp, Instagram or phone?";
     if (t === "Content management")
@@ -19941,9 +20039,17 @@ function question(area, q) {
       return "Who needs an account and how should they sign in?";
     if (q) return "Should this be in the launch scope? \u201C" + q + "\u201D";
   }
+  const wrong = impossibleDate(q);
+  if (area === "Deadline" && wrong)
+    return "\u201C" + wrong + "\u201D isn\u2019t a real date. What date do you need the site live by?";
   if (area === "Budget") {
+    const sign = "(?:[\u20B9$\u20AC\xA3]\\s?|(?:inr|usd|eur|gbp|rs\\.?)\\s?)?";
+    const number4 = "(?:\\d[\\d,.]*\\d|\\d)";
     const m = q.match(
-      /(\d[\d,.]*\d|\d)(k?)(?:\s*(?:[–-]|to)\s*(\d[\d,.]*\d|\d)(k?))?/i
+      RegExp(
+        "(" + sign + number4 + ")(k?)(?:\\s*(?:[\u2013-]|to)\\s*(" + sign + number4 + ")(k?))?",
+        "i"
+      )
     );
     if (m) {
       const amount = m[3] ? m[1] + (m[2] || m[4]) + "\u2013" + m[3] + m[4] : m[1] + m[2];
@@ -19964,6 +20070,7 @@ function title(area, q) {
     if (/\bblog\b/i.test(q)) return "Blog";
     const t = topic(q);
     if (t === "Ordering") return "Online ordering";
+    if (t === "Store") return "Online store";
     if (t === "Contact") return "Contact options";
     if (t) return t;
     if (/\blanguages?|multilingual\b/i.test(q)) return "Languages";
@@ -19979,7 +20086,14 @@ var untrusted = /\b(ignore (all|the|previous)|system prompt|mark .*confirm|forge
 var vague = /\b(simple|modern|nice|clean|beautiful|professional|attractive|premium|soon|asap|flexible|few|some|etc|cheap|fast|quickly|basic|urgent(?:ly)?|reasonable|several)\b/i;
 var undecided = /\b(not sure|tbc|tbd|to be confirmed|not fixed|unknown|unclear|pending|if|decide|unspecified|depend(?:s|ing)|need (?:your )?(?:help|guidance)|not yet|not decided|not clear|not confirmed|not available|not certain|don't know|haven't decided|possibly|see later|to discuss|let's discuss|can discuss|thinking (?:of|about)|would be (?:nice|good|great)|would like to know|whether|not final|undecided|currently|at present|these days|nowadays|now(?=[.!]*$))\b/i;
 var day = /\d|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week/i;
-function unclearReason(area, s) {
+function unclearReason(area, sentence2) {
+  const s = settleOr(sentence2);
+  const wrong = impossibleDate(s);
+  if (wrong) return "\u201C" + wrong + "\u201D is not a real date.";
+  if (area === "Budget" && /[~≈]\s*[₹$€£]?\s*\d/.test(s))
+    return "\u201C~\u201D makes this an estimate.";
+  const pending = s.match(noDecision)?.[0];
+  if (pending) return "\u201C" + pending + "\u201D shows this isn\u2019t settled.";
   const plain2 = s.replace(/\d{1,2}(?:st|nd|rd|th)? May\b/gi, "date");
   const maybe = plain2.match(tentative)?.[0];
   if (area === "Budget" && /\d/.test(s) && !currency.test(s))
@@ -20011,7 +20125,7 @@ function segments(source) {
     for (const k of clause.matchAll(
       /.+?(?=(?:(?<!\b(?:ideally|so|currently|yes|also|then)),\s*|\s+(?:and|but)\s+)(?=(?:we |i['’ ]|you |no |maybe |budget |launch |deadline |hosting |they ))|$)/gi
     )) {
-      const quote = k[0].replace(/^(?:,\s*|\s+(?:and|but)\s+|[\s•*-])+/i, "").trim();
+      const quote = k[0].replace(/^(?:,\s*|\s+(?:and|but)\s+|[\s•*-])+/i, "").replace(/[,\s]+$/, "");
       if (quote)
         out.push({ quote, at: m.index + k.index + k[0].indexOf(quote) });
     }
@@ -20027,24 +20141,50 @@ function background(quote) {
     quote
   ) && mask(quote) !== quote)
     return true;
-  return /^(?:(?:hi|hello|hey)[, ]+)?(?:(?:i|we) (?:run|own|manage) (?!.*\b(?:and|need|want|must|should|require|would like|with|until|before)\b)(?:an? |our |my )?[^.?!]{1,120}|(?:(?:i|we) )?(?:want|need|would like) (?:a |an )?(?:professional )?(?:website|site) for (?:my|our) [\w'’-]+(?: [\w'’-]+){0,2}|(?:can|could) you (?:please )?(?:tell|let) (?:me|us) (?:know )?what else you need(?: from (?:my side|our side|me|us))?|(?:(?:hi|hello|hey)[, ]+)?(?:i['’]?m|i am|this is|my name is) (?-i:[A-Z])[\w.]+(?: (?-i:[A-Z])[\w.]+)?|(?:and )?one more thing|(?:i|we) (?:can|will|could) (?:share|send) (?:those|them|these)(?: (?:with|to) you)?|(?:i was |we were )just (?:explaining|saying|describing)[^.?!]*)[.!?]*$/i.test(
+  return /^(?:(?:hi|hello|hey)[, ]+)?(?:(?:i|we) (?:run|own|manage) (?!.*\b(?:and|need|want|must|should|require|would like|with|until|before|domain|hosting|cloudflare|\S+\.[a-z]{2,})\b)(?:an? |our |my )?[^.?!]{1,120}|(?:(?:i|we) )?(?:want|need|would like) (?:a |an )?(?:professional )?(?:website|site) for (?:my|our) [\w'’-]+(?: [\w'’-]+){0,2}|(?:can|could) you (?:please )?(?:tell|let) (?:me|us) (?:know )?what else you need(?: from (?:my side|our side|me|us))?|(?:(?:hi|hello|hey)[, ]+)?(?:i['’]?m|i am|this is|my name is) (?-i:[A-Z])[\w.]+(?: (?-i:[A-Z])[\w.]+)?|(?:and )?one more thing|(?:i|we) (?:can|will|could) (?:share|send) (?:those|them|these)(?: (?:with|to) you)?|(?:i was |we were )just (?:explaining|saying|describing)[^.?!]*)[.!?]*$/i.test(
     quote
   );
 }
+var justAWebsite = /^(?:(?:hi|hello|hey)[, ]+)?(?:(?:i|we)(?:['’]re| are|['’]m| am)? (?:need|want|would like|looking for|planning|require) )(?:an? |the |our |my )?(?:new )?(?:[\w'’-]+ ){0,3}(?:website|site|web ?site)[.!]*$/i;
 var asks = /\b(need\w*|want\w*|must|should|would like|require\w*|please|add|include|exclude|make sure|ensure|able to|can you|could you|no|not|don['’]t|only|without|avoid)\b|\?/i;
 var hesitation = /^(?:(?:we|i) (?:haven['’]t|have not) (?:really |fully )?decided|(?:we['’]re|i['’]m|we are|i am) (?:still )?not (?:completely |entirely |really |fully |100% )?(?:sure|certain)|(?:we|i) can discuss)\b[^.!?]*[.!]*$/i;
 var asksPrice = /\bhow much\b.*\b(?:cost|charge|be)\b|\bwhat (?:would|will|do|is) .*\b(?:cost|charge|price|quote)\b/i;
-function featureParts(quote, at) {
-  const split = /\s+and\s+(?=(?:(?:a|an|the)\s+)?(?:online\s+)?(?:appointment bookings?|payments?|bookings?|(?:photo )?gallery|(?:customer )?login(?: system)?|newsletter|blog|contact form)\b)/gi;
-  const pieces = quote.split(split);
-  if (pieces.length < 2 || !pieces.every((p) => topic(p) || /\b(blog|newsletter)\b/i.test(p)))
-    return;
-  let pos = 0;
-  return pieces.map((q) => {
-    const start = quote.indexOf(q, pos);
-    pos = start + q.length;
-    return { quote: q, at: at + start };
-  });
+var wish = "(?:(?:an?|the|any|no|some|online|customer|user|member|student|patient|photo|image|appointment|table|class|contact|product|live|upi|card|razorpay|stripe)\\s+)*(?:bookings?|appointments?|reservations?|payments?|orders?|ordering|checkout|cart|gallery|login(?: system)?|sign[ -]?in|registration|accounts?|newsletter|blog|contact form|reviews?|search|chat)\\b";
+function featureParts(quote) {
+  const pieces = quote.split(
+    RegExp(
+      "(?:\\s*,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or)\\s+)(?=" + wish + ")",
+      "gi"
+    )
+  );
+  if (pieces.length < 2) return;
+  const name = (p) => title("Features", p);
+  let at = 0;
+  let lead = "";
+  const start = pieces[0].search(RegExp("\\b" + wish, "i"));
+  if (start >= 0) lead = pieces[0].slice(0, start);
+  else {
+    const opening = pieces[0].match(
+      /^.*?\b(?:need|want|would like|require|add|include)\s+/i
+    )?.[0];
+    if (!opening || !patterns.Pages.test(pieces[0])) return;
+    lead = opening;
+    at = pieces.shift().length;
+  }
+  if (pieces.some((p) => name(p) === labels.Features)) return;
+  const out = [];
+  for (const p of pieces) {
+    const offset = quote.indexOf(p, at);
+    at = offset + p.length;
+    const last = out.at(-1);
+    if (last && name(last.part) === name(p)) {
+      last.part += " and " + p;
+      continue;
+    }
+    const own2 = !out.length && start >= 0 || /^(?:no|not|without)\b/i.test(p);
+    out.push({ part: (own2 ? p : lead + p).replace(/[,.\s]+$/, ""), offset });
+  }
+  return out.length > 1 || start < 0 ? out : void 0;
 }
 function classify(quote) {
   let areas = categories.filter((a) => patterns[a].test(quote));
@@ -20054,7 +20194,7 @@ function classify(quote) {
   const drop = (a) => {
     areas = areas.filter((x) => x !== a);
   };
-  const supplying = /\b(provide|providing|supply|supplied|send|sending|share|deliver|prepare|write)\b/i.test(
+  const supplying = /\b(provide[ds]?|providing|supply|supplied|send|sending|sent|given|shared?|deliver|prepare|write)\b/i.test(
     quote
   );
   if (has("Content") && supplying) {
@@ -20072,6 +20212,26 @@ function classify(quote) {
     drop("Budget");
     drop("Content");
   }
+  if (has("Budget") && !/\b(?:budget|spend|afford|invest|quote)\b/i.test(quote) && /\d\s*(?:\/|per\b|a\b|each\b)\s*(?:mo\b|month|yr\b|year|week|day|user|seat|person|student|member|class|session|item|head|plate)?|\b(?:plan|subscription|ticket|membership)\b/i.test(
+    quote
+  )) {
+    drop("Budget");
+    if (!areas.length) areas = ["Features"];
+  }
+  if (has("Budget") && areas.length > 1 && !/\d/.test(quote) && !/\b(?:budget|cost|spend|afford|quote|charge|expensive|cheap)\b/i.test(
+    quote
+  ))
+    drop("Budget");
+  if (has("Deadline") && /\b(?:load|open|respond|run|work)s? (?:\w+ ){0,2}(?:quickly|fast)\b/i.test(
+    quote
+  )) {
+    drop("Deadline");
+    if (!areas.length) areas = ["Features"];
+  }
+  if (has("Deadline") && areas.length > 1 && !day.test(normal(quote)) && !/\b(?:deadline|go live|live by|due|by|before|asap|urgent(?:ly)?|quickly|soon|timeline)\b/i.test(
+    quote
+  ))
+    drop("Deadline");
   if (has("Features") && /\bat launch\b/i.test(quote) && !/\d/.test(quote))
     drop("Deadline");
   if (has("Content") && /\bmenu text\b/i.test(quote) && has("Features") && !topic(quote))
@@ -20128,6 +20288,87 @@ function addSuggestions(source, items, suggestions, reply) {
   }
   items.sort((a, b) => a.at - b.at);
 }
+function joinClauses(source, items) {
+  for (let n = items.length - 1; n > 0; n--) {
+    const a = items[n - 1], b = items[n];
+    if (a.area === b.area && ["Hosting", "Content", "Style"].includes(a.area) && a.status === "Confirmed" && b.status === "Confirmed" && /^\s*,?\s*(?:and|but)?\s*$/i.test(
+      source.slice(a.at + a.quote.length, b.at)
+    ) && !/[.!?\n]/.test(source.slice(a.at + a.quote.length - 1, b.at))) {
+      const quote = source.slice(a.at, b.at + b.quote.length);
+      items.splice(n - 1, 2, { ...a, quote, text: quote });
+    }
+  }
+}
+var pageCount = (s) => normal(s).match(/\b(\d+) (?:web ?)?(?:pages?|screens?)\b/)?.[1];
+function namedPages(s) {
+  const list = s.match(/\(([^)]+)\)/)?.[1] || s.match(/pages?\s*[:–—-]\s*([^.!?]+)/i)?.[1];
+  if (!list || /\b(?:etc|and more|like|such as)\b/i.test(list)) return;
+  const commas = list.split(/,\s*(?:and )?/i).filter(Boolean).length, all = list.split(/,\s*(?:and )?|\s+and\s+/i).filter(Boolean).length;
+  return all > 1 ? [commas, all] : void 0;
+}
+function flagConflicts(items) {
+  const clash = /* @__PURE__ */ new Map();
+  const mark = (list, note2, question2) => list.forEach((i) => clash.set(i, { note: note2, question: question2 }));
+  const agreed = (area) => items.filter((i) => i.area === area && safe(i) && i.quote);
+  const both = (list) => [...new Set(list)].join(" and ").replace(/[.]+$/, "");
+  const budget = agreed("Budget");
+  if (budget.length > 1 && budgetsDisagree(budget.map(wording))) {
+    const said = both(
+      budget.map(
+        (i) => wording(i).match(
+          /(?:[₹$€£]\s?|\b(?:inr|usd|eur|gbp|rs\.?)\s?)?\d[\d,]*(?:\.\d+)?k?/i
+        )?.[0] || wording(i)
+      )
+    );
+    mark(
+      budget,
+      "The client gave different amounts: " + said + ".",
+      "You mentioned " + said + ". Which one is the final budget?"
+    );
+  }
+  const launch = agreed("Deadline");
+  if (launch.length > 1 && datesDisagree(launch.map(wording))) {
+    const said = both(
+      launch.flatMap((i) => dates(wording(i))).map((d) => d.text)
+    );
+    mark(
+      launch,
+      "The client gave different dates: " + said + ".",
+      "You mentioned " + said + ". Which one is the launch date?"
+    );
+  }
+  const pages = agreed("Pages").filter((i) => pageCount(wording(i)));
+  const counts2 = both(pages.map((i) => pageCount(wording(i))));
+  if (counts2.includes(" and "))
+    mark(
+      pages,
+      "The client gave different page counts: " + counts2 + ".",
+      "You mentioned " + counts2 + " pages. How many do you need, and which ones?"
+    );
+  for (const i of pages) {
+    const count = pageCount(wording(i)), named = namedPages(wording(i));
+    if (!clash.has(i) && named && !named.includes(+count))
+      mark(
+        [i],
+        "The client asked for " + count + " pages but named " + named.at(-1) + ".",
+        "You asked for " + count + " pages and named " + named.at(-1) + ". Which pages do you need?"
+      );
+  }
+  const features2 = agreed("Features");
+  for (const a of features2)
+    for (const b of features2)
+      if (a !== b && a.title === b.title && !clash.has(a) && opposite(wording(a), wording(b)))
+        mark(
+          [a, b],
+          "The client asked for this and also ruled it out.",
+          "Do you want this or not: " + a.title.toLowerCase() + "?"
+        );
+  if (!clash.size) return items;
+  return items.map((i) => {
+    const found = clash.get(i);
+    return found ? { ...i, status: "Unclear", conflict: true, ...found } : i;
+  });
+}
 function read(source, suggestions = [], reply = false) {
   const items = [];
   for (const { quote, at } of segments(source)) {
@@ -20143,6 +20384,7 @@ function read(source, suggestions = [], reply = false) {
       continue;
     }
     const areas = classify(quote);
+    if (!areas.length && !reply && justAWebsite.test(quote)) continue;
     if (!areas.length && !reply && !asks.test(quote)) continue;
     const dateAnswer = reply && /^\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4}[.!]?$/i.test(
       quote
@@ -20153,22 +20395,26 @@ function read(source, suggestions = [], reply = false) {
       continue;
     for (const area of areas) {
       const status = !!unclearReason(area, quote) || !patterns[area].test(quote) && !(area === "Deadline" && dateAnswer) && !(area === "Features" && (selfService.test(quote) || audience.test(quote))) ? "Unclear" : "Confirmed";
-      const parts = area === "Features" && featureParts(quote, at) || [
-        { quote, at }
-      ];
-      for (const part of parts)
+      const reason = unclearReason(area, quote);
+      const parts = area === "Features" ? featureParts(quote) : void 0;
+      for (const { part, offset } of parts || [{ part: "", offset: 0 }]) {
+        const said = part || quote;
         items.push({
           area,
-          ...part,
-          title: title(area, part.quote),
+          quote,
+          at,
+          title: title(area, said),
           status,
-          id: area + "-" + part.at,
-          text: part.quote,
-          question: question(area, part.quote),
-          reply
+          id: area + "-" + (at + offset),
+          text: said,
+          question: question(area, said),
+          reply,
+          ...part ? { part, ...reason ? { note: reason } : {} } : {}
         });
+      }
     }
   }
+  joinClauses(source, items);
   const priced = items.some(
     (i) => i.area === "Budget" && !asksPrice.test(i.quote)
   );
@@ -20178,6 +20424,7 @@ function read(source, suggestions = [], reply = false) {
   items.length = 0;
   items.push(...kept);
   addSuggestions(source, items, suggestions, reply);
+  if (!reply) items.splice(0, items.length, ...flagConflicts(items));
   if (!reply) {
     for (const area of categories.slice(0, 7))
       if (!items.some((i) => i.area === area))
@@ -20195,7 +20442,7 @@ function read(source, suggestions = [], reply = false) {
   return items;
 }
 function warning(i) {
-  return i.quote ? check2(i.quote, i.text) : null;
+  return i.quote ? check2(wording(i), i.text) : null;
 }
 function statement(i) {
   const length = i.text.trim().split(/\s+/).length;
@@ -20230,8 +20477,8 @@ function questions(items) {
 function tasks(items) {
   return items.filter(safe).flatMap((i) => {
     const pages = i.area === "Pages" ? i.text.match(/\(([^)]+)\)/)?.[1] || i.text.match(/pages?\s*[:–—-]\s*([^.!?]+)/i)?.[1] : void 0;
-    const names = pages?.split(/,\s*(?:and )?|\s+and\s+/i).map((t) => t.trim()).filter(Boolean);
-    const list = names && names.length > 1 && !negatives.test(i.text) && names.length === Number(normal(i.text).match(/\b(\d+) pages/)?.[1]) ? names.map((t) => t + " page") : [statement(i)];
+    const names2 = pages?.split(/,\s*(?:and )?|\s+and\s+/i).map((t) => t.trim()).filter(Boolean);
+    const list = names2 && names2.length > 1 && !negatives.test(i.text) && names2.length === Number(normal(i.text).match(/\b(\d+) pages/)?.[1]) ? names2.map((t) => t + " page") : [statement(i)];
     return list.map((text) => ({
       id: i.id + ":" + text,
       text,
@@ -20392,7 +20639,9 @@ var item = external_exports.object({
   reply: external_exports.boolean().optional(),
   match: external_exports.string().optional(),
   ai: external_exports.enum(["found", "questioned", "matched"]).optional(),
-  note: external_exports.string().max(200).optional()
+  note: external_exports.string().max(300).optional(),
+  part: external_exports.string().max(6e3).optional(),
+  conflict: external_exports.boolean().optional()
 }).strict();
 var project = external_exports.object({
   name: external_exports.string().trim().min(1).max(70),

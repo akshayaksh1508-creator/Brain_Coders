@@ -57,7 +57,7 @@ export function Home() {
     load();
   }, []);
   async function create() {
-    if (loading || msg.trim().length < 3) return;
+    if (loading || msg.trim().length < 3 || msg.length > 6000) return;
     wait(true);
     fail("");
     try {
@@ -77,6 +77,10 @@ export function Home() {
       });
       if (!res.ok) throw Error();
       open({ ...(await res.json()), aiSkipped: ai && !points });
+      paste("");
+      setCustomer("");
+      rename("");
+      allow(false);
       window.scrollTo(0, 0);
       choose("All");
       search("");
@@ -155,7 +159,7 @@ export function Home() {
         {recent && !query && !client && filter === "All" && (
           <section className="resume">
             <div>
-              <small>LAST UPDATED · {recent.client}</small>
+              <small>CONTINUE WITH · {recent.client}</small>
               <h2>{recent.name}</h2>
               <div className="actions">
                 <button

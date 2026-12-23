@@ -6,12 +6,23 @@ import {
   question,
   questions,
   segments,
+  wording,
+  flagConflicts,
   tasks,
   safe,
   type Item,
   type Suggestion,
 } from "./engine.js";
 import { mask, normal } from "./rules.js";
+import {
+  amounts,
+  budgetsDisagree,
+  currencies,
+  impossibleDate,
+  noDecision,
+  opposite,
+  settleOr,
+} from "./facts.js";
 const dropSender = (line: string) =>
   line
     .trim()
@@ -116,7 +127,7 @@ function featureKey(s: string) {
   return category?.[0].toLowerCase().replace(/s$/, "") || "";
 }
 // A short answer such as "No" is only identifiable through its question.
-const itemKey = (i: Item) => featureKey(i.quote) || featureKey(i.question);
+const itemKey = (i: Item) => featureKey(wording(i)) || featureKey(i.question);
 function relatedItems(candidate: Item, items: Item[]) {
   const same = items.filter(
     (x) =>
@@ -124,9 +135,18 @@ function relatedItems(candidate: Item, items: Item[]) {
       x.area !== "Other" &&
       !x.id.startsWith("idea-"),
   );
+  const group = same.filter((x) => x.conflict);
+  if (group.length && group.length === same.length)
+    // Both sides of a clash wait for the same answer.
+    if (new Set(group.map((x) => x.question)).size === 1) return [group[0]];
   if (candidate.area !== "Features") return same;
   const key = itemKey(candidate);
   const matches = same.filter((x) => !!key && itemKey(x) === key);
+  if (
+    matches.length > 1 &&
+    matches.every((x) => x.conflict && x.question === matches[0].question)
+  )
+    return [matches[0]];
   if (matches.length) return matches;
   return same.filter((x) => x.status === "Missing");
 }
@@ -144,9 +164,20 @@ export function applyAnswers(
     const value = { ...row, idea: previous?.idea };
     if (previous) {
       replaced.add(previous.id);
-      next = next.map((x) => (x === previous ? value : x));
+      next = next
+        .filter(
+          (x) =>
+            x === previous ||
+            !(
+              previous.conflict &&
+              x.conflict &&
+              x.question === previous.question
+            ),
+        )
+        .map((x) => (x === previous ? value : x));
     } else next.push(value);
   }
+  next = flagConflicts(next);
   const checks = new Set(done);
   const work = tasks(next);
   const original = tasks(items);
@@ -215,7 +246,7 @@ export function reconcileReply(
           )));
     const conflicting =
       /\b(either|or|instead of|not sure|between|up to you|maybe|possibly|undecided|tbc|tbd)\b/i.test(
-        row.quote,
+        settleOr(row.quote),
       );
     if (
       !partOnly &&
@@ -308,8 +339,12 @@ function splitBlocks(raw: string, slots: Slot[]): Block[] {
 const yesOrNo = /^(?:yes|no|yeah|yep|nope)[,.! ]*$/i;
 const thanks =
   /^(?:ok(?:ay)?|sure|agreed|looks good|sounds good|fine|great|thanks|thank you|hi|hello)[,.! ]*$/i;
-const doubtful =
+const doubts =
   /\b(?:not sure|maybe|might|may|perhaps|possibly|probably|depends|later|tbd|tbc|either|or|unsure|undecided|don['’]t know|(?:you|u) decide|up to (?:you|u)|your choice|whatever|any(?:thing)?)\b|\?/i;
+const doubtful = {
+  test: (s: string) =>
+    doubts.test(settleOr(s)) || noDecision.test(s) || !!impossibleDate(s),
+};
 const continues =
   /^(?:they|this|it|that|everything|all of)\b|^(?:i|we|customers|users|visitors|people) (?:should|must|can|will|would) also\b/i;
 // "Yes" answers one closed question. It cannot choose a provider or a price.
@@ -319,72 +354,12 @@ const isClosed = (q: string) =>
     q,
   );
 
-const filler = new Set(
-  "we i you our my the a an do does not no don't dont need want require should must will please have any at launch for to be it also yes only is are of".split(
-    " ",
-  ),
-);
-const words = (s: string) =>
-  new Set(
-    s
-      .toLowerCase()
-      .replace(/’/g, "'")
-      .match(/[a-z']+/g)
-      ?.filter((w) => !filler.has(w)) || [],
-  );
-const refuses = (s: string) => /\b(?:no|not|without|never)\b|n['’]t\b/i.test(s);
-const amounts = (s: string) =>
-  [...s.matchAll(/\d[\d,]*(?:\.\d+)?\s*k?\b/gi)].map(([n]) =>
-    /k$/i.test(n)
-      ? parseFloat(n.replace(/,/g, "")) * 1000
-      : +n.replace(/[,\s]/g, ""),
-  );
-const currencies = (s: string) =>
-  new Set(
-    (
-      s.match(/₹|\brs\b|\binr\b|rupees|\$|\busd\b|€|\beur\b|£|\bgbp\b/gi) || []
-    ).map((c) =>
-      /₹|rs|inr|rupees/i.test(c)
-        ? "inr"
-        : /\$|usd/i.test(c)
-          ? "usd"
-          : /€|eur/i.test(c)
-            ? "eur"
-            : "gbp",
-    ),
-  );
 // Several sentences may describe one decision. Two that disagree never merge.
 function contradicts(area: Item["area"], a: string, b: string) {
-  if (area === "Budget") {
-    if (currencies(a + " " + b).size > 1) return true;
-    const parts = [...segments(a), ...segments(b)].map((s) => s.quote);
-    const most: number[] = [],
-      ideal: number[] = [],
-      plain: number[] = [];
-    for (const p of parts) {
-      const n = amounts(p);
-      if (n.length > 1) ideal.push(...n);
-      else if (/\b(?:prefer\w*|ideal\w*|target)\b/i.test(p)) ideal.push(...n);
-      else if (/\b(?:max\w*|limit|most|up to)\b/i.test(p)) most.push(...n);
-      else plain.push(...n);
-    }
-    const top = new Set(most),
-      said = new Set(plain);
-    if (top.size > 1 || said.size > 1) return true;
-    if (plain.length && [...most, ...ideal].some((n) => !said.has(n)))
-      return true;
-    return most.length > 0 && ideal.some((n) => n > most[0]);
-  }
+  const [x, y] = [a, b].map((t) => segments(t).map((s) => s.quote));
+  if (area === "Budget") return budgetsDisagree([...x, ...y]);
   if (area === "Deadline" || area === "Pages") return true;
-  for (const x of segments(a))
-    for (const y of segments(b)) {
-      if (refuses(x.quote) === refuses(y.quote)) continue;
-      const p = words(x.quote),
-        q = words(y.quote);
-      const [small, large] = p.size < q.size ? [p, q] : [q, p];
-      if ([...small].every((w) => large.has(w))) return true;
-    }
-  return false;
+  return x.some((p) => y.some((q) => opposite(p, q)));
 }
 const settled = (i: Item) => i.status === "Confirmed";
 function belongs(group: Item, row: Item) {
@@ -401,6 +376,7 @@ function belongs(group: Item, row: Item) {
 }
 const joined = (group: Item, quote: string): Item => ({
   ...group,
+  part: undefined,
   quote,
   text: quote,
 });
@@ -444,6 +420,7 @@ export function planReply(
       !itemKey(row) ||
       itemKey(row) === itemKey(about));
   const elsewhere = (row: Item, about: Item) => {
+    if (about.area === "Other") return false;
     if (
       about.area === "Handover" &&
       !["Budget", "Deadline", "Hosting"].includes(row.area) &&
@@ -531,6 +508,14 @@ export function planReply(
       }
       continue;
     }
+    if (
+      slot?.item &&
+      noDecision.test(block.text) &&
+      !/[.!?]\s+\S/.test(block.text)
+    ) {
+      short(block.text.replace(/[.! ]+$/, ""), slot, true, order);
+      continue;
+    }
     const rows = combineDetails(
       block.text,
       // The question number already says what a numbered answer is about.
@@ -544,7 +529,9 @@ export function planReply(
           i.area === "Features" &&
           rows.some((x) => x.at === i.at && x.area === "Handover")
         ) &&
-        rows.findIndex((x) => x.area === i.area && x.quote === i.quote) === n,
+        rows.findIndex(
+          (x) => x.area === i.area && wording(x) === wording(i),
+        ) === n,
     );
     if (
       numbered &&
@@ -556,6 +543,17 @@ export function planReply(
       continue;
     }
     const about = slot?.item;
+    // "Razorpay" is enough when the question asks for a provider.
+    if (
+      about &&
+      useful.length &&
+      block.text.trim().split(/\s+/).length < 5 &&
+      useful.every((row) => suits(row, about)) &&
+      !useful.every(settled)
+    ) {
+      short(block.text.replace(/[.! ]+$/, ""), slot, true, order);
+      continue;
+    }
     // The number already says what this answers, even when the client uses
     // words that belong to another part of the brief.
     if (
@@ -587,8 +585,18 @@ export function planReply(
       });
       continue;
     }
+    const main = about && useful.find((row) => suits(row, about));
     let group: Draft | undefined;
     for (const row of useful) {
+      // A stray keyword in the answer is not a second decision.
+      if (
+        main &&
+        row !== main &&
+        row.at === main.at &&
+        row.area !== main.area &&
+        !settled(row)
+      )
+        continue;
       if (
         group &&
         group.row.at + group.row.quote.length <= row.at &&
@@ -665,7 +673,9 @@ export function planReply(
         bare ||
         !items.some(
           (i) =>
-            safe(i) && i.area === row.area && tidy(i.quote) === tidy(row.quote),
+            safe(i) &&
+            i.area === row.area &&
+            tidy(wording(i)) === tidy(wording(row)),
         ),
     )
     .map(({ row, linked, bare, block }, index) => {
@@ -735,7 +745,7 @@ export function refineScope(source: string, items: Item[]) {
   const priced = intake.some((x) => x.area === "Budget" && x.at >= 0);
   for (const item of items) {
     const untouched =
-      !item.ai && item.quote === item.text && !item.asked && !item.idea;
+      !item.ai && wording(item) === item.text && !item.asked && !item.idea;
     if (!untouched) {
       next.push(item);
       continue;
@@ -772,6 +782,10 @@ export function refineScope(source: string, items: Item[]) {
     if (item.area === "Budget" && item.at >= 0 && priced && !byId.has(item.id))
       continue;
     const fresh = byId.get(item.id);
+    if (item.area === "Features" && fresh?.part && !item.part) {
+      next.push(fresh);
+      continue;
+    }
     if (
       item.area === "Features" &&
       fresh &&
@@ -784,7 +798,7 @@ export function refineScope(source: string, items: Item[]) {
     next.push(item);
   }
   for (const feature of parts) {
-    const key = featureKey(feature.quote);
+    const key = itemKey(feature);
     if (
       !key ||
       next.some(
@@ -801,7 +815,7 @@ export function refineScope(source: string, items: Item[]) {
           x.at <= feature.at &&
           x.at + x.quote.length >= feature.at + feature.quote.length &&
           (x.quote.includes(" and ") || /\bgallery\b/i.test(x.quote)),
-      ) || items.some((x) => x.reply && x.match === "Features-" + feature.at);
+      ) || items.some((x) => x.reply && x.match === feature.id);
     if (origin) next.push(feature);
   }
   return next;
@@ -820,6 +834,10 @@ export function reanalyseSaved(
   const plan = planReply(raw, scope, sent).filter(
     ({ row }) => !skipped.some((q) => q && row.quote.includes(q)),
   );
+  // Answers that are already in the brief stay as they were accepted.
+  const accepted = scope.filter((i) => i.reply).map((i) => i.quote);
+  for (let n = plan.length - 1; n >= 0; n--)
+    if (accepted.some((q) => q.includes(plan[n].row.quote))) plan.splice(n, 1);
   // Keep the place a person already chose for an answer still in review.
   for (const p of plan) {
     const earlier = waiting.find((w) => w.quote === p.row.quote);
@@ -832,7 +850,8 @@ export function reanalyseSaved(
     const old = scope.find((x) => x.id === row.match);
     return (
       !old ||
-      (old.quote === old.text && (!old.reply || row.quote.includes(old.quote)))
+      (wording(old) === old.text &&
+        (!old.reply || row.quote.includes(old.quote)))
     );
   });
   const result = reconcilePlan(

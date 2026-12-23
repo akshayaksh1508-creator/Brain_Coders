@@ -60,6 +60,9 @@ import {
   safe,
   exportBrief,
   audit,
+  capital,
+  existingProduct,
+  wording,
   dismissAi,
   leftover,
   statement,
@@ -91,6 +94,7 @@ import {
   type Tab,
   type Version,
 } from "./ui";
+import { noDecision } from "./facts";
 import type { Project } from "./records";
 
 const tabs = {
@@ -190,7 +194,9 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
   const brief = exportBrief(name, items),
     checklist = [
       name + " • Checklist",
-      ...work.map((t) => (done.includes(t.id) ? "[x] " : "[ ] ") + t.text),
+      ...work.map(
+        (t) => (done.includes(t.id) ? "[x] " : "[ ] ") + capital(t.text),
+      ),
     ].join("\n");
   const questionList = included
     .map((q, j) => j + 1 + ". " + q.question)
@@ -410,8 +416,8 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
         <div className="actions">
           <button
             onClick={() => {
-              write(i.quote);
-              update(i, { text: i.quote, asked: false });
+              write(wording(i));
+              update(i, { text: wording(i), asked: false });
               edit("");
               notify("Restored the original wording");
             }}
@@ -419,7 +425,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
             <Undo2 />
             Undo
           </button>
-          <button onClick={() => openQuestion(i)}>Ask</button>
+          <button onClick={() => openQuestion(i)}>Ask the client</button>
           <button disabled={!draft.trim()} onClick={() => makeIdea(i)}>
             Keep as our idea
           </button>
@@ -461,6 +467,13 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
               Add idea
             </button>
           </div>
+          {tab === "Review" && existingProduct(source) && (
+            <p className="notice">
+              This reads like a bug report or a change to an existing product.
+              BriefReady checks requests for new websites, so some Missing
+              points may not apply. Select one to remove it.
+            </p>
+          )}
           <div className="meter">
             <div
               role="img"
@@ -552,13 +565,13 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                     </span>
                     <span className="detail">
                       <b>{i.title}</b>
-                      <span>{statement(i) || "To be confirmed"}</span>
+                      <span>{capital(statement(i)) || "To be confirmed"}</span>
                       {statusOf(i) === "Unclear" && !warning(i) && (
                         <span className="why">
                           {i.asked
                             ? "Waiting for the client’s answer."
                             : i.note ||
-                              unclearReason(i.area, i.quote) ||
+                              unclearReason(i.area, wording(i)) ||
                               "The client hasn’t settled this yet."}
                         </span>
                       )}
@@ -631,9 +644,22 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                   </div>
                 )}
                 {active && editing !== i.id && i.status === "Missing" && (
-                  <button className="link ask" onClick={() => openQuestion(i)}>
-                    Ask about {i.title.toLowerCase()} <ArrowRight />
-                  </button>
+                  <div className="missingChoice">
+                    <button className="link" onClick={() => openQuestion(i)}>
+                      Ask about {i.title.toLowerCase()} <ArrowRight />
+                    </button>
+                    {!i.idea && (
+                      <button
+                        onClick={() => {
+                          set(items.filter((x) => x !== i));
+                          select("");
+                          notify(i.title + " removed from this brief");
+                        }}
+                      >
+                        Doesn’t apply here
+                      </button>
+                    )}
+                  </div>
                 )}
                 {active && editing !== i.id && warning(i) && (
                   <p className="notice">{warning(i)?.reason}</p>
@@ -1042,7 +1068,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                   }
                 />
                 <span className={done.includes(t.id) ? "strike" : ""}>
-                  {t.text}
+                  {capital(t.text)}
                 </span>
               </label>
               <button
@@ -1157,6 +1183,19 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
     const match = p?.match;
     const related = items.find((i) => i.id === match);
     const approve = () => {
+      // "Not decided yet" is not a new requirement. Keep the client's earlier
+      // words and ask again.
+      if (related && noDecision.test(p.quote)) {
+        logEvent("Skipped change · " + p.title + ", still undecided", p.quote);
+        install({
+          items: items.map((i) => (i === related ? { ...i, asked: true } : i)),
+          done,
+          omit: omit.filter((id) => id !== related.id),
+          pending: pending.slice(1),
+        });
+        notify("Kept as an open question");
+        return;
+      }
       const next = { ...p, idea: related?.idea, ai: undefined };
       logEvent("Applied reply · " + next.title, next.quote);
       install({
@@ -1395,7 +1434,11 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                 </button>
                 <button className="dark" disabled={busy} onClick={approve}>
                   <Check />
-                  {safe(p) ? "Approve change" : "Keep open"}
+                  {safe(p)
+                    ? "Approve change"
+                    : noDecision.test(p.quote)
+                      ? "Ask again later"
+                      : "Keep open"}
                 </button>
               </div>
             </div>
@@ -1446,7 +1489,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
               Paste a plain-text draft. Put one statement per line or sentence.
             </p>
             <textarea
-              aria-label="Outside draft"
+              aria-label="Outgoing draft"
               rows={9}
               value={outside}
               maxLength={9000}
@@ -1763,7 +1806,7 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                   if (i)
                     update(i, {
                       idea: idea.trim(),
-                      text: i.quote,
+                      text: wording(i),
                       ...(i.id.startsWith("idea-")
                         ? {
                             question:
@@ -1836,6 +1879,13 @@ export function App({ initial, back }: { initial: Session; back: () => void }) {
                 Review the plain text before sharing. Unresolved items and
                 suggestions keep their labels.
               </p>
+              {settled < items.length && (
+                <p className="warn">
+                  <CircleAlert />
+                  {items.length - settled} of {items.length} points are not
+                  settled. They are labelled “To be confirmed” below.
+                </p>
+              )}
               <textarea
                 aria-label="Brief preview"
                 readOnly

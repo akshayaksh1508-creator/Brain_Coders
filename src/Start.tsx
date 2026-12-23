@@ -100,7 +100,8 @@ export function Start(p: {
   allow: (b: boolean) => void;
   create: () => void;
 }) {
-  const ready = p.msg.trim().length > 2;
+  const tooLong = p.msg.length > 6000;
+  const ready = p.msg.trim().length > 2 && !tooLong;
   return (
     <section className={"start" + (p.compact ? " returning" : "")}>
       <div className="pasteSide">
@@ -127,11 +128,17 @@ export function Start(p: {
             rows={p.compact ? 4 : 7}
             required
             minLength={3}
-            maxLength={6000}
             placeholder="Paste the WhatsApp message or email here"
             value={p.msg}
             onChange={(e) => p.paste(e.target.value)}
           />
+          {tooLong && (
+            <p className="warn" role="alert">
+              This message is {(p.msg.length - 6000).toLocaleString("en-IN")}{" "}
+              characters over the 6,000 limit. Shorten it, or review it in two
+              parts.
+            </p>
+          )}
           <div className="samples">
             <span>Try one:</span>
             {examples.map((x) => (

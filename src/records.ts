@@ -28,7 +28,9 @@ const item = z
     reply: z.boolean().optional(),
     match: z.string().optional(),
     ai: z.enum(["found", "questioned", "matched"]).optional(),
-    note: z.string().max(200).optional(),
+    note: z.string().max(300).optional(),
+    part: z.string().max(6000).optional(),
+    conflict: z.boolean().optional(),
   })
   .strict();
 const project = z

@@ -2074,3 +2074,17 @@ progress::-webkit-progress-value {
 .placed > small {
   margin: 0;
 }
+.missingChoice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 0 24px 14px 64px;
+}
+.missingChoice button {
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .missingChoice {
+    padding-left: 12px;
+  }
+}

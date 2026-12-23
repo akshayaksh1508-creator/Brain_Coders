@@ -282,7 +282,7 @@ const parts = {
     log("\nDraft check, history and saving");
     await tab("Draft check");
     await page
-      .getByLabel("Outside draft")
+      .getByLabel("Outgoing draft")
       .fill("Cash only. We need three pages (Home, Menu and Contact).");
     await button("Compare draft").click();
     const diff = await page.locator("main").innerText();
@@ -320,7 +320,9 @@ const parts = {
     await saved();
     await second.locator(".tabs button", { hasText: "Checklist" }).click();
     await second.getByRole("checkbox").nth(2).check();
-    await second.getByText("changed in another tab").waitFor({ timeout: 15000 });
+    await second
+      .getByText("changed in another tab")
+      .waitFor({ timeout: 15000 });
     ok(true, "An older tab cannot overwrite newer work");
     await second.close();
 
@@ -536,6 +538,125 @@ const parts = {
       "The approved answer reaches the checklist",
     );
     await b.context.close();
+  },
+  async reported(ok, log, serious) {
+    log("\nReported by testers");
+    const v = await visitor({ viewport: { width: 862, height: 722 } });
+    const { page, button } = v;
+    // Every control must receive a real click at its centre.
+    const reachable = async (l) => {
+      await l.scrollIntoViewIfNeeded();
+      return l.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          r.x + r.width / 2,
+          r.y + r.height / 2,
+        );
+        return el === hit || el.contains(hit);
+      });
+    };
+    const missed = [];
+    const all = async (names) => {
+      for (const n of names)
+        if (!(await reachable(button(n).first()))) missed.push(n);
+    };
+    await all(["Delete “might”", "Bakery", "Yoga studio", "One vague line"]);
+    await button("Bakery", true).click();
+    await all(["Review this request"]);
+    await page.getByLabel("Client’s message").evaluate((el) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      ).set.call(el, "a".repeat(6120));
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    ok(
+      (await button("Review this request").isDisabled()) &&
+        (await page
+          .getByText("120 characters over the 6,000 limit")
+          .isVisible()),
+      "A message over 6,000 characters cannot be reviewed",
+    );
+    await v.start(
+      "Budget is INR 30,000. Our fixed budget is INR 60,000. Make it modern. We need the website live by 30 February 2027.",
+    );
+    await all([
+      "How it works",
+      "Limited review",
+      "Export",
+      "Add idea",
+      "Mark complete",
+    ]);
+    ok(
+      !missed.length,
+      "Buttons take real clicks at 862 by 722" +
+        (missed.length ? ", except " + missed : ""),
+    );
+    ok(
+      (await page.locator(".badge.Confirmed").count()) === 0 &&
+        (await page.getByText("is not a real date").isVisible()),
+      "Clashing budgets and an impossible date are not confirmed",
+    );
+    ok(
+      await page
+        .getByRole("button", { name: /Ask the client \d questions/ })
+        .isVisible(),
+      "They count as open questions",
+    );
+    await button("Export").click();
+    ok(
+      await page.getByText(/points are not\s+settled/).isVisible(),
+      "Export warns about unsettled points",
+    );
+    await serious(page, "the export warning");
+    await button("Close", true).click();
+    await button("Edit Visual direction").click();
+    await page
+      .locator(".edit")
+      .getByRole("button", { name: "Ask the client" })
+      .click();
+    ok(
+      await page.getByRole("dialog", { name: "Ask the client" }).isVisible(),
+      "Ask in the editor opens the question",
+    );
+    await button("Add to questions").click();
+    ok(
+      await page.getByText("Questions for the client").isVisible(),
+      "The question is added and shown",
+    );
+    await v.tab("Review");
+    await page.locator(".pick", { hasText: "Hosting & domain" }).click();
+    await button("Doesn’t apply here").click();
+    ok(
+      (await page.locator(".pick", { hasText: "Hosting & domain" }).count()) ===
+        0,
+      "A Missing point that does not apply can be removed",
+    );
+    await v.reply("1. Still thinking");
+    await button("Ask again later").click();
+    await v.tab("Checklist");
+    ok(
+      !(await page.locator("main").innerText()).includes("Still thinking"),
+      "An undecided answer never reaches the checklist",
+    );
+    await v.saved();
+    await button("Back to projects").click();
+    await page.locator("button.record").first().waitFor();
+    ok(
+      (await page.getByLabel("Client’s message").inputValue()) === "",
+      "The form is empty after returning",
+    );
+    await v.start("The export button crashes on Safari when I click it twice.");
+    ok(
+      await page.getByText("This reads like a bug report").isVisible(),
+      "A bug report is pointed out",
+    );
+    ok(
+      v.problems.length === 0,
+      "No page errors in these checks" +
+        (v.problems[0] ? ": " + v.problems[0] : ""),
+    );
+    await v.context.close();
   },
   async storage(ok, log) {
     log("\nStorage blocked");

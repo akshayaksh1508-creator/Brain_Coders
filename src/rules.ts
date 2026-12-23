@@ -67,6 +67,8 @@ export function check(source: string, draft: string) {
     .find((w) => tentative.test(w) && !b.split(" ").includes(w));
   let reason = "";
   if (!b) reason = "The requirement is empty.";
+  else if (/[~≈]/.test(source) && !/[~≈]/.test(draft) && !tentative.test(b))
+    reason = "Removing “~” turns an estimate into a fixed amount.";
   else if (lost)
     reason = "Removing “" + lost + "” can turn a possibility into a promise.";
   else if (
