@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
 import { blocksToText, copyBlocks, copyOptions, plural, type CopyBlock, type CopyKind } from "@/lib/copy";
+import { interpretReply, matchReplies } from "@/lib/replies";
 import { hedgeSpan } from "@/lib/trace";
-import type { Column, Span } from "@/lib/types";
+import type { Column, Reading, Span } from "@/lib/types";
 import { CardTile, EditFields, Tag, WaysOut, type Draft } from "./CardTile";
 import { MessageList } from "./MessagePanel";
 import { Sheet, Tick } from "./Sheet";
@@ -81,7 +82,9 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const [current, setCurrent] = useCurrentGroup(order, narrow);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"copy" | "message" | null>(null);
+  const [sheet, setSheet] = useState<"copy" | "message" | "replies" | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [replyOverrides, setReplyOverrides] = useState<Record<number, { cardId?: string; column?: Column }>>({});
   const [result, setResult] = useState<{ kind: CopyKind; ok: boolean; blocks: CopyBlock[]; title: string; about: string } | null>(null);
   const [focus, setFocus] = useState<{ card?: string; sentence?: string } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -156,6 +159,44 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
     setSheet("copy");
   };
 
+  const openReplies = () => {
+    save();
+    setReplyText("");
+    setReplyOverrides({});
+    setSheet("replies");
+  };
+
+  const replyPlan = useMemo(() => (sheet === "replies" ? matchReplies(replyText, board) : { matches: [], unmatched: [] }), [sheet, replyText, board]);
+
+  const effectiveReplies = useMemo(() => {
+    return replyPlan.matches.map((match, index) => {
+      const override = replyOverrides[index];
+      const targetView = override?.cardId ? board.columns.ask.find((v) => v.card.id === override.cardId) : board.columns.ask.find((v) => v.card.id === match.cardId);
+      const base = override?.cardId && targetView ? { ...match, cardId: targetView.card.id, questionNumber: targetView.number, questionText: targetView.question ?? targetView.title, ...interpretReply(match.segment.text, targetView) } : match;
+      const column = override?.column ?? base.column;
+      const reading: Reading = column === "excluded" ? "exclusion" : column === "ask" ? "unclear" : "confirmed";
+      return { ...base, column, reading };
+    });
+  }, [replyPlan.matches, replyOverrides, board.columns.ask]);
+
+  const applyReplies = () => {
+    if (!effectiveReplies.length) return;
+    dispatch({
+      type: "applyReplies",
+      updates: effectiveReplies.map((item) => ({
+        cardId: item.cardId,
+        title: item.title,
+        quote: item.segment.text,
+        column: item.column,
+        reading: item.reading,
+        note: item.column === "ask" ? item.note : undefined,
+      })),
+    });
+    setSheet(null);
+    setReplyText("");
+    setReplyOverrides({});
+  };
+
   const pick = (view: SentenceView) => {
     setFocus({ sentence: view.sentence.id });
     setSheet(null);
@@ -219,6 +260,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
           )}
           <button type="button" className="button ghost small" onClick={onNew}>New brief</button>
           <button type="button" className="button soft wide-only" onClick={() => copy("questions")} disabled={!board.questions.length}>Copy questions</button>
+          <button type="button" className="button soft wide-only" onClick={openReplies} disabled={!board.columns.ask.length}>Paste replies</button>
           <button type="button" ref={copyButton} className="button primary wide-only" onClick={openCopy} aria-haspopup="dialog">
             Copy
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -338,6 +380,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
       </div>}
       <div className="copybar narrow-only">
         <button type="button" className="button soft" onClick={() => copy("questions")} disabled={!board.questions.length}>Copy questions</button>
+        <button type="button" className="button soft" onClick={openReplies} disabled={!board.columns.ask.length}>Paste replies</button>
         <button type="button" className="button primary" onClick={openCopy} aria-haspopup="dialog">Copy</button>
       </div>
 
@@ -359,6 +402,76 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
             <p className="warning">{checkingView.finding?.reason}</p>
           </div>
           <WaysOut view={checkingView} board={board} dispatch={dispatch} onDone={() => { setChecking(null); window.scrollTo({ top: 0 }); }} />
+        </Sheet>
+      )}
+      {sheet === "replies" && (
+        <Sheet title={`Paste ${voice.possessive} replies`} onClose={() => setSheet(null)}>
+          <p className="hint">Paste all of {voice.possessive} answers at once — numbered or unnumbered. We’ll match each one to its question.</p>
+          <div className="reply-form">
+            <label htmlFor="client-replies">Client’s replies</label>
+            <textarea
+              id="client-replies"
+              autoFocus
+              rows={5}
+              maxLength={4000}
+              placeholder={"1. Yes, take £20 deposits on the site.\n2. Live by 15 March 2027.\n3. Around £2,000."}
+              value={replyText}
+              onChange={(event) => {
+                setReplyText(event.target.value);
+                setReplyOverrides({});
+              }}
+            />
+          </div>
+          {replyText.trim() && (
+            <div className="reply-preview">
+              {effectiveReplies.length > 0 ? (
+                <ul className="reply-list">
+                  {effectiveReplies.map((item, index) => (
+                    <li key={`${item.cardId}-${index}`} className="reply-item">
+                      <div className="reply-head">
+                        <span className="tag tag-asking">
+                          {item.questionNumber ? `Q${item.questionNumber}` : "Question"} · {item.matchedBy === "number" ? "Matched by number" : item.matchedBy === "topic" ? "Matched by topic" : "Matched by order"}
+                        </span>
+                        <select
+                          aria-label={`Target column for reply ${index + 1}`}
+                          value={item.column}
+                          onChange={(event) => setReplyOverrides((prev) => ({ ...prev, [index]: { ...prev[index], column: event.target.value as Column } }))}
+                        >
+                          <option value="confirmed">→ Confirmed</option>
+                          <option value="provides">→ {voice.provides}</option>
+                          <option value="ask">→ Keep in Ask</option>
+                          <option value="excluded">→ Not included</option>
+                        </select>
+                      </div>
+                      <select
+                        className="reply-question-select"
+                        aria-label={`Matched question for reply ${index + 1}`}
+                        value={item.cardId}
+                        onChange={(event) => setReplyOverrides((prev) => ({ ...prev, [index]: { ...prev[index], cardId: event.target.value } }))}
+                      >
+                        {board.columns.ask.map((q) => (
+                          <option key={q.card.id} value={q.card.id}>
+                            {q.number ? `${q.number}. ` : ""}{q.question ?? q.title}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="quote">{voice.wrote} “{item.segment.text}”</p>
+                      <p className="reply-result">Card: <strong>{item.title}</strong></p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="menu-note">Couldn’t match any lines to your open questions yet. Try numbering them (1., 2., …) or mentioning the topic.</p>
+              )}
+              {replyPlan.unmatched.length > 0 && effectiveReplies.length > 0 && (
+                <p className="hint">Left unmatched: {replyPlan.unmatched.map((line) => `“${line}”`).join(", ")}</p>
+              )}
+            </div>
+          )}
+          <div className="row row-end">
+            <button type="button" className="button ghost" onClick={() => setSheet(null)}>Cancel</button>
+            <button type="button" className="button primary" disabled={!effectiveReplies.length} onClick={applyReplies}>Apply to board</button>
+          </div>
         </Sheet>
       )}
       {sheet === "copy" && (

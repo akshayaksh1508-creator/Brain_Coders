@@ -3,7 +3,7 @@ import { contextLine, voice, type Voice } from "./client";
 import { LABEL } from "./copy";
 import { QUESTION_LIMIT, reviewMessage } from "./review";
 import { lowerFirst, slice, upperFirst } from "./text";
-import type { Card, Clause, Column, Finding, Label, Review, Sentence, UnusedReason } from "./types";
+import type { Card, Clause, Column, Finding, Label, Reading, Review, Sentence, UnusedReason } from "./types";
 
 interface Change {
   text?: string;
@@ -14,6 +14,14 @@ interface Change {
   asked?: boolean;
   /** Pulled into the Ask column to double-check. */
   toAsk?: boolean;
+  /** Answer pasted from the client's reply. */
+  reply?: {
+    text: string;
+    quote: string;
+    column: Column;
+    reading: Reading;
+    note?: string;
+  };
 }
 
 export interface Notice {
@@ -51,6 +59,7 @@ export type Action =
   | { type: "removeContext"; clauseId: string }
   | { type: "askAbout"; clauseId: string }
   | { type: "rename"; name: string }
+  | { type: "applyReplies"; updates: { cardId: string; title: string; quote: string; column: Column; reading: Reading; note?: string }[] }
   | { type: "dismiss" }
   | { type: "undoLast" };
 
@@ -126,24 +135,27 @@ export function viewBoard(board: Board): BoardView {
     .filter((card) => !gone.has(card.id))
     .map((card): CardView => {
       const change = board.changes[card.id] ?? {};
-      const title = change.text ?? card.title;
+      const baseTitle = change.reply?.text ?? card.title;
+      const title = change.text ?? baseTitle;
       const own = card.origin === "idea" || card.origin === "asked";
       const finding = own || change.text === undefined ? null : checkEdit(card, change.text, review.message, words);
+      const reading = change.reply?.reading ?? card.reading;
       const label: Label =
         card.origin === "idea" ? "proposed" : card.origin === "asked" ? "asking" : card.origin === "manual" && !finding ? "check"
         : finding ? (change.idea ? "proposed" : finding.level)
-        : change.toAsk ? "asking" : card.reading;
-      const column: Column = change.toAsk ? "ask" : card.home;
-      const quotes = card.evidence.map((span) => slice(review.message, span));
+        : change.toAsk ? "asking" : reading;
+      const column: Column = change.toAsk ? "ask" : (change.reply?.column ?? card.home);
+      const quotes = [...card.evidence.map((span) => slice(review.message, span)), ...(change.reply ? [change.reply.quote] : [])];
+      const deliverable = card.deliverable || (Boolean(change.reply) && (card.topic === "feature" || card.topic === "scope"));
       return {
         card, title, label, column, quotes, tag: tagFor(card, label, words),
         finding: label === "review" || label === "check" ? finding : null,
-        note: card.note,
+        note: change.reply?.note ?? card.note,
         question: column === "ask" ? change.question || card.question || `Just to confirm: is “${lowerFirst(title)}” right?` : undefined,
         number: null,
-        asked: Boolean(change.asked) && !finding,
-        edited: change.text !== undefined && change.text !== card.title,
-        onChecklist: card.deliverable && column === "confirmed" && label === "confirmed",
+        asked: Boolean(change.asked) && !finding && column === "ask",
+        edited: change.text !== undefined && change.text !== baseTitle,
+        onChecklist: deliverable && column === "confirmed" && label === "confirmed",
       };
     });
 
@@ -267,7 +279,7 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
       if (!result.allowed) return { ...settle(board), blocked: { cardId: card.id, reason: result.reason ?? "", idea: action.to === "confirmed" && !card.origin } };
       const names: Record<Column, string> = { confirmed: "Confirmed", provides: words.provides, ask: words.ask, excluded: "Not included" };
       return {
-        ...patch(settle(board), card.id, { toAsk: action.to === "ask" && card.home !== "ask" }),
+        ...patch(settle(board), card.id, { toAsk: action.to === "ask" && (board.changes[card.id]?.reply?.column ?? card.home) !== "ask" }),
         notice: { tone: "plain", cardId: card.id, undo: true, text: `Moved “${current.title}” to ${names[action.to]}.${action.to === "ask" && card.deliverable ? " It’s off the checklist for now." : ""}` },
         before: { ...board, before: null },
       };
@@ -275,7 +287,7 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
     case "remove": {
       const card = findCard(board, action.id);
       if (!card) return board;
-      const title = board.changes[card.id]?.text ?? card.title;
+      const title = board.changes[card.id]?.text ?? board.changes[card.id]?.reply?.text ?? card.title;
       return {
         ...settle(board), removed: [...board.removed, card.id], before: { ...board, before: null },
         notice: { tone: "plain", undo: true, text: `Took “${title}” off the board.${card.evidence.length ? ` ${words.possessiveStart} words are still in the message list.` : ""}` },
@@ -300,6 +312,36 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
     case "rename": {
       const name = action.name.replace(/\s+/g, " ").trim().slice(0, 40);
       return { ...board, client: name || null, person: name === board.review.client ? board.review.person : true };
+    }
+    case "applyReplies": {
+      if (!action.updates.length) return settle(board);
+      let next = settle(board);
+      for (const update of action.updates) {
+        if (!findCard(next, update.cardId)) continue;
+        next = patch(next, update.cardId, {
+          text: undefined,
+          idea: false,
+          asked: false,
+          toAsk: false,
+          reply: {
+            text: update.title,
+            quote: update.quote,
+            column: update.column,
+            reading: update.reading,
+            note: update.note,
+          },
+        });
+      }
+      const count = action.updates.length;
+      return {
+        ...next,
+        before: { ...board, before: null },
+        notice: {
+          tone: "plain",
+          undo: true,
+          text: `Updated ${count} ${count === 1 ? "card" : "cards"} from ${words.possessive} ${count === 1 ? "reply" : "replies"}.`,
+        },
+      };
     }
     case "dismiss":
       return settle(board);
