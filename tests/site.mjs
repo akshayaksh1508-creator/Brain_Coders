@@ -17,7 +17,11 @@ const types = {
   ".svg": "image/svg+xml",
 };
 const server = createServer(async (req, res) => {
-  const path = req.url === "/" ? "/index.html" : req.url.split("?")[0];
+  // Served from a folder, as on hemanthm.dev, so absolute links would fail.
+  const path = req.url
+    .replace(/^\/projects\/demo\/$/, "/projects/demo/index.html")
+    .split("?")[0]
+    .replace("/projects/demo", "");
   for (const h of headers[0].headers) res.setHeader(h.key, h.value);
   try {
     const body = await readFile("dist" + path);
@@ -32,7 +36,8 @@ const server = createServer(async (req, res) => {
   }
 });
 if (!live) await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const url = live || "http://127.0.0.1:" + server.address().port + "/";
+const url =
+  live || "http://127.0.0.1:" + server.address().port + "/projects/demo/";
 const browser = await chromium.launch({
   channel: process.env.BROWSER || "msedge",
 });
@@ -380,10 +385,12 @@ const parts = {
     const b = await visitor();
     let sent;
     let answer = { status: 502, body: { points: [] } };
-    ok(
-      (await b.page.getByRole("checkbox").count()) === 0,
-      "The AI option is hidden when no key is set",
-    );
+    // A deployed copy may have a key, so this only applies to a local build.
+    if (!live)
+      ok(
+        (await b.page.getByRole("checkbox").count()) === 0,
+        "The AI option is hidden when no key is set",
+      );
     await b.page.route("**/api/review", (route) => {
       if (route.request().method() === "GET")
         return route.fulfill({ json: { available: true } });

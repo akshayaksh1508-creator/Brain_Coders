@@ -8,10 +8,10 @@ export const isLocal = import.meta.env.MODE === "windows";
 async function review(body: unknown): Promise<Reply> {
   try {
     if (!body) {
-      const res = await fetch("/api/review");
+      const res = await fetch("api/review");
       return { code: res.status, data: await res.json() };
     }
-    const res = await fetch("/api/review", {
+    const res = await fetch("api/review", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

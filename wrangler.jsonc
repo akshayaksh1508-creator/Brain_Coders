@@ -1,0 +1,16 @@
+{
+  // A separate Worker that only answers in these two folders. "breief" is a
+  // spelling that was shared early, so both addresses keep working.
+  "name": "briefready",
+  "main": "deploy/cloudflare.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "routes": [
+    { "pattern": "hemanthm.dev/projects/brief-ready", "zone_name": "hemanthm.dev" },
+    { "pattern": "hemanthm.dev/projects/brief-ready/*", "zone_name": "hemanthm.dev" },
+    { "pattern": "hemanthm.dev/projects/breief-ready", "zone_name": "hemanthm.dev" },
+    { "pattern": "hemanthm.dev/projects/breief-ready/*", "zone_name": "hemanthm.dev" }
+  ]
+}
