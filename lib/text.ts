@@ -9,6 +9,7 @@ export function plain(text: string): string {
     .replace(/[\u2018\u2019\u02BC\u0060\u00B4]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2013\u2014\u2212]/g, "-")
+    .replace(/\u2026/g, ".")
     .replace(/[\u00A0\u2007\u202F\t]/g, " ");
 }
 
@@ -22,7 +23,15 @@ export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.
 
 /** Lowercases the first letter unless the word is an acronym such as FAQ. */
 export const lowerFirst = (text: string) =>
-  /^[A-Z][a-z]|^[A-Z]\b/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+  /^[A-Z][a-z]+\b|^[A-Z]\b/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+
+/** "Sorry for the slow reply" and "sorry this is so long" say nothing about the project. */
+export const APOLOGY =
+  "sorry(?: again)?(?: (?:for|about|if|to (?:bother|be|keep|take|chase|bug))\\b|,? (?:i|we)(?:'m|'re|'ve| am| are| was| were| have)? (?:(?:so|a bit|been|only just) )*(?:late|slow|missed|took|taken|didn't|haven't)\\b|,? (?:(?:this|that|it)(?:'s| is| was| has| took)? )?(?:(?:so|a bit|very|been|taken|such a|a) )*(?:late|long|slow|soon|tight|last minute|short notice|delay(?:ed)?|rush(?:ed)?|messy)\\b)[^,.:;!?\\n]*";
+const PAUSE = "(?:oh|ah|hmm|oops|hang on|hold on)[\\s,.!-]+";
+/** "Sorry,", "no wait" and "scratch that" replace or take back what came just before them. */
+export const CORRECTS =
+  `(?:${PAUSE})*(?:(?!${APOLOGY})sorry|actually|no[\\s,.!-]+(?:wait|scratch (?:that|it))|wait(?=[,.!-])|(?<=\\b${PAUSE})wait(?![,.!-])|scratch (?:that|it)|correction|on second thoughts?|i mean(?:t)?|or rather)\\b`;
 
 // "[22/12/26, 9:14 pm] Priya: ", "22/12/2026, 21:14 - Priya: " and "9:14 pm Priya: "
 const CHAT_PREFIX =
@@ -45,8 +54,37 @@ export function chatSender(message: string): string | null {
   return null;
 }
 
+/** Takes "[22/12/26, 9:14 pm] Priya: " off the front of a line copied from a chat. */
+export const withoutSender = (line: string) => line.slice(CHAT_PREFIX.exec(plain(line))?.[0].length ?? 0);
+
+/** Takes out our own labels, so "[Confirmed] Blog" typed or pasted by somebody never looks like a decision. */
+export const withoutLabels = (text: string) =>
+  text.replace(/\[\s*(?:confirmed(?: exclusion)?|unclear|missing|needs review|check this|proposed by us|ask the client|project context)\s*\][^\S\n]*/gi, "");
+
 interface Line extends Span {
   bullet: boolean;
+  /** The words before a list written on one line, and the words after it. */
+  around?: "before" | "after";
+}
+
+const COUNTED_THING = "phase|stage|page|step|option|no|number|part|version|room|section|question|round|unit|class|grade|level|day|week|table|floor|chapter|item|plan|tier|group|team|block|flat|suite|shop";
+const NUMBER_MARK = new RegExp(`(?<=^|[\\s:,;])(?<!\\b(?:${COUNTED_THING})\\s)\\(?(\\d{1,2})([.)])\\s+(?=\\p{L})`, "giu");
+
+/** Splits "We need: 1) home 2) menu 3) contact" into the same parts as a list with one item on each line. */
+function listOnOneLine(text: string, start: number, end: number): Line[] | null {
+  const run: RegExpMatchArray[] = [];
+  for (const mark of text.slice(start, end).matchAll(NUMBER_MARK)) {
+    if (Number(mark[1]) === run.length + 1 && (!run.length || mark[2] === run[0][2])) run.push(mark);
+  }
+  if (run.length < 2) return null;
+  const at = (mark: RegExpMatchArray) => start + mark.index!;
+  const items = run.map((mark, index) => ({ start: at(mark) + mark[0].length, end: index + 1 < run.length ? at(run[index + 1]) : end, bullet: true }));
+  const last = items[items.length - 1];
+  const [item] = sentencesIn(text, last);
+  const rest = { start: item?.end ?? end, end, bullet: false, around: "after" as const };
+  last.end = rest.start;
+  const lead = { start, end: at(run[0]), bullet: false, around: "before" as const };
+  return [lead, ...items, rest].filter((line) => trim(text, line.start, line.end));
 }
 
 function lines(message: string): Line[] {
@@ -58,6 +96,12 @@ function lines(message: string): Line[] {
     let bullet = false;
     const chat = CHAT_PREFIX.exec(raw);
     if (chat) start += chat[0].length;
+    const listed = listOnOneLine(text, start, offset + raw.length);
+    if (listed) {
+      result.push(...listed);
+      offset += raw.length + 1;
+      continue;
+    }
     const mark = BULLET.exec(text.slice(start, offset + raw.length));
     if (mark?.[0].trim()) {
       start += mark[0].length;
@@ -116,13 +160,19 @@ const CLAUSE_START = new RegExp(
 const SHARED_VERB = new RegExp(`^(?:(?:my|our|the|your|all|some|any) )?(?:(?!(?:and|or|but|we|i|you|it|they|he|she|there|no|please|maybe|perhaps)\\b)[a-z0-9'/-]+ ){1,3}(?:${VERBISH})\\b`, "i");
 const ANY_VERB = new RegExp(`\\b(?:${VERBISH}|need|want|like|love|please|build|add|create|make|design|include|write|keep|remove|take|yes|no|not)\\b|'(?:ll|re|ve|d|m)\\b`, "i");
 const SEPARATOR =
-  /\s*[,;:]\s+(?:(?:and|but|so|also|then|though|although|while|plus)\s+)?|\s+(?:and|but|so|though|although|while|plus)\s+|\s+-+\s+/gi;
+  /\s*[,;:]\s+(?:(?:and|but|so|also|then|though|although|while|plus)\s+)?|\s+(?:and|but|so|though|although|while|plus)\s+|\s+-+\s+|\s+(?=(?:no|oh),? wait\b|scratch that\b|or rather\b|(?:sorry|actually|i meant?),? [£$€₹]?\d|(?:just|only)\s)/gi;
+/** "15 March, sorry, 20 March" says two things. */
+const CORRECTION = new RegExp(`^${CORRECTS}`, "i");
+const SAYS_NO = new RegExp(`^(?:(?:and|but|so|also|${CORRECTS})[\\s,]+)*(?:(?:we|i) )?(?:no|not|don't|dont|do not|without|skip)\\b`, "i");
+/** "Actually we don't" says something, although it names nothing. */
+const TAKEN_BACK = new RegExp(`^${CORRECTS}.*\\b(?:no|not|don't|dont|doesn't|won't|can't)$`, "i");
+const NOT_NEEDED = /^(?:(?:we|i|they) )?(?:(?:don't|dont|do not|won't) (?:really |actually )?(?:need|want) (?:it|that|this|them|one)|not (?:needed|required|necessary)|no need(?: for (?:it|that|them))?)(?: (?:yet|now|for now|right now|at the moment|(?:at|for|before|by) (?:the )?launch|just yet|straight away|immediately|to start with|this (?:month|year)))*[\s.!]*$/i;
 /** Words that add doubt or timing but name nothing, as in "but not at launch". */
 const EMPTY_WORDS = new Set(
   ("a an the and but or so also then though although while plus we i it that this they them you is are be was will would can could " +
     "may might maybe perhaps possibly probably potentially eventually ideally hopefully later soon now yet still just only not no never " +
     "don't isn't doesn't won't can't if possible at for in on of to launch first start future urgent essential please really too either " +
-    "wait come after day point some hi hello hey thanks sure need needed want do one ok okay tho lol u me ").split(" "),
+    "wait come after day point some hi hello hey thanks sure need needed want do one ok okay tho lol u me yes yeah actually sorry ").split(" "),
 );
 
 const namesNothing = (text: string) =>
@@ -143,12 +193,30 @@ function clausesIn(text: string, sentence: Span): Span[] {
     const before = text.slice(sentence.start, at);
     if ((before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0)) continue;
     const rest = text.slice(next, sentence.end);
-    if (!CLAUSE_START.test(rest) && !(answer.test(rest) && /\s(?:yes|no)$/i.test(text.slice(from, at)))) continue;
+    const said = text.slice(from, at);
+    // "no contact form just a map" is two things. "We just need a map" is one.
+    if (!match[0].trim() && /^(?:just|only)\b/i.test(rest) && !SAYS_NO.test(said)) continue;
+    if ((CORRECTION.test(rest) && !namesNothing(said)) || TAKEN_BACK.test(said)) {
+      parts.push({ start: from, end: at });
+      from = next;
+      continue;
+    }
+    // "We might take deposits later but need a gallery" is one maybe and one request.
+    const contrast = /\bbut\s+$/i.test(match[0]) && /^(?:(?:also|still|really|definitely|do) )*(?:needs?|wants?|require|would (?:like|love))\b/i.test(rest);
+    // "a contact form now, blog later" is one request and one maybe.
+    const putOff = /[,;]/.test(match[0]) && /\b(?:now|first|(?:at|for) launch|to start(?: with)?)$/i.test(said) && /^[^,;]{2,40} (?:later|next|after (?:the )?launch|in phase (?:2|two))[\s.!]*$/i.test(rest);
+    // "a blog, but we don't need it at launch" asks for something and then puts it off.
+    const until = rest.search(/[,;]/);
+    const head = until < 0 ? rest : rest.slice(0, until);
+    if (NOT_NEEDED.test(head) && !namesNothing(said)) {
+      parts.push({ start: from, end: at });
+      from = next;
+      continue;
+    }
+    if (!contrast && !putOff && !CLAUSE_START.test(rest) && !(answer.test(rest) && /\s(?:yes|no)$/i.test(text.slice(from, at)))) continue;
     // In "the logo and colours are on our Instagram", both words belong to "are".
     if (/^\s+and\s+$/i.test(match[0]) && SHARED_VERB.test(rest) && !ANY_VERB.test(text.slice(from, at))) continue;
     // "a gallery, but it can wait" and "a shop, but not at launch" qualify what came before.
-    const until = rest.search(/[,;]/);
-    const head = until < 0 ? rest : rest.slice(0, until);
     if (namesNothing(head)) continue;
     if (/^(?:it|they|that|this)\b/i.test(rest) && /\b(?:later|not|wait|maybe|might|possib|eventually)/i.test(head)) continue;
     if (namesNothing(text.slice(from, at))) continue;
@@ -166,6 +234,10 @@ export interface ReadClause extends Clause {
   previous?: Clause;
 }
 
+/** Headings people write without a colon, as in "Not needed" above a list. */
+const KNOWN_HEADING =
+  /^(?:(?:the|our|my|your|key|main|core|other|extra|project|website|site|total|estimated|target|desired|required) )*(?:pages(?: (?:needed|required|we need))?|features|functionality|requirements|deliverables|scope(?: of work)?|budget|deadline|timeline|launch date|due date|must[- ]haves?|should[- ]haves?|could[- ]haves?|won't[- ]haves?|(?:nice|good)[- ]to[- ]haves?|optional(?: extras?| items?| features?)?|extras|wish ?list|phase (?:1|2|3|one|two|three)|future|later|not (?:needed|required|included|in scope|wanted|now|for launch)|(?:out of|outside|in) scope|exclusions?|excluded|included|(?:we )?don't (?:need|want)|(?:what )?we (?:need|want)|we(?:'ll| will) (?:provide|send|supply)|(?:client|we) provides?|provided by (?:us|the client|client)|from (?:us|me)|open questions?|to (?:confirm|decide|discuss)|undecided)$/i;
+
 export function splitMessage(message: string): { sentences: Sentence[]; clauses: ReadClause[] } {
   const text = plain(message);
   const sentences: Sentence[] = [];
@@ -175,7 +247,7 @@ export function splitMessage(message: string): { sentences: Sentence[]; clauses:
   for (const line of lines(message)) {
     if (line.end - line.start === 0) continue;
     const spans = sentencesIn(text, line);
-    const headed = heading && (line.bullet || (spans.length === 1 && line.end - line.start < 48 && !/\b(?:we|i|you)\b/i.test(text.slice(line.start, line.end))));
+    const headed = heading && line.around !== "after" && (line.bullet || (spans.length === 1 && line.end - line.start < 48 && !/\b(?:we|i|you)\b/i.test(text.slice(line.start, line.end))));
     if (!headed) heading = undefined;
     for (const span of spans) {
       const id = `s${sentences.length + 1}`;
@@ -188,7 +260,7 @@ export function splitMessage(message: string): { sentences: Sentence[]; clauses:
           previous: parts[index - 1],
         }),
       );
-      if (/:\s*$/.test(text.slice(span.start, span.end))) heading = parts[parts.length - 1];
+      if (/:\s*$/.test(text.slice(span.start, span.end)) || (spans.length === 1 && KNOWN_HEADING.test(text.slice(span.start, span.end))) || (line.around === "before" && span === spans[spans.length - 1])) heading = parts[parts.length - 1];
     }
   }
   return { sentences, clauses };

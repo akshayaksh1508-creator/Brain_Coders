@@ -12,9 +12,15 @@ export const LABEL: Record<Label, string> = {
 const stop = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 const quoted = (view: CardView) => view.quotes.map((quote) => `“${quote.replace(/\s+/g, " ")}”`).join(" and ");
 
+/** A title from the Not included column, worded so that it still says no when it stands alone. */
+export function ruledOut(title: string): string {
+  if (/^(?:no|not|don['’]t|do not|never|without)\b|(?:n['’]t|not|cannot)\b/i.test(title)) return title;
+  return `${/^(?:add|take|accept|let|allow|show|use|build|make|include|offer|sell|send|write|put|create|design|give|set up)\b/i.test(title) ? "Don’t" : "No"} ${lowerFirst(title)}`;
+}
+
 function statement(view: CardView, board: BoardView): string {
   const { voice } = board;
-  if (view.label === "exclusion") return /^(?:no|not|don['’]t|do not|never|without)\b|(?:n['’]t|not|cannot)\b/i.test(view.title) ? view.title : `No ${lowerFirst(view.title)}`;
+  if (view.label === "exclusion" || (view.label === "asking" && view.reading === "exclusion")) return ruledOut(view.title);
   if (view.label === "confirmed" && view.column === "provides" && /^The /.test(view.title)) return `${voice.subject} provides ${lowerFirst(view.title)}`;
   return view.title;
 }
@@ -29,6 +35,9 @@ export function copyLine(view: CardView, board: BoardView): string {
   return `[${LABEL[view.label]}] ${parts.join(" ")}`;
 }
 
+/** The label and the wording, without the quote. */
+const shortLine = (view: CardView, board: BoardView) => `[${LABEL[view.label]}] ${statement(view, board)}`;
+
 const contextLines = (board: BoardView) => board.context.map((entry) =>
   entry.line === entry.quote.trim() ? `[Project context] ${board.voice.wrote} “${entry.quote}”` : `[Project context] ${entry.line} ${board.voice.wrote} “${entry.quote}”`);
 
@@ -40,7 +49,7 @@ const checklistLines = (board: BoardView) => board.checklist.map((view) => `[Con
 function questionLines(board: BoardView): string[] {
   const { questions, greeting } = board;
   if (!questions.length) return [];
-  const intro = questions.length === 1 ? "one quick question so I can quote the site properly:" : "a few quick questions so I can quote the site properly:";
+  const intro = `${questions.length === 1 ? "one quick question" : "a few quick questions"} so I can quote ${board.voice.work} properly:`;
   return [`${greeting} ${intro}`, ...questions.map((view, index) => `${index + 1}. ${view.question}`), "Thanks!"];
 }
 
@@ -55,7 +64,7 @@ export function copyBlocks(kind: CopyKind, board: BoardView): CopyBlock[] {
   if (kind === "checklist") return [{ lines: checklistLines(board) }];
   if (kind === "questions") return [{ lines: questionLines(board) }];
   const checklist = checklistLines(board);
-  const tbc = board.columns.ask.map((view) => `To be confirmed: ${view.title}`);
+  const tbc = board.columns.ask.map((view) => shortLine(view, board));
   return [
     { heading: "Brief", lines: [...contextLines(board), ...cardLines(board)] },
     { heading: "Checklist", lines: checklist.length ? checklist : ["Nothing is confirmed yet."] },
@@ -67,14 +76,18 @@ export function copyBlocks(kind: CopyKind, board: BoardView): CopyBlock[] {
 /** Export the board as a clean Markdown document keeping every label and open decision visible. */
 export function boardToMarkdown(board: BoardView): string {
   const sections: string[] = [`# ${board.voice.project}`, ""];
+  const agreed = board.columns.confirmed.filter((view) => !view.onChecklist);
   if (board.context.length) {
-    sections.push("## Project context", ...board.context.map((entry) => `- ${entry.line} (${board.voice.wrote} “${entry.quote}”)`), "");
+    sections.push("## Project context", ...contextLines(board).map((line) => `- ${line}`), "");
   }
   sections.push(
     "## Confirmed checklist",
     ...(board.checklist.length ? board.checklist.map((view) => `- [ ] [Confirmed] ${view.title}`) : ["- Nothing is confirmed yet."]),
     "",
   );
+  if (agreed.length) {
+    sections.push("## Not on the checklist", ...agreed.map((view) => `- ${copyLine(view, board)}`), "");
+  }
   if (board.columns.provides.length) {
     sections.push(`## ${board.voice.provides}`, ...board.columns.provides.map((view) => `- ${copyLine(view, board)}`), "");
   }
@@ -82,7 +95,7 @@ export function boardToMarkdown(board: BoardView): string {
     sections.push("## Not included", ...board.columns.excluded.map((view) => `- ${copyLine(view, board)}`), "");
   }
   if (board.columns.ask.length) {
-    sections.push("## To be confirmed", ...board.columns.ask.map((view) => `- ${view.title} — To be confirmed`), "");
+    sections.push("## To be confirmed", ...board.columns.ask.map((view) => `- ${copyLine(view, board)}`), "");
   }
   if (board.questions.length) {
     sections.push(`## Questions for ${board.voice.inline}`, ...questionLines(board), "");

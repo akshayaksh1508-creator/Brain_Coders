@@ -112,7 +112,8 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
   const editing = draft?.id === card.id;
   const blocked = state.blocked?.cardId === card.id ? state.blocked : null;
   const line = copyLine(view, board);
-  const choiceTopic = choiceTopicFor(card);
+  // Nothing to choose once the client has ruled it out or is bringing it themselves.
+  const choiceTopic = view.column === "ask" || view.column === "confirmed" ? choiceTopicFor(card) : null;
   const places: [Column, string][] = [["confirmed", "Confirmed"], ["provides", board.voice.provides], ["ask", board.voice.ask], ["excluded", "Not included"]];
 
   return (
@@ -154,7 +155,7 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
       ) : (
         <>
           {view.tag && <h3>{view.title}</h3>}
-          <Quotes view={view} board={board} onShow={() => onShowQuote(view)} />
+          <Quotes view={view} board={board} onShow={card.evidence.length ? () => onShowQuote(view) : undefined} />
           {view.finding && <p className="warning">{view.finding.reason}</p>}
           {view.finding && <WaysOut view={view} board={board} dispatch={dispatch} />}
           {view.asked && <p className="asked">Asked in question {view.number}. Still off the checklist.</p>}

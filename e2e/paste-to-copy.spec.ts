@@ -69,6 +69,15 @@ test("an edit still being typed cannot slip into the copy", async ({ page }) => 
   expect(await copy(page, "Checklist")).toBe("[Confirmed] Class timetable page");
 });
 
+test("a chat with emoji is quoted as typed and says what is left over", async ({ page }) => {
+  await sort(page, "[22/12/26, 9:14 pm] Priya: hey 👋 we need a menu page\n[22/12/26, 9:15 pm] Priya: also a blog 🙂\n[22/12/26, 9:15 pm] Priya: that can wait tho\n[22/12/26, 9:16 pm] Priya: we open on 5 May and need a gallery 🙏\n[22/12/26, 9:17 pm] Priya: ❌ online payments");
+  await expect(card(page, "Blog page")).toContainText("then wrote “that can wait tho”");
+  expect(await copy(page, "Checklist")).toBe("[Confirmed] Menu page\n[Confirmed] Gallery page");
+  expect(await copy(page, "Brief")).toContain("[Confirmed exclusion] No online payments. Priya wrote “❌ online payments”");
+  if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
+  await expect(page.getByText("Only part of this is on a card. Check the rest yourself.")).toBeVisible();
+});
+
 test("an unused sentence stays visible and can be added", async ({ page }) => {
   await sort(page, KILN);
   if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
@@ -205,6 +214,7 @@ test("the whole path works from the keyboard", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.insertText(CLINIC);
   await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.getByRole("button", { name: "Edit Online booking, maybe" }).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("Online booking");
@@ -228,6 +238,7 @@ test("nothing is sent anywhere and nothing scrolls sideways", async ({ page }) =
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator("li.card")).toHaveCount(9);
+    await expect(page.locator(".board-dropping")).toHaveCount(0);
     const wide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".message, .board, .column, .card")].filter((part) => part.scrollWidth > part.clientWidth).map((part) => part.className || "page"));
     expect(wide, `too wide at ${width}px`).toEqual([]);
   }

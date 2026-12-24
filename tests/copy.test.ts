@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { newBoard, viewBoard } from "../lib/board";
-import { boardToMarkdown, copyText } from "../lib/copy";
+import { boardToMarkdown, copyBlocks, copyText } from "../lib/copy";
 import { MESSAGES } from "./messages";
 
 describe("copy TBC and markdown export", () => {
   it("includes a 'To be confirmed' section in everything while keeping brief and checklist pure", () => {
     const view = viewBoard(newBoard(MESSAGES.kiln));
     expect(copyText("everything", view)).toContain("To be confirmed\n");
+    const lines = copyBlocks("everything", view).filter((block) => !block.heading?.startsWith("Questions")).flatMap((block) => block.lines);
+    expect(lines.filter((line) => !/^\[[A-Z][a-z ]+] /.test(line))).toEqual([]);
     expect(copyText("checklist", view).split("\n").every((line) => line.startsWith("[Confirmed] "))).toBe(true);
   });
 

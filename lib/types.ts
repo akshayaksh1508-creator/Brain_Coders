@@ -17,7 +17,8 @@ export interface Clause extends Span {
   sentenceId: string;
 }
 
-export type UnusedReason = "background" | "courtesy" | "question" | "unread";
+/** "partly" means the clause is on a card, and names something else that isn't. */
+export type UnusedReason = "background" | "courtesy" | "question" | "unread" | "partly";
 
 export interface Sentence extends Span {
   id: string;
@@ -45,6 +46,8 @@ export interface Card {
   deliverable: boolean;
   /** Set when the freelancer, not the client's message, created the card. */
   origin?: "idea" | "asked" | "manual";
+  /** The client's reply this card was made from, when it didn't come from the message alone. */
+  answer?: string;
 }
 
 export interface Review {
@@ -54,7 +57,7 @@ export interface Review {
   person: boolean;
   sentences: Sentence[];
   cards: Card[];
-  /** Clauses that produced no card, and why. */
+  /** Clauses with something that is on no card, and why. */
   unused: Record<string, UnusedReason>;
 }
 

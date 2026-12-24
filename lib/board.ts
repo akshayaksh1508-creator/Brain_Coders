@@ -1,9 +1,10 @@
+import { interpretReply, type Answer } from "./answers";
 import { checkEdit, checkMove, cleanDraft } from "./check";
 import { contextLine, voice, type Voice } from "./client";
-import { LABEL } from "./copy";
+import { LABEL, ruledOut } from "./copy";
 import { QUESTION_LIMIT, reviewMessage } from "./review";
-import { templateMissingCards, type ProjectType } from "./templates";
-import { lowerFirst, slice, upperFirst } from "./text";
+import { cardsForProject, templateMissingCards, type ProjectType } from "./templates";
+import { lowerFirst, slice, upperFirst, withoutLabels } from "./text";
 import type { Card, Clause, Column, Finding, Label, Reading, Review, Sentence, UnusedReason } from "./types";
 
 interface Change {
@@ -15,14 +16,8 @@ interface Change {
   asked?: boolean;
   /** Pulled into the Ask column to double-check. */
   toAsk?: boolean;
-  /** Answer pasted from the client's reply. */
-  reply?: {
-    text: string;
-    quote: string;
-    column: Column;
-    reading: Reading;
-    note?: string;
-  };
+  /** What the client's pasted reply settled, and the replies it rests on. */
+  reply?: Answer & { quotes: string[] };
 }
 
 export interface Notice {
@@ -50,6 +45,11 @@ export interface Board {
   removed: string[];
   /** Clause ids the user added as project background. */
   context: string[];
+  /**
+   * The questions as the client was last sent them. A numbered reply counts in this list, and a yes
+   * settles this wording, not one that was edited afterwards.
+   */
+  sent?: { id: string; wording?: string }[];
   blocked: { cardId: string; reason: string; idea?: boolean } | null;
   notice: Notice | null;
   before: Board | null;
@@ -70,16 +70,16 @@ export type Action =
   | { type: "removeContext"; clauseId: string }
   | { type: "askAbout"; clauseId: string }
   | { type: "rename"; name: string }
-  | { type: "applyReplies"; updates: { cardId: string; title: string; quote: string; column: Column; reading: Reading; note?: string }[] }
+  | { type: "questionsCopied" }
+  | { type: "applyReplies"; updates: { cardId: string; quote: string; column: Column }[] }
   | { type: "lockVersion"; at?: string }
   | { type: "dismiss" }
   | { type: "undoLast" };
 
 export const newBoard = (message: string, projectType: ProjectType = "website"): Board => {
   const review = reviewMessage(message);
-  const extra = templateMissingCards(message, projectType);
   return {
-    review: extra.length ? { ...review, cards: [...review.cards, ...extra] } : review,
+    review: { ...review, cards: [...cardsForProject(review.cards, projectType), ...templateMissingCards(message, projectType)] },
     projectType,
     client: review.client,
     person: review.person,
@@ -105,6 +105,11 @@ export interface CardView {
   /** Shown only when it says more than the column heading does. */
   tag: Tag | null;
   column: Column;
+  /** The column and reading the client's words support, counting their replies. */
+  home: Column;
+  reading: Reading;
+  /** The wording the client was asked about. An edit they haven't seen isn't part of it. */
+  wording: string;
   finding: Finding | null;
   quotes: string[];
   note?: string;
@@ -133,6 +138,8 @@ export interface BoardView {
   sentences: SentenceView[];
   context: { clauseId: string; quote: string; line: string }[];
   questions: CardView[];
+  /** Card IDs in the order the client was last sent them. Empty until the questions are copied. */
+  sent: string[];
   checklist: CardView[];
   /** Sentences still waiting for a decision. Greetings are shown but not counted. */
   waiting: number;
@@ -146,43 +153,74 @@ function tagFor(card: Card, label: Label, words: Voice): Tag | null {
   if (card.home === "provides") return { tone: "job", text: words.job };
   if (card.topic === "budget") return { tone: "limit", text: "Limit, not a task" };
   if (card.topic === "deadline") return { tone: "limit", text: "Date, not a task" };
+  if (!card.deliverable) return { tone: "limit", text: "Detail, not a task" };
   return null;
 }
 
 const allCards = (board: Board) => [...board.review.cards, ...board.added];
 const findCard = (board: Board, id: string) => allCards(board).find((card) => card.id === id);
+const voiceFor = (board: Board) => voice(board.client, board.projectType);
+
+/** The card as it stands now. A clear reply settles it, an unclear one keeps it open. */
+function standing(card: Card, { reply, idea, asked, text }: Change): Card {
+  if (reply && reply.column !== "ask") {
+    return {
+      ...card, title: reply.title, home: reply.column, reading: reply.reading, origin: undefined, hedge: undefined, note: undefined, question: undefined,
+      deliverable: card.deliverable || ["feature", "scope", "content"].includes(card.topic),
+    };
+  }
+  // A sentence added by hand becomes our idea or a question about our wording once the user says which.
+  const origin = card.origin === "manual" ? (idea ? "idea" : asked && text !== undefined ? "asked" : "manual") : card.origin;
+  return { ...card, origin, ...(reply && { home: "ask" as const, reading: "unclear" as const, note: reply.note }) };
+}
+
+const quotesFor = (board: Board, card: Card) => [
+  ...card.evidence.map((span) => slice(board.review.message, span)), ...(card.answer ? [card.answer] : []), ...(board.changes[card.id]?.reply?.quotes ?? []),
+];
+const repliesFor = (board: Board, card: Card) => quotesFor(board, card).slice(card.evidence.length);
+
+/** What to ask about a card that brings no question of its own. */
+function ownQuestion(card: Card, title: string, quotes: string[], words: Voice): string {
+  const said = (card.answer ? [card.answer] : quotes).map((quote) => `“${quote.replace(/[\s.]+$/, "")}”`).join(" and ");
+  if (card.origin === "asked") return `You wrote ${said}. Did you also mean “${lowerFirst(title)}”?`;
+  if (card.origin === "idea") return `We could also offer “${lowerFirst(title)}”. Would you like that?`;
+  if (card.origin === "manual") return `You wrote ${said}. What should that mean for ${words.work}?`;
+  return `Just to confirm: is “${lowerFirst(title)}” right?`;
+}
 
 /** Everything on screen and in every copy comes from here, so they cannot disagree. */
 export function viewBoard(board: Board): BoardView {
   const { review } = board;
-  const words = voice(board.client);
+  const words = voiceFor(board);
   const gone = new Set(board.removed);
 
   const cards = allCards(board)
     .filter((card) => !gone.has(card.id))
     .map((card): CardView => {
       const change = board.changes[card.id] ?? {};
-      const baseTitle = change.reply?.text ?? card.title;
-      const title = change.text ?? baseTitle;
-      const own = card.origin === "idea" || card.origin === "asked";
-      const finding = own || change.text === undefined ? null : checkEdit(card, change.text, review.message, words);
-      const reading = change.reply?.reading ?? card.reading;
+      const now = standing(card, change);
+      const title = change.text ?? now.title;
+      const quotes = quotesFor(board, card);
+      const own = now.origin === "idea" || now.origin === "asked";
+      const finding = own || change.text === undefined ? null : checkEdit(now, change.text, review.message, words, repliesFor(board, card));
       const label: Label =
-        card.origin === "idea" ? "proposed" : card.origin === "asked" ? "asking" : card.origin === "manual" && !finding ? "check"
+        now.origin === "idea" ? "proposed" : now.origin === "asked" ? "asking"
         : finding ? (change.idea ? "proposed" : finding.level)
-        : change.toAsk ? "asking" : reading;
-      const column: Column = change.toAsk ? "ask" : (change.reply?.column ?? card.home);
-      const quotes = [...card.evidence.map((span) => slice(review.message, span)), ...(change.reply ? [change.reply.quote] : [])];
-      const deliverable = card.deliverable || (Boolean(change.reply) && (card.topic === "feature" || card.topic === "scope"));
+        : now.origin === "manual" ? "check"
+        : change.toAsk ? "asking" : now.reading;
+      const column: Column = change.toAsk ? "ask" : now.home;
+      const wording = now.origin || (now.home !== "ask" && !finding) ? title : now.title;
+      const ruled = !now.origin && card.reading === "exclusion" || now.reading === "exclusion";
       return {
-        card, title, label, column, quotes, tag: tagFor(card, label, words),
+        card, title, label, column, quotes, home: now.home, reading: now.reading, tag: tagFor(now, label, words),
+        wording: board.sent?.find((entry) => entry.id === card.id)?.wording ?? wording,
         finding: label === "review" || label === "check" ? finding : null,
-        note: change.reply?.note ?? card.note,
-        question: column === "ask" ? change.question || card.question || `Just to confirm: is “${lowerFirst(title)}” right?` : undefined,
+        note: now.note,
+        question: column === "ask" ? change.question || now.question || ownQuestion(now, ruled ? ruledOut(wording) : wording, quotes, words) : undefined,
         number: null,
         asked: Boolean(change.asked) && !finding && column === "ask",
-        edited: change.text !== undefined && change.text !== baseTitle,
-        onChecklist: deliverable && column === "confirmed" && label === "confirmed",
+        edited: change.text !== undefined && change.text !== now.title,
+        onChecklist: now.deliverable && column === "confirmed" && label === "confirmed",
       };
     });
 
@@ -232,6 +270,7 @@ export function viewBoard(board: Board): BoardView {
     voice: words,
     greeting: board.client ? `Hi ${board.client}${board.person ? "" : " team"},` : "Hi,",
     cards, columns, sentences, questions,
+    sent: (board.sent ?? []).map((entry) => entry.id),
     context: sentences.flatMap((view) => view.context.map(({ clause, text, line: said }) => ({ clauseId: clause.id, quote: text, line: said }))),
     checklist: cards.filter((view) => view.onChecklist),
     waiting: sentences.filter((view) => view.unused.some((entry) => entry.reason !== "courtesy") || (view.removed.length > 0 && !view.cards.length)).length,
@@ -257,28 +296,28 @@ function addCard(board: Board, card: Omit<Card, "id">): { board: Board; id: stri
 function takeOut(board: Board, id: string, how: "ask" | "idea"): Board {
   const card = findCard(board, id);
   if (!card) return board;
-  const words = voice(board.client);
-  const text = board.changes[id]?.text ?? card.title;
+  const words = voiceFor(board);
+  const change = board.changes[id] ?? {};
+  const now = standing(card, change);
+  const text = change.text ?? now.title;
   let next = settle(board);
   let target = id;
-  if (card.home === "ask" && !card.origin) {
+  if (now.origin) {
+    next = patch(next, id, { asked: how === "ask", ...(card.origin === "manual" && { idea: how === "idea" }) });
+  } else if (now.home === "ask") {
     next = patch(next, id, how === "ask" ? { text: undefined, idea: false, asked: true } : { idea: true, asked: false });
-  } else if (card.origin) {
-    next = patch(next, id, { asked: how === "ask" });
   } else {
     // Agreed wording goes back where it was. The new wording gets a card of its own.
     next = patch(next, id, { text: undefined, idea: false });
-    const quote = card.evidence.map((span) => slice(board.review.message, span)).join(" ");
     const made = addCard(next, {
       topic: card.topic, home: "ask", reading: "unclear", title: text, evidence: card.evidence, rank: 2, deliverable: false,
-      origin: how === "ask" ? "asked" : "idea",
-      question: how === "ask" ? `You wrote “${quote.replace(/[.\s]+$/, "")}”. Did you also mean “${lowerFirst(text)}”?` : `We could also offer “${lowerFirst(text)}”. Would you like that?`,
+      origin: how === "ask" ? "asked" : "idea", answer: repliesFor(board, card).join(" ") || undefined,
     });
     next = made.board;
     target = made.id;
   }
   const number = viewBoard(next).questions.find((view) => view.card.id === target)?.number;
-  const name = lowerFirst((how === "ask" && card.home === "ask" ? card.title : text).replace(/, maybe(?: later)?$/, ""));
+  const name = lowerFirst((how === "ask" && !now.origin && now.home === "ask" ? now.title : text).replace(/, maybe(?: later)?$/, ""));
   return {
     ...next,
     notice:
@@ -291,17 +330,18 @@ function takeOut(board: Board, id: string, how: "ask" | "idea"): Board {
 export function boardReducer(board: Board | null, action: Action): Board | null {
   if (action.type === "sort") return newBoard(action.message, action.projectType);
   if (!board) return board;
-  const words = voice(board.client);
+  const words = voiceFor(board);
+  const viewOf = (id: string) => viewBoard(board).cards.find((view) => view.card.id === id);
   switch (action.type) {
     case "edit": {
       const card = findCard(board, action.id);
       if (!card) return board;
       const text = cleanDraft(action.text);
-      const change: Change = { text: text && text !== card.title ? text : undefined };
-      if (action.question !== undefined) {
-        const question = action.question.trim();
-        change.question = question && question !== card.question ? question : undefined;
-      }
+      const change: Change = { text: text && text !== standing(card, board.changes[card.id] ?? {}).title ? text : undefined };
+      const shown = viewOf(card.id)?.question;
+      const question = action.question?.trim();
+      // Only a question the user rewrote is kept. The others go on following the card.
+      if (shown !== undefined && question !== undefined && question !== shown) change.question = question && question !== card.question ? question : undefined;
       if (change.text === undefined) change.idea = false;
       return patch(settle(board), action.id, change);
     }
@@ -312,25 +352,26 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
     case "keepIdea":
       return takeOut(board, action.id, "idea");
     case "move": {
-      const card = findCard(board, action.id);
-      const current = viewBoard(board).cards.find((view) => view.card.id === action.id);
-      if (!card || !current || current.column === action.to) return settle(board);
+      const current = viewOf(action.id);
+      if (!current || current.column === action.to) return settle(board);
+      const { card } = current;
       if (current.finding) {
         return action.to === "ask" ? takeOut(board, action.id, "ask") : { ...settle(board), blocked: { cardId: card.id, reason: `Settle the edit first. ${current.finding.reason}` } };
       }
-      const result = checkMove(card, action.to, board.review.message, words);
-      if (!result.allowed) return { ...settle(board), blocked: { cardId: card.id, reason: result.reason ?? "", idea: action.to === "confirmed" && !card.origin } };
+      const now = standing(card, board.changes[card.id] ?? {});
+      const result = checkMove(now, action.to, board.review.message, words, repliesFor(board, card));
+      if (!result.allowed) return { ...settle(board), blocked: { cardId: card.id, reason: result.reason ?? "", idea: action.to === "confirmed" && !now.origin } };
       const names: Record<Column, string> = { confirmed: "Confirmed", provides: words.provides, ask: words.ask, excluded: "Not included" };
       return {
-        ...patch(settle(board), card.id, { toAsk: action.to === "ask" && (board.changes[card.id]?.reply?.column ?? card.home) !== "ask" }),
-        notice: { tone: "plain", cardId: card.id, undo: true, text: `Moved “${current.title}” to ${names[action.to]}.${action.to === "ask" && card.deliverable ? " It’s off the checklist for now." : ""}` },
+        ...patch(settle(board), card.id, { toAsk: action.to === "ask" && now.home !== "ask" }),
+        notice: { tone: "plain", cardId: card.id, undo: true, text: `Moved “${current.title}” to ${names[action.to]}.${action.to === "ask" && now.deliverable ? " It’s off the checklist for now." : ""}` },
         before: { ...board, before: null },
       };
     }
     case "remove": {
-      const card = findCard(board, action.id);
-      if (!card) return board;
-      const title = board.changes[card.id]?.text ?? board.changes[card.id]?.reply?.text ?? card.title;
+      const current = viewOf(action.id);
+      if (!current) return board;
+      const { card, title } = current;
       return {
         ...settle(board), removed: [...board.removed, card.id], before: { ...board, before: null },
         notice: { tone: "plain", undo: true, text: `Took “${title}” off the board.${card.evidence.length ? ` ${words.possessiveStart} words are still in the message list.` : ""}` },
@@ -348,7 +389,6 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
       const quote = slice(board.review.message, clause).replace(/[\s.]+$/, "");
       const made = addCard(settle(board), {
         topic: "feature", home: "ask", reading: "unclear", title: upperFirst(quote), evidence: [{ start: clause.start, end: clause.end }], rank: 2, deliverable: false, origin: "manual",
-        question: `You wrote “${quote}”. What should that mean for the site?`,
       });
       return { ...made.board, notice: { tone: "asked", cardId: made.id, offerQuestions: true, text: `Added to your questions. It stays off the checklist until ${words.inline} answers. Nothing was sent.` } };
     }
@@ -356,33 +396,37 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
       const name = action.name.replace(/\s+/g, " ").trim().slice(0, 40);
       return { ...board, client: name || null, person: name === board.review.client ? board.review.person : true };
     }
+    case "questionsCopied":
+      return { ...board, sent: viewBoard(board).questions.map((view) => ({ id: view.card.id, wording: view.wording })) };
     case "applyReplies": {
-      if (!action.updates.length) return settle(board);
+      const { columns, questions } = viewBoard(board);
+      const answers = new Map<string, Answer>();
       let next = settle(board);
-      for (const update of action.updates) {
-        if (!findCard(next, update.cardId)) continue;
-        next = patch(next, update.cardId, {
-          text: undefined,
-          idea: false,
-          asked: false,
-          toAsk: false,
-          reply: {
-            text: update.title,
-            quote: update.quote,
-            column: update.column,
-            reading: update.reading,
-            note: update.note,
-          },
-        });
+      for (const { cardId, quote: pasted, column } of action.updates) {
+        const view = columns.ask.find((entry) => entry.card.id === cardId);
+        const quote = withoutLabels(pasted).trim();
+        // One answer settles one question. A second would quietly replace the first.
+        if (!view || !quote || answers.has(cardId)) continue;
+        // The client's words decide where the card goes. The user can only choose to keep it open.
+        const read = interpretReply(quote, view, words);
+        const answer: Answer = column === read.column ? read : { column: "ask", reading: "unclear", title: view.wording, note: `Client replied: “${quote}”` };
+        answers.set(cardId, answer);
+        const earlier = board.changes[cardId]?.reply;
+        const reply = { ...answer, quotes: [...new Set([...(earlier && earlier.column !== "ask" ? earlier.quotes : []), quote])] };
+        next = patch(next, cardId, answer.column === "ask" ? { asked: false, toAsk: false, reply } : { text: undefined, question: undefined, idea: false, asked: false, toAsk: false, reply });
       }
-      const count = action.updates.length;
+      if (!answers.size) return settle(board);
+      const settled = [...answers].filter(([, answer]) => answer.column !== "ask").map(([id]) => id);
+      const open = answers.size - settled.length;
       return {
         ...next,
+        // The numbers still mean the same questions if the rest of the answers come later.
+        sent: (board.sent ?? questions.map((view) => ({ id: view.card.id, wording: view.wording }))).map((entry) => (settled.includes(entry.id) ? { id: entry.id } : entry)),
         before: { ...board, before: null },
         notice: {
           tone: "plain",
           undo: true,
-          text: `Updated ${count} ${count === 1 ? "card" : "cards"} from ${words.possessive} ${count === 1 ? "reply" : "replies"}.`,
+          text: `Updated ${answers.size} ${answers.size === 1 ? "card" : "cards"} from ${words.possessive} ${answers.size === 1 ? "reply" : "replies"}.${open ? ` ${open} ${open === 1 ? "question stays" : "questions stay"} open.` : ""}`,
         },
       };
     }

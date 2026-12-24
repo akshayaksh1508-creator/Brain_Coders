@@ -12,6 +12,12 @@ describe("Hinglish signals & replies", () => {
     expect(isNegative("Pata nahi")).toBe(false);
   });
 
+  it("only reads “bina” as “without” in a Hinglish phrase", () => {
+    expect(isNegative("Login ke bina")).toBe(true);
+    expect(isNegative("bina login ke")).toBe(true);
+    expect(isNegative("We need a gallery of Bina’s photos")).toBe(false);
+  });
+
   it("interprets Hinglish replies including vague approval guard", () => {
     const view = viewBoard(newBoard("We need a menu page. Maybe online booking."));
     expect(matchReplies("1. nahi chahiye", view).matches[0]).toMatchObject({ column: "excluded", reading: "exclusion" });
@@ -27,6 +33,13 @@ describe("project templates", () => {
     expect(cards.map((c) => c.title)).toContain("Colour & font guidelines");
     const board = viewBoard(newBoard("We need a logo for our cafe.", "branding"));
     expect(board.columns.ask.some((v) => /Logo formats/i.test(v.title))).toBe(true);
+  });
+
+  it("never calls a logo or a film a website", () => {
+    for (const [message, type] of [["We need a logo for our cafe. Maybe a menu design.", "branding"], ["We need a promo video for our cafe. Maybe captions.", "video"]] as const) {
+      const board = viewBoard(newBoard(message, type));
+      expect(board.columns.ask.map((view) => view.question).filter((question) => /\b(?:web ?site|site|visitors|domain|hosting)\b/i.test(question ?? ""))).toEqual([]);
+    }
   });
 
   it("adds missing video questions and skips items already mentioned", () => {
