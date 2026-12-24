@@ -106,10 +106,6 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .paste-form textarea[aria-invalid="true"] { border-color: var(--review); }
 .paste-hint { margin-top: 8px; font-size: 14px; line-height: 20px; color: var(--muted); }
 .template-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.consent-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--body); cursor: pointer; }
-.consent-row input { width: 16px; height: 16px; accent-color: var(--brand); }
-.mask-preview { width: 100%; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--faint); font-size: 13px; line-height: 19px; }
-.mask-preview summary { font-weight: 700; color: var(--brand-ink); cursor: pointer; }
 .paste-sort { width: 100%; min-height: 50px; margin-top: 16px; border-radius: 10px; }
 .count { font-weight: 700; color: var(--body); }
 .error { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--review); }
@@ -300,7 +296,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .preview h3 { font-size: 15px; line-height: 22px; color: var(--brand-ink); }
 .reply-form { display: grid; gap: 6px; }
 .reply-form label { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--body); }
-.reply-form textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--card); font-size: 15px; line-height: 22px; resize: vertical; field-sizing: content; }
+.reply-form textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--card); font-size: 15px; line-height: 22px; resize: vertical; field-sizing: content; max-height: 34dvh; }
 .reply-form textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
 .reply-preview { display: grid; gap: 10px; max-height: 42dvh; overflow-y: auto; }
 .reply-list { display: grid; gap: 10px; }
@@ -345,6 +341,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .paste h1 { font-size: 24px; line-height: 30px; }
   .paste-form label { margin-top: 16px; }
   .paste-form textarea { min-height: 148px; max-height: 34dvh; }
+  .reply-form textarea { max-height: 26dvh; }
   .example { padding: 12px 16px 24px; }
   .example-head { display: grid; grid-template-columns: minmax(0, 1fr); }
   .example-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
@@ -688,7 +685,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .choice-card { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--page); text-align: left; }
 .choice-card.choice-picked { border-color: var(--brand); background: var(--faint); }
 @media print {
-  .topbar .actions, .message-row, .jump, .copybar, .card-tools, .card-menu, .ways, .notice, .source-toggle, .sheet { display: none !important; }
+  .topbar .actions, .message-row, .jump, .copybar, .card-tools, .card-menu, .ways, .choice-link, .undo, .blocked, .notice, .source-toggle, .sheet { display: none !important; }
   .app-board { height: auto; }
   .workspace { display: block; }
   .message { width: 100%; border-right: 0; border-bottom: 1px solid var(--line); }

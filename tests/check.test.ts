@@ -34,10 +34,38 @@ const PAIRS: [string, RegExp, string, string][] = [
   ["If budget allows, add a blog.", /blog/i, "Blog, if budget allows", "Blog page"],
 ];
 
+/** An edit can reuse the client's own words and still drop their doubt. */
+const DOUBT_LOST: [message: string, edited: string][] = [
+  ["We want a shop, but not at launch.", "Shop at launch"],
+  ["Add a shop after launch.", "Shop at launch"],
+  ["We think we need a shop.", "We need a shop"],
+  ["Not sure we need a shop.", "We are sure we need a shop"],
+  ["A shop would be nice.", "A nice shop"],
+  ["The shop can wait.", "Shop can go live first"],
+  ["We need a shop or a gallery.", "Shop and gallery"],
+];
+
+const DOUBT_KEPT: [message: string, edited: string][] = [
+  ["We want a shop, but not at launch.", "Shop, not at launch"],
+  ["We want a shop, but not at launch.", "Shop later"],
+  ["Add a shop after launch.", "Shop after launch"],
+  ["If budget allows, add a shop.", "Shop if budget allows"],
+  ["We might need a shop.", "Do you need a shop?"],
+  ["We need a shop or a gallery.", "Shop or gallery"],
+];
+
 describe("checking an edit", () => {
   it.each(PAIRS)("%s", (message, card, harmless, changed) => {
     expect(edit(message, card, harmless)).toBeNull();
     expect(edit(message, card, changed)).not.toBeNull();
+  });
+
+  it.each(DOUBT_LOST)("%s is not “%s”", (message, edited) => {
+    expect(edit(message, /shop/i, edited)?.reason).toMatch(/into a promise/);
+  });
+
+  it.each(DOUBT_KEPT)("%s can become “%s”", (message, edited) => {
+    expect(edit(message, /shop/i, edited)).toBeNull();
   });
 
   it("names the word that was lost", () => {

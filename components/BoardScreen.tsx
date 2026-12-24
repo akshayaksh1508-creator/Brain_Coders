@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
+import { interpretReply } from "@/lib/answers";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
 import { CHOICE_GUIDES, choiceTopicFor, type ChoiceOption, type ChoiceTopic } from "@/lib/choices";
 import { blocksToText, boardToMarkdown, copyBlocks, copyOptions, plural, type CopyBlock, type CopyKind } from "@/lib/copy";
-import { interpretReply, matchReplies } from "@/lib/replies";
+import { matchReplies } from "@/lib/replies";
+import { MESSAGE_LIMIT } from "@/lib/review";
 import { hedgeSpan } from "@/lib/trace";
-import type { Column, Reading, Span } from "@/lib/types";
+import type { Column, Span } from "@/lib/types";
 import { CardTile, EditFields, Tag, WaysOut, type Draft } from "./CardTile";
 import { MessageList } from "./MessagePanel";
 import { Sheet, Tick } from "./Sheet";
@@ -67,21 +69,15 @@ function summary(board: BoardView, short: boolean): string {
   return `${cards}. Every sentence is sorted.`;
 }
 
-export interface ReviewStatus {
-  mode: "ai" | "limited";
-  text: string;
-}
-
 interface Props {
   state: Board;
   dispatch: Dispatch<Action>;
   /** The message was sorted just now, so the cards drop onto the board. */
   arriving: boolean;
-  reviewStatus?: ReviewStatus | null;
   onNew: () => void;
 }
 
-export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: Props) {
+export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const board = useMemo(() => viewBoard(state), [state]);
   const { voice } = board;
   const narrow = useMedia(NARROW);
@@ -92,7 +88,7 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
   const [sheet, setSheet] = useState<"copy" | "message" | "replies" | "choices" | null>(null);
   const [choiceView, setChoiceView] = useState<{ topic: ChoiceTopic; cardId?: string; picked?: string } | null>(null);
   const [replyText, setReplyText] = useState("");
-  const [replyOverrides, setReplyOverrides] = useState<Record<number, { cardId?: string; column?: Column; approved?: boolean }>>({});
+  const [replyOverrides, setReplyOverrides] = useState<Record<number, { cardId?: string; keepOpen?: boolean; approved?: boolean }>>({});
   const [result, setResult] = useState<{ kind: CopyKind; ok: boolean; blocks: CopyBlock[]; title: string; about: string } | null>(null);
   const [focus, setFocus] = useState<{ card?: string; sentence?: string } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -107,6 +103,9 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
   }, [saved]);
   const [spoken, setSpoken] = useState("");
   const copyButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that opened the board is gone, so the keyboard and screen readers carry on from its name.
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const written = [...board.cards].sort((a, b) => (a.card.evidence[0]?.start ?? Infinity) - (b.card.evidence[0]?.start ?? Infinity));
   const { board: main, dropping } = useBoardDrop(arriving, narrow, written.map((view) => view.card.id));
 
@@ -158,6 +157,7 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
     const blocks = copyBlocks(kind, current);
     const option = copyOptions(current).find((entry) => entry.kind === kind);
     const ok = await writeClipboard(blocksToText(blocks));
+    if (kind === "questions" || kind === "everything") dispatch({ type: "questionsCopied" });
     setSheet(null);
     setResult({ kind, ok, blocks, title: option?.title ?? "", about: option?.done ?? "" });
   };
@@ -169,7 +169,7 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
 
   const openReplies = () => {
     save();
-    setReplyText("");
+    // What was pasted stays until it is applied. The board may have changed since, so nothing stays approved.
     setReplyOverrides({});
     setSheet("replies");
   };
@@ -179,29 +179,39 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
   const effectiveReplies = useMemo(() => {
     return replyPlan.matches.map((match, index) => {
       const override = replyOverrides[index];
-      const targetView = override?.cardId ? board.columns.ask.find((v) => v.card.id === override.cardId) : board.columns.ask.find((v) => v.card.id === match.cardId);
-      const base = override?.cardId && targetView ? { ...match, cardId: targetView.card.id, questionNumber: targetView.number, questionText: targetView.question ?? targetView.title, ...interpretReply(match.segment.text, targetView) } : match;
-      const column = override?.column ?? base.column;
-      const reading: Reading = column === "excluded" ? "exclusion" : column === "ask" ? "unclear" : "confirmed";
-      const approved = override?.approved ?? false;
-      return { ...base, column, reading, approved };
+      const target = board.columns.ask.find((view) => view.card.id === (override?.cardId ?? match.cardId));
+      const read = target && override?.cardId ? interpretReply(match.segment.text, target, board.voice) : match;
+      const open = override?.keepOpen || read.column === "ask";
+      return {
+        ...match, cardId: target?.card.id ?? match.cardId, approved: Boolean(override?.approved),
+        /** The only column the client's words support. Keeping the question open is always allowed. */
+        supports: read.column,
+        column: open ? ("ask" as const) : read.column,
+        title: open ? (target?.title ?? read.title) : read.title,
+        note: read.note,
+      };
     });
-  }, [replyPlan.matches, replyOverrides, board.columns.ask]);
+  }, [replyPlan.matches, replyOverrides, board]);
 
   const approvedReplies = effectiveReplies.filter((item) => item.approved);
+  const taken = (item: (typeof effectiveReplies)[number]) => !item.approved && approvedReplies.some((other) => other.cardId === item.cardId);
+  /** Two answers to one question. Only the user can say which one counts. */
+  const twice = (item: (typeof effectiveReplies)[number]) => effectiveReplies.filter((other) => other.cardId === item.cardId).length > 1;
+  /** Answers that only match by their place in the reply wait for a closer look. */
+  const clearReplies = effectiveReplies.filter((item) => item.column !== "ask" && item.matchedBy !== "order" && !item.approved && !twice(item));
+  const replyHint = (item: (typeof effectiveReplies)[number]) => {
+    if (taken(item)) return "You’ve already approved an answer to this question.";
+    if (item.column === "ask") return item.note ?? "The question stays open.";
+    if (twice(item) && !item.approved) return "There’s more than one answer to this question. Approve the one that counts.";
+    return item.matchedBy === "order" ? "Check that this is the right question." : "";
+  };
+  const setReply = (index: number, change: { cardId?: string; keepOpen?: boolean; approved?: boolean }) => setReplyOverrides((prev) => ({ ...prev, [index]: { ...prev[index], ...change } }));
 
   const applyReplies = () => {
     if (!approvedReplies.length) return;
     dispatch({
       type: "applyReplies",
-      updates: approvedReplies.map((item) => ({
-        cardId: item.cardId,
-        title: item.title,
-        quote: item.segment.text,
-        column: item.column,
-        reading: item.reading,
-        note: item.column === "ask" ? item.note : undefined,
-      })),
+      updates: approvedReplies.map((item) => ({ cardId: item.cardId, quote: item.segment.text, column: item.column })),
     });
     setSheet(null);
     setReplyText("");
@@ -241,7 +251,7 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
         <span className="divider" />
         {renaming === null ? (
           <div className="project">
-            <h1><button type="button" onClick={() => setRenaming(state.client ?? "")} title="Change the client’s name">{voice.project}</button></h1>
+            <h1 ref={heading} tabIndex={-1}><button type="button" onClick={() => setRenaming(state.client ?? "")} title="Change the client’s name">{voice.project}</button></h1>
             <p className="project-sub">{draft ? `${plural(board.cards.length, "card")}. Editing 1.` : summary(board, narrow)}</p>
           </div>
         ) : (
@@ -299,11 +309,6 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
         )}
         <main ref={main} className={`board${dropping ? " board-dropping" : ""}`}>
           <p className="visually-hidden" role="status">{spoken}</p>
-          {reviewStatus && (
-            <div className={`notice ${reviewStatus.mode === "limited" ? "notice-plain" : "notice-idea"}`} role="status">
-              <p>{reviewStatus.text}</p>
-            </div>
-          )}
           {state.signedOff && board.changedSinceSignOff.length > 0 && (
             <div className="notice notice-plain" role="status">
               <p>{plural(board.changedSinceSignOff.length, "change")} since v{state.signedOff.version} sign-off — needs a fresh client decision.</p>
@@ -442,7 +447,7 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
               id="client-replies"
               autoFocus
               rows={5}
-              maxLength={4000}
+              maxLength={MESSAGE_LIMIT}
               placeholder={"1. Yes, take £20 deposits on the site.\n2. Live by 15 March 2027.\n3. Around £2,000."}
               value={replyText}
               onChange={(event) => {
@@ -450,6 +455,7 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
                 setReplyOverrides({});
               }}
             />
+            {replyText.length >= MESSAGE_LIMIT && <p className="hint">This box holds {MESSAGE_LIMIT.toLocaleString("en-IN")} characters, so the end may be cut off. Apply these answers, then paste the rest.</p>}
           </div>
           {replyText.trim() && (
             <div className="reply-preview">
@@ -459,24 +465,24 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
                     <li key={`${item.cardId}-${index}`} className={`reply-item${item.approved ? " reply-approved" : ""}`}>
                       <div className="reply-head">
                         <span className="tag tag-asking">
-                          {item.questionNumber ? `Q${item.questionNumber}` : "Question"} · {item.matchedBy === "number" ? "Matched by number" : item.matchedBy === "topic" ? "Matched by topic" : "Matched by order"}
+                          {item.matchedBy === "number" ? `Answer ${item.segment.number} · Matched by number` : item.matchedBy === "topic" ? "Matched by topic" : "Matched by order"}
                         </span>
                         <select
                           aria-label={`Target column for reply ${index + 1}`}
                           value={item.column}
-                          onChange={(event) => setReplyOverrides((prev) => ({ ...prev, [index]: { ...prev[index], column: event.target.value as Column } }))}
+                          onChange={(event) => setReply(index, { keepOpen: event.target.value === "ask" })}
                         >
-                          <option value="confirmed">→ Confirmed</option>
-                          <option value="provides">→ {voice.provides}</option>
+                          <option value="confirmed" disabled={item.supports !== "confirmed"}>→ Confirmed</option>
+                          <option value="provides" disabled={item.supports !== "provides"}>→ {voice.provides}</option>
                           <option value="ask">→ Keep in Ask</option>
-                          <option value="excluded">→ Not included</option>
+                          <option value="excluded" disabled={item.supports !== "excluded"}>→ Not included</option>
                         </select>
                       </div>
                       <select
                         className="reply-question-select"
                         aria-label={`Matched question for reply ${index + 1}`}
                         value={item.cardId}
-                        onChange={(event) => setReplyOverrides((prev) => ({ ...prev, [index]: { ...prev[index], cardId: event.target.value } }))}
+                        onChange={(event) => setReply(index, { cardId: event.target.value, keepOpen: false, approved: false })}
                       >
                         {board.columns.ask.map((q) => (
                           <option key={q.card.id} value={q.card.id}>
@@ -491,11 +497,12 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
                           type="button"
                           className={`button small ${item.approved ? "primary" : "outline"}`}
                           aria-pressed={item.approved}
-                          onClick={() => setReplyOverrides((prev) => ({ ...prev, [index]: { ...prev[index], approved: !item.approved } }))}
+                          disabled={taken(item)}
+                          onClick={() => setReply(index, { approved: !item.approved })}
                         >
-                          {item.approved ? "Approved" : "Approve"}
+                          {item.column === "ask" ? (item.approved ? "Note added" : "Add as a note") : item.approved ? "Approved" : "Approve"}
                         </button>
-                        {item.column === "ask" && <span className="hint">Leaves question open</span>}
+                        <span className="hint">{replyHint(item)}</span>
                       </div>
                     </li>
                   ))}
@@ -504,22 +511,16 @@ export function BoardScreen({ state, dispatch, arriving, reviewStatus, onNew }: 
                 <p className="menu-note">Couldn’t match any lines to your open questions yet. Try numbering them (1., 2., …) or mentioning the topic.</p>
               )}
               {replyPlan.unmatched.length > 0 && effectiveReplies.length > 0 && (
-                <p className="hint">Left unmatched: {replyPlan.unmatched.map((line) => `“${line}”`).join(", ")}</p>
+                <p className="hint">Left unmatched: {replyPlan.unmatched.map((line) => `“${line}”`).join(", ")}. To match one, put the number of an open question in front.</p>
               )}
             </div>
           )}
           <div className="row row-end">
-            {effectiveReplies.length > 0 && approvedReplies.length < effectiveReplies.filter((r) => r.column !== "ask").length && (
+            {clearReplies.length > 0 && (
               <button
                 type="button"
                 className="button soft"
-                onClick={() => {
-                  const next: Record<number, { cardId?: string; column?: Column; approved?: boolean }> = { ...replyOverrides };
-                  effectiveReplies.forEach((r, idx) => {
-                    if (r.column !== "ask") next[idx] = { ...next[idx], approved: true };
-                  });
-                  setReplyOverrides(next);
-                }}
+                onClick={() => effectiveReplies.forEach((item, index) => clearReplies.includes(item) && setReply(index, { approved: true }))}
               >
                 Approve clear answers
               </button>

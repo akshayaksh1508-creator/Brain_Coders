@@ -1,4 +1,5 @@
 import type { BoardView } from "./board";
+import { readable } from "./readable";
 import { hedgeAt } from "./signals";
 import type { Card, Column, Span } from "./types";
 
@@ -13,8 +14,10 @@ export function hedgeSpan(message: string, cards: Card[], within?: Span): Span |
     if (!card.hedge) continue;
     for (const span of card.evidence) {
       if (within && (span.start < within.start || span.end > within.end)) continue;
-      const found = hedgeAt(message.slice(span.start, span.end));
-      if (!found || found.word !== card.hedge) continue;
+      const { text, back } = readable(message.slice(span.start, span.end));
+      const word = hedgeAt(text);
+      if (!word || word.word !== card.hedge) continue;
+      const found = back(word);
       if (!best || span.start + found.start < best.start) best = { start: span.start + found.start, end: span.start + found.end };
       break;
     }

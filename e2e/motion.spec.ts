@@ -57,6 +57,9 @@ for (const [name, end] of [["key", (page: Page) => page.keyboard.press("Tab")], 
 
 test("the pottery word flips once, keeps its slot and then rests", async ({ page }) => {
   await record(page);
+  // Time only moves when the test moves it, so a slow computer can't miss the flip.
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
   await page.goto("/");
   const slot = () =>
     page.locator(".art-face").evaluate((element) => {
@@ -65,7 +68,10 @@ test("the pottery word flips once, keeps its slot and then rests", async ({ page
     });
   const resting = await slot();
   await page.locator(".art-foot button").scrollIntoViewIfNeeded();
-  await expect(page.locator(".art-flipped")).toHaveCount(1);
+  await expect(async () => {
+    await page.clock.runFor(100);
+    expect(await page.locator(".art-flipped").count()).toBe(1);
+  }).toPass();
   await expect(page.locator(".art-foot p .flip-now")).toHaveText("The client wrote “might”. “Will” is an edit.");
   await expect(page.locator(".flip-from .flip-tile")).toHaveText(["M", "I", "G", "H", "T"]);
   await expect(page.locator(".flip-to .flip-tile")).toHaveText(["W", "I", "L", "L"]);
@@ -77,6 +83,7 @@ test("the pottery word flips once, keeps its slot and then rests", async ({ page
     return [tiles[0], row.clientWidth - last.offsetLeft - last.offsetWidth];
   });
   expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+  await page.clock.runFor(5000);
   await expect(page.locator(".art-flipped")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Change “might” to “will”" })).toBeVisible();
   expect(await count(page, "spin-in")).toBe(0);
@@ -84,6 +91,8 @@ test("the pottery word flips once, keeps its slot and then rests", async ({ page
 });
 
 test("each example flips by itself once, when first picked, and never again", async ({ page }) => {
+  // Four full flips and four waits: close to the usual limit when the computer is busy.
+  test.slow();
   await record(page);
   await page.goto("/");
   const flipped = page.locator(".art-flipped");

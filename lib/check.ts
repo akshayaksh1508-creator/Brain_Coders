@@ -1,6 +1,6 @@
 import type { Voice } from "./client";
 import { hedgeIn, isNegative } from "./signals";
-import { contentTokens, lowerFirst, plain, slice, tokens } from "./text";
+import { contentTokens, lowerFirst, plain, slice, tokens, withoutLabels } from "./text";
 import type { Card, Column, Finding } from "./types";
 
 const AUDIENCE = new Set(["staff", "admin", "team", "visitor", "member", "guest", "student", "parent", "teacher", "owner", "patient"]);
@@ -14,6 +14,7 @@ const limitsIn = (text: string) => {
   return LIMITS.filter((limit) => new RegExp(`\\b${limit}\\b`).test(words));
 };
 const DATE_LEAD = /\b(by|before|on|after|until|from)\b(?= (?:the )?(?:\d|[a-z]+ \d))/i;
+const ROUGH_FIGURE = /\b(around|about|roughly|approx\w*)(?=\.? (?:[£$€₹]|(?:rs|inr|usd|gbp|eur)\b\.?)? ?\d)/i;
 const APPROXIMATE = /^(?:around|about|roughly|approx|approximately)$/i;
 const PROMISE = /\b(?:add|show|display|publish|let|sell|take|accept|include|offer|build|enable|allow|support|set up|with|yes|need|must|will)\b/i;
 const OUR_JOB = /\b(?:we|we'll|us|our team|i|i'll|you|you'll|freelancer|developer|designer)\b/i;
@@ -23,9 +24,8 @@ const KNOWN_WORK =
 
 /** Labels typed or pasted into a card carry no authority. */
 export const cleanDraft = (text: string) =>
-  text
+  withoutLabels(text)
     .replace(/\s*[\r\n]+\s*/g, " ")
-    .replace(/\[\s*(?:confirmed(?: exclusion)?|unclear|missing|needs review|check this|proposed by us|ask the client)\s*\]\s*/gi, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 
@@ -41,14 +41,22 @@ function figures(text: string): string[] {
   return words.flatMap((word, index) => (/^\d/.test(word) ? [`${word} ${/^(?:inr|usd|gbp|eur)$/.test(words[index - 1] ?? "") ? words[index - 1] : (words[index + 1] ?? "")}`] : []));
 }
 
+/** Whether an edit is still as undecided as the client was. "Shop at launch" shares a word with "not at launch", but not the doubt. */
+function staysOpen(text: string, hedge: string): boolean {
+  if (hedgeIn(text) || /\?\s*$/.test(text)) return true;
+  if (APPROXIMATE.test(hedge)) return /\b(?:around|about|roughly|approx\w*|or so)\b|~/i.test(text);
+  if (/^or$/i.test(hedge)) return /\bor\b/i.test(text);
+  return !hedgeIn(hedge) && tokens(text).some((word) => tokens(hedge).includes(word) && !/^(?:or|to|the|it|can)$/.test(word));
+}
+
 /**
- * Compares an edit with the client's own words. Returns null when the edit
- * promises nothing new. Always compares with the original, never with an earlier edit.
+ * Compares an edit with the client's own words, in the message and in later replies. Returns null when
+ * the edit promises nothing new. Always compares with the original, never with an earlier edit.
  */
-export function checkEdit(card: Card, draft: string, message: string, voice: Voice): Finding | null {
+export function checkEdit(card: Card, draft: string, message: string, voice: Voice, replies: string[] = []): Finding | null {
   const text = sameMeaning(cleanDraft(draft));
   if (!text || comparable(text) === comparable(card.title)) return null;
-  const quote = plain(card.evidence.map((span) => slice(message, span)).join(" "));
+  const quote = plain([...card.evidence.map((span) => slice(message, span)), ...replies].join(" "));
   const review = (reason: string): Finding => ({ level: "review", reason: `${reason} It stays off the checklist until ${voice.inline} says yes.` });
   const check = (reason: string): Finding => ({ level: "check", reason: `${reason} It stays off the checklist until that’s settled.` });
 
@@ -57,16 +65,13 @@ export function checkEdit(card: Card, draft: string, message: string, voice: Voi
   const added = contentTokens(text).filter((word) => !knownTokens.has(word) && !/^\d/.test(word) && !DOUBT.test(word) && !/^versions?$/.test(word) && !(card.home === "provides" && /^(?:them|they)$/.test(word)) && !(card.topic === "deadline" && /^(?:go|live|launch|ready|online)$/.test(word)));
   const addedWork = [...new Set((plain(text).match(KNOWN_WORK) ?? []).filter((word) => tokens(word).some((token) => !knownTokens.has(token))))];
 
-  if (!card.evidence.length) return review(`${voice.subject} never mentioned this, so your edit fills in the answer.`);
+  if (!quote) return review(`${voice.subject} never mentioned this, so your edit fills in the answer.`);
 
   if (card.reading === "unclear") {
     const knownNumbers = figures(known).map((figure) => figure.split(" ")[0]);
     const newNumber = figures(text).find((figure) => !knownNumbers.includes(figure.split(" ")[0]));
     if (newNumber) return review(`${voice.wrote} no such figure. Your edit adds “${newNumber.split(" ")[0]}”.`);
-    const stillLoose = APPROXIMATE.test(card.hedge ?? "") && /\b(?:around|about|roughly|approx\w*|or so)\b|~/i.test(text);
-    if (card.hedge && !stillLoose && !hedgeIn(text) && !/\?\s*$/.test(text) && !tokens(text).some((word) => tokens(card.hedge ?? "").includes(word) && !/^(?:or|to|the|it|can)$/.test(word))) {
-      return review(`Your edit turns “${card.hedge}” into a promise.`);
-    }
+    if (card.hedge && !staysOpen(text, card.hedge)) return review(`Your edit turns “${card.hedge}” into a promise.`);
     if (addedWork.length) return review(`Your edit adds “${addedWork.join(" and ")}”, which ${voice.inline} didn’t ask for here.`);
     return added.length ? check(`${voice.wrote} nothing about “${added.join(", ")}” here.`) : null;
   }
@@ -92,6 +97,8 @@ export function checkEdit(card: Card, draft: string, message: string, voice: Voi
   const left = joined.length > 1 && !excluded ? joined.find((part) => contentTokens(part).length > 0 && !contentTokens(part).some((word) => tokens(text).includes(word))) : undefined;
   if (left) return review(`Your edit leaves out “${left.trim()}”, which ${voice.inline} asked for.`);
 
+  const rough = ROUGH_FIGURE.exec(plain(card.title))?.[1];
+  if (rough && !ROUGH_FIGURE.test(plain(text)) && !/~|\bor so\b/i.test(text)) return review(`${voice.wrote} “${rough}”. Your edit makes that figure exact.`);
   const knownFigures = figures(known);
   for (const figure of figures(text)) {
     if (knownFigures.includes(figure)) continue;
@@ -125,12 +132,12 @@ export interface MoveResult {
 }
 
 /** A move can never supply missing evidence. Asking about something is always allowed. */
-export function checkMove(card: Card, to: Column, message: string, voice: Voice): MoveResult {
+export function checkMove(card: Card, to: Column, message: string, voice: Voice, replies: string[] = []): MoveResult {
   if (to === "ask" || (to === card.home && !card.origin)) return { allowed: true };
-  const quote = card.evidence.map((span) => `“${slice(message, span)}”`).join(" and ");
+  const quote = [...card.evidence.map((span) => slice(message, span)), ...replies].map((words) => `“${words}”`).join(" and ");
   const stays = " Nothing was changed.";
   if (card.origin) return { allowed: false, reason: `This is your own wording, not ${voice.possessive}. Only ${voice.inline} can settle it.${stays}` };
-  if (!card.evidence.length) {
+  if (!quote) {
     return { allowed: false, reason: to === "excluded" ? `${voice.subject} never ruled this out. An unanswered question isn’t a no.${stays}` : `${voice.possessiveStart} message doesn’t mention this, so nothing supports the move.${stays}` };
   }
   if (card.reading === "unclear") {

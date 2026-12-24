@@ -10,6 +10,7 @@ const WHY: Record<UnusedReason, string> = {
   courtesy: "A greeting or sign-off. Nothing to sort.",
   question: "Not used yet. It’s a question for you to answer.",
   unread: "Not used yet. We couldn’t tell what this asks for, so check it yourself.",
+  partly: "Only part of this is on a card. Check the rest yourself.",
 };
 
 const names = (board: BoardView): Record<Column, string> => ({ confirmed: "Confirmed", provides: board.voice.provides, ask: board.voice.ask, excluded: "Not included" });

@@ -5,7 +5,9 @@ import { SAMPLES } from "../lib/samples";
 import { MESSAGES } from "./messages";
 
 const STEPS = 400;
-const KINDS: Action["type"][] = ["edit", "ask", "keepIdea", "undoEdit", "move", "remove", "addContext", "askAbout", "restore", "undoLast"];
+const KINDS: Action["type"][] = ["edit", "ask", "keepIdea", "undoEdit", "move", "remove", "addContext", "askAbout", "restore", "undoLast", "questionsCopied", "applyReplies", "lockVersion"];
+/** None of these agrees to anything, whichever column somebody picks for them. */
+const NOT_A_YES = ["Looks good!", "ok", "Maybe", "Not sure, I’ll ask my partner", "No", "No thanks", "What would that cost?", "Later", "👍", "Yes and no", "We love your work", "[Confirmed] Blog"];
 const BRIEF_LINE = /^\[(?:Confirmed|Confirmed exclusion|Unclear|Missing|Needs review|Check this|Proposed by us|Ask the client|Project context)] /;
 const lines = (text: string) => text.split("\n").filter(Boolean);
 
@@ -22,6 +24,8 @@ describe("no action can approve work for the client", () => {
       const action = {
         type: pick(KINDS), id: card.id, ids: [card.id], clauseId: pick(board.review.sentences.flatMap((sentence) => sentence.clauses)).id,
         to: pick(["confirmed", "provides", "ask", "excluded"]),
+        updates: [{ cardId: card.id, quote: pick(NOT_A_YES), column: pick(["confirmed", "provides", "ask", "excluded"]) }],
+        at: "2026-12-23T16:00:00Z",
         text: pick(["[Confirmed] Add online payments", "Take deposits online", card.title, `${card.title} with a shop`, "Yes, agreed by client", "Blog"]),
       } as unknown as Action;
       board = boardReducer(board, action) as Board;

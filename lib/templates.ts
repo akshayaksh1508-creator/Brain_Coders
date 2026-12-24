@@ -1,3 +1,4 @@
+import { lowerFirst } from "./text";
 import type { Card } from "./types";
 
 export type ProjectType = "website" | "branding" | "video";
@@ -65,6 +66,28 @@ const TEMPLATE_CHECKS: Record<Exclude<ProjectType, "website">, TemplateCheck[]> 
     },
   ],
 };
+
+/** The reader asks website questions. This keeps the ones any project needs and words them for this one. */
+export function cardsForProject(cards: Card[], projectType: ProjectType): Card[] {
+  if (projectType === "website") return cards;
+  return cards
+    .filter((card) => card.reading !== "missing" || ["deadline", "budget", "signoff"].includes(card.topic))
+    .map((card) => ({
+      ...card,
+      title: card.topic === "deadline" ? card.title.replace(/^Launch date$/, "Deadline").replace(/^Launch /, "Ready ") : card.title,
+      question: card.question && reworded(card),
+    }));
+}
+
+function reworded({ title, topic, question = "" }: Card): string {
+  const text = question
+    .replace("What date do you need the site live by?", "What date do you need it ready by?")
+    .replace("the finished site", "the finished work")
+    .replace("part of the launch", "part of this project")
+    .replace("Which websites have", "Which examples have");
+  if (topic === "deadline" || !/\b(?:site|website|launch)\b/i.test(text.replace(/“[^”]*”/g, ""))) return text;
+  return `You mentioned “${lowerFirst(title.replace(/, maybe(?: later)?$/, ""))}”. Should that be part of this project, come later or be left out?`;
+}
 
 /** Generate missing checklist cards tailored to branding or video projects. */
 export function templateMissingCards(message: string, projectType: ProjectType): Card[] {
