@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
 import { interpretReply } from "@/lib/answers";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
 import { CHOICE_GUIDES, choiceTopicFor, type ChoiceOption, type ChoiceTopic } from "@/lib/choices";
@@ -10,6 +10,9 @@ import { MESSAGE_LIMIT } from "@/lib/review";
 import { hedgeSpan } from "@/lib/trace";
 import type { Column, Span } from "@/lib/types";
 import { CardTile, EditFields, Tag, WaysOut, type Draft } from "./CardTile";
+import { buildQuestionFlights, CopiedQuestionsPopover, QuestionFlightOverlay, type FlyingChipData } from "./CopyQuestionsOverlay";
+import { CardFlightOverlay, type FlyingCardData } from "./CardFlightOverlay";
+import { buildReplyThreads, ReplyThreadsOverlay, type ReplyThreadData } from "./ReplyThreadsOverlay";
 import { MessageList } from "./MessagePanel";
 import { MessageThreads, type SourceLink } from "./MessageThreads";
 import { Sheet, Tick } from "./Sheet";
@@ -99,11 +102,124 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [saved, setSaved] = useState(0);
+  const [noticeLeaving, setNoticeLeaving] = useState(false);
+  const [resolvedFromBack, setResolvedFromBack] = useState<Record<string, boolean>>({});
+  const pendingGlides = useRef<{ id: string; rect: DOMRect; column: Column }[]>([]);
+  const [cardFlights, setCardFlights] = useState<FlyingCardData[]>([]);
+  const flightTimers = useRef<number[]>([]);
+  const [replyFlow, setReplyFlow] = useState<{ threads: ReplyThreadData[]; incoming: Record<string, Column>; fading: boolean } | null>(null);
+  const replyTimers = useRef<number[]>([]);
+  const desktopRepliesBtn = useRef<HTMLButtonElement>(null);
+  const mobileRepliesBtn = useRef<HTMLButtonElement>(null);
+  const [qFlight, setQFlight] = useState<{ chips: FlyingChipData[]; landed: number; total: number; sendingIds: string[] } | null>(null);
+  const [qCopied, setQCopied] = useState<{ questions: CardView[]; anchor: HTMLElement | null; leaving?: boolean } | null>(null);
+  const qTimers = useRef<number[]>([]);
+  const desktopCopyQBtn = useRef<HTMLButtonElement>(null);
+  const mobileCopyQBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => () => {
+    qTimers.current.forEach(clearTimeout);
+    replyTimers.current.forEach(clearTimeout);
+    flightTimers.current.forEach(clearTimeout);
+  }, []);
+  const copiedOpen = Boolean(qCopied);
+  useEffect(() => {
+    if (!copiedOpen) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fadeTimer = reduced ? 0 : window.setTimeout(() => setQCopied((prev) => (prev ? { ...prev, leaving: true } : null)), 780);
+    const hideTimer = window.setTimeout(() => setQCopied(null), 1000);
+    return () => {
+      if (fadeTimer) window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, [copiedOpen]);
   useEffect(() => {
     if (!saved) return;
     const timer = window.setTimeout(() => setSaved(0), 1800);
     return () => window.clearTimeout(timer);
   }, [saved]);
+  const clearQTimers = () => {
+    qTimers.current.forEach(clearTimeout);
+    qTimers.current = [];
+  };
+  const clearReplyTimers = () => {
+    replyTimers.current.forEach(clearTimeout);
+    replyTimers.current = [];
+  };
+  const closeQPopover = useCallback(() => setQCopied(null), []);
+  // Unclipped arc flight clones so cards soar visibly from Ask over every column into their target sections.
+  useLayoutEffect(() => {
+    const glides = pendingGlides.current;
+    if (!glides.length) return;
+    pendingGlides.current = [];
+    flightTimers.current.forEach(clearTimeout);
+    flightTimers.current = [];
+
+    const shadowTint: Record<Column, string> = {
+      confirmed: "rgb(22 163 74 / 26%)",
+      provides: "rgb(139 95 191 / 26%)",
+      excluded: "rgb(107 114 128 / 24%)",
+      ask: "rgb(212 161 6 / 26%)",
+    };
+    const nextFlights: FlyingCardData[] = [];
+    const duration = 760;
+    const step = glides.length > 1 ? 130 : 0;
+
+    glides.forEach((glide) => {
+      const tile = document.getElementById(`tile-${glide.id}`);
+      if (!tile) return;
+      const dest = tile.getBoundingClientRect();
+      const dx = dest.left - glide.rect.left;
+      const dy = dest.top - glide.rect.top;
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+        tile.animate(
+          [
+            { transform: "scale(1)" },
+            { transform: "scale(1.03)", boxShadow: `0 10px 26px ${shadowTint[glide.column]}`, offset: 0.45 },
+            { transform: "scale(1)", boxShadow: "0 0 0 rgb(0 0 0 / 0%)" },
+          ],
+          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        );
+        return;
+      }
+
+      const delay = nextFlights.length * step;
+      const endY = Math.max(76, Math.min(window.innerHeight - Math.min(dest.height, 140) - 16, dest.top));
+      const endX = Math.max(12, Math.min(window.innerWidth - dest.width - 12, dest.left));
+      nextFlights.push({
+        id: glide.id,
+        column: glide.column,
+        html: tile.innerHTML,
+        width: Math.max(180, dest.width),
+        height: Math.min(180, Math.max(72, dest.height)),
+        startX: Math.max(12, Math.min(window.innerWidth - dest.width - 12, glide.rect.left)),
+        startY: Math.max(76, Math.min(window.innerHeight - 120, glide.rect.top)),
+        endX,
+        endY,
+        delay,
+        duration,
+      });
+
+      // Keep the real destination card hidden while its clone flies, then reveal with a soft settle bounce.
+      tile.classList.add("card-landing-hidden");
+      flightTimers.current.push(window.setTimeout(() => {
+        tile.classList.remove("card-landing-hidden");
+        tile.animate(
+          [
+            { opacity: 0.25, transform: "scale(0.97)" },
+            { opacity: 1, transform: "scale(1.035)", boxShadow: `0 10px 24px ${shadowTint[glide.column]}`, offset: 0.48 },
+            { opacity: 1, transform: "scale(1)", boxShadow: "0 0 0 rgb(0 0 0 / 0%)" },
+          ],
+          { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        );
+      }, delay + duration - 55));
+    });
+
+    if (nextFlights.length) {
+      setCardFlights(nextFlights);
+      const totalMs = nextFlights[nextFlights.length - 1].delay + duration + 80;
+      flightTimers.current.push(window.setTimeout(() => setCardFlights([]), totalMs));
+    }
+  }, [board]);
   const [spoken, setSpoken] = useState("");
   const copyButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -201,6 +317,73 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
     setResult({ kind, ok, blocks, title: option?.title ?? "", about: option?.done ?? "" });
   };
 
+  const copyQuestionsAnimated = async () => {
+    if (qFlight) return;
+    if (qCopied) {
+      setQCopied(null);
+      return;
+    }
+    const current = viewBoard(save());
+    if (!current.questions.length) return;
+    const blocks = copyBlocks("questions", current);
+    const option = copyOptions(current).find((entry) => entry.kind === "questions");
+    const ok = await writeClipboard(blocksToText(blocks));
+    if (!ok) {
+      setSheet(null);
+      setResult({ kind: "questions", ok: false, blocks, title: option?.title ?? "Questions", about: option?.done ?? "" });
+      return;
+    }
+    const anchor = (narrow ? mobileCopyQBtn.current : desktopCopyQBtn.current) ?? desktopCopyQBtn.current ?? mobileCopyQBtn.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || !anchor) {
+      dispatch({ type: "questionsCopied" });
+      setQCopied({ questions: current.questions, anchor });
+      return;
+    }
+    const chips = buildQuestionFlights(current.questions, anchor);
+    if (!chips.length) {
+      dispatch({ type: "questionsCopied" });
+      setQCopied({ questions: current.questions, anchor });
+      return;
+    }
+    clearQTimers();
+    // Highlight all sending cards smoothly in one state update (zero per-card re-render churn mid-flight).
+    setQFlight({ chips, landed: 0, total: chips.length, sendingIds: chips.map((chip) => chip.id) });
+    chips.forEach((chip, index) => {
+      qTimers.current.push(window.setTimeout(() => {
+        // Tactile GPU-only catch bump on the target button as each chip arrives.
+        anchor.animate(
+          [
+            { transform: "scale(1)" },
+            { transform: "scale(1.075)", offset: 0.4 },
+            { transform: "scale(1)" },
+          ],
+          { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        );
+        setQFlight((prev) => (prev ? { ...prev, landed: Math.max(prev.landed, index + 1) } : null));
+      }, chip.delay + chip.duration));
+    });
+    const totalMs = chips[chips.length - 1].delay + chips[chips.length - 1].duration + 140;
+    qTimers.current.push(window.setTimeout(() => {
+      setQFlight(null);
+      dispatch({ type: "questionsCopied" });
+      setQCopied({ questions: current.questions, anchor });
+    }, totalMs));
+  };
+
+  const handleQuickResolve = (cardId: string, quote: string, column: Column, sourceRect: DOMRect | null) => {
+    if (sourceRect) pendingGlides.current = [{ id: cardId, rect: sourceRect, column }];
+    setResolvedFromBack((prev) => ({ ...prev, [cardId]: true }));
+    dispatch({ type: "applyReplies", updates: [{ cardId, quote, column }] });
+  };
+
+  const copyQLabel = qFlight
+    ? `Copy (${qFlight.landed}/${qFlight.total})`
+    : qCopied
+      ? `✓ ${qCopied.questions.length} copied!`
+      : "Copy questions";
+  const copyQClass = qFlight ? "button soft button-copying" : qCopied ? "button soft button-copied" : "button soft";
+
   const openCopy = () => {
     save();
     setSheet("copy");
@@ -248,13 +431,54 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
 
   const applyReplies = () => {
     if (!approvedReplies.length) return;
-    dispatch({
-      type: "applyReplies",
-      updates: approvedReplies.map((item) => ({ cardId: item.cardId, quote: item.segment.text, column: item.column })),
-    });
+    const updates = approvedReplies.map((item) => ({ cardId: item.cardId, quote: item.segment.text, column: item.column }));
     setSheet(null);
     setReplyText("");
     setReplyOverrides({});
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const anchor = (narrow ? mobileRepliesBtn.current : desktopRepliesBtn.current) ?? desktopRepliesBtn.current ?? mobileRepliesBtn.current;
+    if (reduced || !anchor) {
+      dispatch({ type: "applyReplies", updates });
+      return;
+    }
+
+    const threads = buildReplyThreads(updates, anchor);
+    if (!threads.length) {
+      dispatch({ type: "applyReplies", updates });
+      return;
+    }
+
+    clearReplyTimers();
+    const capturedRects = new Map<string, { rect: DOMRect; column: Column }>();
+    updates.forEach(({ cardId, column }) => {
+      const tile = document.getElementById(`tile-${cardId}`);
+      if (tile) capturedRects.set(cardId, { rect: tile.getBoundingClientRect(), column });
+    });
+
+    setReplyFlow({ threads, incoming: {}, fading: false });
+    // Highlight each card with its destination column colour as its silk thread arrives.
+    threads.forEach((thread) => {
+      replyTimers.current.push(window.setTimeout(() => {
+        setReplyFlow((prev) => (prev ? { ...prev, incoming: { ...prev.incoming, [thread.cardId]: thread.column } } : null));
+      }, thread.delay + thread.duration - 60));
+    });
+
+    const routeAt = threads[threads.length - 1].delay + threads[threads.length - 1].duration + 180;
+    replyTimers.current.push(window.setTimeout(() => {
+      // Snapshot latest rects right before dispatch in case layout settled after sheet close.
+      pendingGlides.current = updates.flatMap(({ cardId, column }) => {
+        const tile = document.getElementById(`tile-${cardId}`);
+        const rect = tile?.getBoundingClientRect() ?? capturedRects.get(cardId)?.rect;
+        return rect ? [{ id: cardId, rect, column }] : [];
+      });
+      setReplyFlow((prev) => (prev ? { ...prev, incoming: {}, fading: true } : null));
+      dispatch({ type: "applyReplies", updates });
+    }, routeAt));
+
+    replyTimers.current.push(window.setTimeout(() => {
+      setReplyFlow(null);
+    }, routeAt + 360));
   };
 
   const pick = (view: SentenceView) => {
@@ -281,6 +505,17 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const messageTitle = `${voice.possessiveStart} message`;
   const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} active={active?.start} preview={setPreview} pin={pin} />;
   const { notice } = state;
+  useEffect(() => {
+    setNoticeLeaving(false);
+    if (!notice) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fadeTimer = reduced ? 0 : window.setTimeout(() => setNoticeLeaving(true), 780);
+    const hideTimer = window.setTimeout(() => dispatch({ type: "dismiss" }), 1000);
+    return () => {
+      if (fadeTimer) window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, [notice, dispatch]);
 
   return (
     <div className="app app-board">
@@ -320,8 +555,24 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
             </button>
           )}
           <button type="button" className="button ghost small" onClick={onNew}>New brief</button>
-          <button type="button" className="button soft wide-only" onClick={() => copy("questions")} disabled={!board.questions.length}>Copy questions</button>
-          <button type="button" className="button soft wide-only" onClick={openReplies} disabled={!board.columns.ask.length}>Paste replies</button>
+          <button
+            type="button"
+            ref={desktopCopyQBtn}
+            className={`${copyQClass} wide-only copy-questions-btn`}
+            onClick={copyQuestionsAnimated}
+            disabled={!board.questions.length && !qFlight && !qCopied}
+          >
+            {copyQLabel}
+          </button>
+          <button
+            type="button"
+            ref={desktopRepliesBtn}
+            className={`button soft wide-only${replyFlow ? " button-copying" : ""}`}
+            onClick={openReplies}
+            disabled={!board.columns.ask.length && !replyFlow}
+          >
+            Paste replies
+          </button>
           <button type="button" ref={copyButton} className="button primary wide-only" onClick={openCopy} aria-haspopup="dialog">
             Copy
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -339,7 +590,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
         ))}
       </nav>
 
-      <div className="workspace">
+      <div className={`workspace${qFlight ? " workspace-gathering" : ""}`}>
         {active && <MessageThreads source={active} board={board} />}
         {!narrow && (
           <aside id="source" className="message" inert={collapsed} aria-label={messageTitle}>
@@ -372,13 +623,13 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
           )}
           <div role="status">
             {notice && (
-              <div className={`notice notice-${notice.tone}`}>
+              <div className={`notice notice-${notice.tone}${noticeLeaving ? " notice-leaving" : ""}`}>
                 <Tick />
                 <p>{notice.text}</p>
                 <div className="row">
                   {notice.cardId && narrow && <button type="button" className="button soft small" onClick={() => showCard(notice.cardId!)}>Show the card</button>}
-                  {notice.offerQuestions && <button type="button" className="button soft small" onClick={() => copy("questions")}>Copy questions</button>}
-                  {notice.undo && <button type="button" className="button soft small" onClick={() => dispatch({ type: "undoLast" })}>Undo</button>}
+                  {notice.offerQuestions && <button type="button" className="button soft small" onClick={copyQuestionsAnimated}>Copy questions</button>}
+                  {notice.undo && <button type="button" className="button soft small" onClick={() => { flightTimers.current.forEach(clearTimeout); flightTimers.current = []; setCardFlights([]); setResolvedFromBack({}); dispatch({ type: "undoLast" }); }}>Undo</button>}
                   <button type="button" className="button ghost small" onClick={() => dispatch({ type: "dismiss" })}>Dismiss</button>
                 </div>
               </div>
@@ -401,7 +652,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
               <section
                 key={column.key}
                 id={`column-${column.key}`}
-                className={`column column-${column.key}${dragging && over === column.key ? " column-over" : ""}`}
+                className={`column column-${column.key}${dragging && over === column.key ? " column-over" : ""}${qFlight && column.key === "ask" ? " column-gathering" : ""}`}
                 aria-labelledby={`title-${column.key}`}
                 onDragOver={(event) => {
                   if (!dragging) return;
@@ -448,9 +699,13 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
                           setChoiceView({ topic, cardId: entry.card.id });
                           setSheet("choices");
                         }}
+                        onQuickResolve={handleQuickResolve}
                         changedSinceSignOff={state.signedOff && board.changedSinceSignOff.includes(view.card.id) ? state.signedOff.version : null}
                         lit={lit(view)}
                         traced={active?.ids.includes(view.card.id)}
+                        sending={Boolean(qFlight?.sendingIds.includes(view.card.id))}
+                        incomingColumn={replyFlow?.incoming[view.card.id] ?? null}
+                        resolvedFromBack={Boolean(resolvedFromBack[view.card.id])}
                         setDragging={setDragging}
                       />
                     ))}
@@ -468,10 +723,30 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
         <Tick /> Card saved
       </div>}
       <div className="copybar narrow-only">
-        <button type="button" className="button soft" onClick={() => copy("questions")} disabled={!board.questions.length}>Copy questions</button>
-        <button type="button" className="button soft" onClick={openReplies} disabled={!board.columns.ask.length}>Paste replies</button>
+        <button
+          type="button"
+          ref={mobileCopyQBtn}
+          className={`${copyQClass} copy-questions-btn`}
+          onClick={copyQuestionsAnimated}
+          disabled={!board.questions.length && !qFlight && !qCopied}
+        >
+          {copyQLabel}
+        </button>
+        <button
+          type="button"
+          ref={mobileRepliesBtn}
+          className={`button soft${replyFlow ? " button-copying" : ""}`}
+          onClick={openReplies}
+          disabled={!board.columns.ask.length && !replyFlow}
+        >
+          Paste replies
+        </button>
         <button type="button" className="button primary" onClick={openCopy} aria-haspopup="dialog">Copy</button>
       </div>
+      {qFlight && <QuestionFlightOverlay chips={qFlight.chips} />}
+      {replyFlow && <ReplyThreadsOverlay threads={replyFlow.threads} fading={replyFlow.fading} />}
+      {cardFlights.length > 0 && <CardFlightOverlay flights={cardFlights} />}
+      {qCopied && <CopiedQuestionsPopover anchor={qCopied.anchor} questions={qCopied.questions} leaving={qCopied.leaving} onClose={closeQPopover} />}
 
       {narrow && sheet === "message" && (
         <Sheet title={messageTitle} onClose={() => setSheet(null)} action={<button type="button" className="button ghost small" onClick={() => setSheet(null)}>Close</button>}>{list}</Sheet>

@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type Dispatch } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type Dispatch } from "react";
+import { interpretReply } from "@/lib/answers";
 import type { Action, Board, BoardView, CardView } from "@/lib/board";
 import { choiceTopicFor } from "@/lib/choices";
 import { copyLine } from "@/lib/copy";
+import { quickAnswerPreset } from "@/lib/quickAnswer";
 import type { Column } from "@/lib/types";
 
 export interface Draft {
@@ -95,48 +97,106 @@ interface Props {
   onShowQuote: (view: CardView) => void;
   onCopyLine: (text: string) => Promise<boolean>;
   onSeeOptions?: (view: CardView) => void;
+  onQuickResolve?: (cardId: string, quote: string, column: Column, sourceRect: DOMRect | null) => void;
   changedSinceSignOff?: number | null;
   lit: boolean;
   traced?: boolean;
+  sending?: boolean;
+  incomingColumn?: Column | null;
+  resolvedFromBack?: boolean;
   setDragging: (id: string | null) => void;
 }
 
-export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit, onSave, onShowQuote, onCopyLine, onSeeOptions, changedSinceSignOff, lit, traced, setDragging }: Props) {
+export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit, onSave, onShowQuote, onCopyLine, onSeeOptions, onQuickResolve, changedSinceSignOff, lit, traced, sending, incomingColumn, resolvedFromBack, setDragging }: Props) {
   const { card } = view;
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  const [flipped, setFlipped] = useState(false);
+  const [quickValue, setQuickValue] = useState("");
+  const [resolving, setResolving] = useState<{ title: string; column: Column } | null>(null);
+  const tileRef = useRef<HTMLLIElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const resolveTimer = useRef<number>(0);
+  const quickInputId = useId();
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(null), 2500);
     return () => window.clearTimeout(timer);
   }, [copied]);
+  useEffect(() => () => window.clearTimeout(resolveTimer.current), []);
   const editing = draft?.id === card.id;
+  const flippable = view.card.reading === "missing" && view.column === "ask" && !editing && !view.finding && Boolean(onQuickResolve);
+  const isFlipped = flippable && flipped && !resolving;
+  useEffect(() => {
+    if (!isFlipped) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 180);
+    return () => window.clearTimeout(timer);
+  }, [isFlipped]);
+  useEffect(() => {
+    if (!flippable && flipped && !resolving) setFlipped(false);
+  }, [flippable, flipped, resolving]);
+  const preset = useMemo(() => (flippable ? quickAnswerPreset(view, state.review.message) : null), [flippable, view, state.review.message]);
+  const trimmedQuick = quickValue.trim();
+  const quickPreview = useMemo(() => (flippable && trimmedQuick ? interpretReply(trimmedQuick, view, board.voice) : null), [flippable, trimmedQuick, view, board.voice]);
   const blocked = state.blocked?.cardId === card.id ? state.blocked : null;
   const line = copyLine(view, board);
   // Nothing to choose once the client has ruled it out or is bringing it themselves.
   const choiceTopic = view.column === "ask" || view.column === "confirmed" ? choiceTopicFor(card) : null;
   const places: [Column, string][] = [["confirmed", "Confirmed"], ["provides", board.voice.provides], ["ask", board.voice.ask], ["excluded", "Not included"]];
 
-  return (
-    <li
-      id={`tile-${card.id}`}
-      data-traced={traced || undefined}
-      tabIndex={-1}
-      className={`card card-${view.label}${editing ? " card-editing" : ""}${lit ? " card-lit" : ""}`}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          setOpen(false);
-          event.currentTarget.querySelector<HTMLButtonElement>(".more")?.focus();
-        }
-      }}
-      draggable={!editing}
-      onDragStart={(event) => {
-        event.dataTransfer.setData("text/plain", line);
-        event.dataTransfer.effectAllowed = "move";
-        setDragging(card.id);
-      }}
-      onDragEnd={() => setDragging(null)}
-    >
+  const openFlip = () => {
+    if (!flippable || resolving) return;
+    setOpen(false);
+    setFlipped(true);
+  };
+  const closeFlip = () => {
+    setFlipped(false);
+    requestAnimationFrame(() => tileRef.current?.querySelector<HTMLElement>(".question-flip")?.focus({ preventScroll: true }));
+  };
+  const submitQuick = (event?: React.FormEvent) => {
+    event?.preventDefault();
+    if (!quickPreview || !onQuickResolve || resolving) return;
+    const rect = tileRef.current?.getBoundingClientRect() ?? null;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      setFlipped(false);
+      setQuickValue("");
+      onQuickResolve(card.id, trimmedQuick, quickPreview.column, null);
+      return;
+    }
+    setResolving({ title: quickPreview.title, column: quickPreview.column });
+    setFlipped(false);
+    window.clearTimeout(resolveTimer.current);
+    resolveTimer.current = window.setTimeout(() => {
+      setResolving(null);
+      setQuickValue("");
+      onQuickResolve(card.id, trimmedQuick, quickPreview.column, rect);
+    }, 560);
+  };
+
+  const buttonLabel = !quickPreview
+    ? "Confirm & move to Confirmed →"
+    : quickPreview.column === "confirmed"
+      ? "Confirm & move to Confirmed →"
+      : quickPreview.column === "provides"
+        ? `Move to ${board.voice.provides} →`
+        : quickPreview.column === "excluded"
+          ? "Move to Not included →"
+          : "Save note in Ask";
+
+  const showResolvedFace = Boolean(resolving);
+  const faceTone = resolving?.column ?? "confirmed";
+
+  const frontContent = showResolvedFace && resolving ? (
+    <div className="card-resolved-body">
+      <span className={`tag tag-${faceTone === "confirmed" ? "resolved" : faceTone === "provides" ? "job" : faceTone === "excluded" ? "limit" : "unclear"}`}>
+        {faceTone === "confirmed" ? "✓ Confirmed" : faceTone === "provides" ? board.voice.job : faceTone === "excluded" ? "Not included" : "Note saved"}
+      </span>
+      <h3>{resolving.title}</h3>
+      <p className="resolved-sub">Resolved directly from card back</p>
+    </div>
+  ) : (
+    <>
       <div className="card-top">
         {view.tag || editing ? <Tag view={view} /> : <h3>{view.title}</h3>}
         {!editing && (
@@ -158,16 +218,38 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
         <>
           {view.tag && <h3>{view.title}</h3>}
           <Quotes view={view} board={board} onShow={card.evidence.length ? () => onShowQuote(view) : undefined} />
+          {resolvedFromBack && !view.finding && <p className="resolved-sub">Resolved directly from card back</p>}
           {view.finding && <p className="warning">{view.finding.reason}</p>}
           {view.finding && <WaysOut view={view} board={board} dispatch={dispatch} />}
           {view.asked && <p className="asked">Asked in question {view.number}. Still off the checklist.</p>}
           {changedSinceSignOff ? <p className="warning">Changed since v{changedSinceSignOff} — needs fresh sign-off.</p> : null}
           {view.note && <p className="note">{view.note}</p>}
           {view.question && !view.finding && (
-            <div className="question">
-              {view.number ? <span className="number">{view.number}</span> : null}
-              <p>{view.question}{!view.number && <small>Not in your message to {board.voice.inline}. Seven questions is plenty for one go.</small>}</p>
-            </div>
+            flippable ? (
+              <div
+                className="question question-flip"
+                role="button"
+                tabIndex={0}
+                aria-expanded={isFlipped}
+                aria-label={`${view.question} Flip card to enter a quick answer`}
+                title="Click to flip and enter a quick answer"
+                onClick={openFlip}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openFlip();
+                  }
+                }}
+              >
+                {view.number ? <span className="number">{view.number}</span> : null}
+                <p>{view.question}{!view.number && <small>Not in your message to {board.voice.inline}. Seven questions is plenty for one go.</small>}</p>
+              </div>
+            ) : (
+              <div className="question">
+                {view.number ? <span className="number">{view.number}</span> : null}
+                <p>{view.question}{!view.number && <small>Not in your message to {board.voice.inline}. Seven questions is plenty for one go.</small>}</p>
+              </div>
+            )
           )}
           {choiceTopic && onSeeOptions && (
             <button type="button" className="link choice-link" onClick={() => onSeeOptions(view)}>See options</button>
@@ -202,6 +284,98 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
           {copied === "no" && <p className="error">Your browser blocked copying. Select this instead: {line}</p>}
         </div>
       )}
+    </>
+  );
+
+  const classes = [
+    "card",
+    `card-${view.label}`,
+    editing ? "card-editing" : "",
+    lit ? "card-lit" : "",
+    sending ? "card-sending" : "",
+    incomingColumn ? `card-incoming card-incoming-${incomingColumn}` : "",
+    flippable ? "card-flippable" : "",
+    isFlipped ? "card-is-flipped" : "",
+    showResolvedFace ? `card-resolving card-resolving-${faceTone}` : "",
+    resolvedFromBack && !view.finding ? "card-from-back" : "",
+  ].filter(Boolean).join(" ");
+
+  return (
+    <li
+      ref={tileRef}
+      id={`tile-${card.id}`}
+      data-traced={traced || undefined}
+      tabIndex={-1}
+      className={classes}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && isFlipped) {
+          event.stopPropagation();
+          closeFlip();
+          return;
+        }
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          event.currentTarget.querySelector<HTMLButtonElement>(".more")?.focus();
+        }
+      }}
+      draggable={!editing && !isFlipped && !resolving}
+      onDragStart={(event) => {
+        event.dataTransfer.setData("text/plain", line);
+        event.dataTransfer.effectAllowed = "move";
+        setDragging(card.id);
+      }}
+      onDragEnd={() => setDragging(null)}
+    >
+      {flippable && preset ? (
+        <div className="card-flipper">
+          <div className="card-face card-front" inert={isFlipped}>
+            {frontContent}
+          </div>
+          <form className="card-face card-back" inert={!isFlipped} onSubmit={submitQuick}>
+            <div className="quick-head">
+              <label htmlFor={quickInputId} className="quick-eyebrow">Quick answer · {view.title}</label>
+              <button type="button" className="quick-close" aria-label="Cancel and flip back" onClick={closeFlip}>
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            </div>
+            <input
+              ref={inputRef}
+              id={quickInputId}
+              className="quick-input"
+              type="text"
+              maxLength={180}
+              placeholder={preset.placeholder}
+              value={quickValue}
+              onChange={(event) => setQuickValue(event.target.value)}
+            />
+            <div className="quick-chips" role="group" aria-label="Suggested answers">
+              {preset.chips.map((chip) => {
+                const active = quickValue.trim().toLowerCase() === chip.value.toLowerCase();
+                return (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    className={`quick-chip${active ? " quick-chip-active" : ""}`}
+                    aria-pressed={active}
+                    onClick={() => setQuickValue(chip.value)}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="submit"
+              disabled={!quickPreview}
+              className={`quick-submit${quickPreview ? ` quick-submit-${quickPreview.column}` : ""}`}
+            >
+              {buttonLabel}
+            </button>
+          </form>
+        </div>
+      ) : frontContent}
     </li>
   );
 }

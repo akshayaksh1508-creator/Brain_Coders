@@ -3,6 +3,7 @@ import "@fontsource-variable/public-sans/wght.css";
 import "./globals.css";
 import "./printer.css";
 import "./threads.css";
+import "./features.css";
 
 export const metadata: Metadata = {
   title: "BriefReady",

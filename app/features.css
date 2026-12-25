@@ -1,0 +1,628 @@
+/* Feature 1: Double-sided 3D flip card for Missing items */
+.card-flippable {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  perspective: 1100px;
+}
+.card-flippable:hover {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.card-flipper {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-areas: "face";
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.card-is-flipped .card-flipper {
+  transform: rotateY(180deg);
+}
+.card-face {
+  grid-area: face;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  justify-items: start;
+  align-content: start;
+  padding: clamp(12px, 1vw, 18px);
+  border-radius: 14px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.card-front {
+  transform: rotateY(0deg);
+  transition: border-color 150ms ease, box-shadow 160ms ease, background-color 150ms ease;
+}
+.card-lit .card-front {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+.card-sending .card-front {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px rgb(251 124 28 / 28%);
+}
+.card-flippable:hover .card-front {
+  border-color: var(--line-brand);
+  box-shadow: 0 4px 0 var(--bubble);
+}
+.card-back {
+  transform: rotateY(180deg);
+  border: 2px solid var(--brand);
+  box-shadow: 0 12px 28px rgb(43 19 0 / 12%);
+  gap: 10px;
+}
+.card-is-flipped .card-back {
+  z-index: 2;
+}
+.card-is-flipped {
+  z-index: 6;
+}
+.card-is-flipped .card-front {
+  pointer-events: none;
+}
+.card-flippable:not(.card-is-flipped) .card-back {
+  pointer-events: none;
+}
+
+.question-flip {
+  cursor: pointer;
+  margin-inline: -6px;
+  padding: 10px 6px 6px;
+  width: calc(100% + 12px);
+  border-radius: 10px;
+  transition: background-color 140ms ease;
+}
+@media (hover: hover) {
+  .question-flip:hover {
+    background: var(--faint);
+  }
+}
+.question-flip:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.quick-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.quick-eyebrow {
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--brand-ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.quick-close:hover {
+  background: var(--bubble);
+  color: var(--ink);
+}
+.quick-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #cfc7bf;
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.quick-input:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  border-color: var(--brand-ink);
+}
+.quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+.quick-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--body);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+.quick-chip:hover {
+  background: var(--soft);
+  border-color: var(--line-brand);
+  color: var(--brand-ink);
+}
+.quick-chip-active,
+.quick-chip-active:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+}
+.quick-submit {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #d8d3cd;
+  color: #5c544d;
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 800;
+  text-align: center;
+  transition: background-color 160ms ease, color 160ms ease, transform 120ms ease;
+}
+.quick-submit:disabled {
+  opacity: 0.9;
+}
+.quick-submit-confirmed {
+  background: #15803d;
+  color: #ffffff;
+}
+.quick-submit-confirmed:hover:enabled {
+  background: #166534;
+}
+.quick-submit-provides {
+  background: #6d28d9;
+  color: #ffffff;
+}
+.quick-submit-excluded {
+  background: #374151;
+  color: #ffffff;
+}
+.quick-submit-ask {
+  background: var(--unclear-tint);
+  color: var(--unclear);
+  border: 1px solid #d4a106;
+}
+
+/* Resolved green confirmation face during flip-back & glide */
+.card-resolving .card-front {
+  background: #f0fdf4;
+  border: 2px solid #16a34a;
+  box-shadow: 0 10px 26px rgb(22 163 74 / 18%);
+}
+.card-resolving-provides .card-front {
+  background: #f5f3ff;
+  border-color: #7c3aed;
+}
+.card-resolving-excluded .card-front {
+  background: #f3f4f6;
+  border-color: #6b7280;
+}
+.card-resolving-ask .card-front {
+  background: #fffbeb;
+  border-color: #d4a106;
+}
+.card-resolved-body {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  width: 100%;
+  padding-block: 6px;
+}
+.tag-resolved {
+  background: var(--confirmed-tint);
+  color: var(--confirmed);
+}
+.tag-resolved::before {
+  display: none;
+}
+.resolved-sub {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--confirmed);
+}
+.card-from-back {
+  border-color: #86efac;
+  background: #f6fef9;
+}
+
+/* Feature 2: Animated Copy questions flying chips & popover */
+.copy-questions-btn {
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+.button-copying {
+  background: var(--faint);
+  border: 1.5px solid var(--brand);
+  color: var(--brand-ink);
+  box-shadow: 0 0 0 3px rgb(251 124 28 / 12%);
+}
+.button-copied {
+  background: #f0fdf4;
+  border: 1.5px solid #16a34a;
+  color: #166534;
+  box-shadow: 0 4px 14px rgb(22 163 74 / 14%);
+}
+.button-copied:hover:enabled {
+  background: #dcfce7;
+}
+
+.workspace .message,
+.workspace .column {
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 320ms cubic-bezier(0.22, 1, 0.36, 1), outline-color 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.workspace-gathering .message,
+.workspace-gathering .column:not(.column-ask) {
+  opacity: 0.44;
+}
+.column-gathering {
+  background: #fffaf0;
+  outline: 1.5px solid #f3d9a4;
+  outline-offset: 8px;
+}
+.card-sending:not(.card-flippable) {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px rgb(251 124 28 / 26%);
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+.card-sending .number {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+  font-weight: 800;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.qflight-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  overflow: hidden;
+}
+.qflight-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.qflight-arc {
+  fill: none;
+  stroke: #f59e0b;
+  stroke-width: 1.75;
+  stroke-dasharray: 0.03 0.024;
+  stroke-linecap: round;
+  opacity: 0;
+  will-change: opacity, stroke-dashoffset;
+}
+.qflight-chip {
+  position: fixed;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 220px;
+  padding: 6px 12px 6px 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid var(--brand);
+  box-shadow: 0 10px 26px rgb(43 19 0 / 16%), 0 2px 6px rgb(43 19 0 / 8%);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.qflight-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 12px;
+  font-weight: 800;
+}
+.qflight-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qcopy-popover {
+  position: fixed;
+  z-index: 65;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1.5px solid #bbf7d0;
+  box-shadow: 0 18px 40px rgb(26 21 18 / 16%), 0 4px 12px rgb(22 163 74 / 8%);
+  display: grid;
+  gap: 8px;
+  transform-origin: top right;
+  animation: qcopy-pop-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.qcopy-popover-above {
+  transform: translateY(-100%);
+  transform-origin: bottom center;
+  animation: qcopy-pop-in-above 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.qcopy-popover-leaving {
+  pointer-events: none;
+  animation: qcopy-pop-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+.qcopy-popover-above.qcopy-popover-leaving {
+  animation: qcopy-pop-out-above 220ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+.qcopy-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qcopy-popover-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #15803d;
+}
+.qcopy-popover-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.qcopy-popover-close:hover {
+  background: var(--bubble);
+  color: var(--ink);
+}
+.qcopy-popover-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.qcopy-popover-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--body);
+}
+.qcopy-idx {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+@keyframes qcopy-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes qcopy-pop-in-above {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(-100% + 8px), 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, -100%, 0) scale(1);
+  }
+}
+@keyframes qcopy-pop-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+}
+@keyframes qcopy-pop-out-above {
+  from {
+    opacity: 1;
+    transform: translate3d(0, -100%, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, calc(-100% + 6px), 0) scale(0.97);
+  }
+}
+
+.notice-leaving {
+  pointer-events: none;
+  animation: notice-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes notice-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.99);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-flipper,
+  .card-face,
+  .qcopy-popover {
+    transition: none !important;
+    animation: none !important;
+  }
+  .qflight-layer,
+  .rthreads-layer,
+  .cflight-layer {
+    display: none;
+  }
+}
+
+/* Unclipped floating card flight clones (above sticky column headings & overflow containers) */
+.cflight-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 70;
+  overflow: hidden;
+}
+.cflight-card {
+  position: fixed;
+  border: 2px solid var(--col-confirmed);
+  border-radius: 14px;
+  padding: clamp(12px, 1vw, 18px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  justify-items: start;
+  align-content: start;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+.cflight-card .card-tools,
+.cflight-card .card-back,
+.cflight-card .choice-link {
+  display: none !important;
+}
+.cflight-card .card-flipper {
+  transform: none !important;
+}
+.cflight-card .card-face {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.card-landing-hidden {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/* Feature 3: Silk threads from Paste replies -> matched Ask cards -> glide to target columns */
+.rthreads-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 62;
+  overflow: visible;
+  opacity: 1;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rthreads-fading {
+  opacity: 0;
+}
+.rthread-edge {
+  fill: none;
+  stroke: rgb(255 255 255 / 92%);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.rthread-ink {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  filter: drop-shadow(0 1px 4px rgb(26 21 18 / 12%));
+}
+.rthread-dot {
+  fill: var(--thread);
+  stroke: #ffffff;
+  stroke-width: 2;
+  opacity: 0;
+}
+.card-incoming {
+  transition: border-color 220ms ease, box-shadow 220ms ease, background-color 220ms ease;
+}
+.card-incoming-confirmed:not(.card-flippable),
+.card-incoming-confirmed.card-flippable .card-front {
+  border-color: var(--col-confirmed) !important;
+  box-shadow: 0 0 0 2.5px rgb(22 163 74 / 24%);
+  background: #f0fdf4 !important;
+}
+.card-incoming-provides:not(.card-flippable),
+.card-incoming-provides.card-flippable .card-front {
+  border-color: var(--col-provides) !important;
+  box-shadow: 0 0 0 2.5px rgb(139 95 191 / 24%);
+  background: #f5f3ff !important;
+}
+.card-incoming-excluded:not(.card-flippable),
+.card-incoming-excluded.card-flippable .card-front {
+  border-color: var(--col-excluded) !important;
+  box-shadow: 0 0 0 2.5px rgb(107 114 128 / 24%);
+  background: #f3f4f6 !important;
+}
+.card-incoming-ask:not(.card-flippable),
+.card-incoming-ask.card-flippable .card-front {
+  border-color: var(--col-ask) !important;
+  box-shadow: 0 0 0 2.5px rgb(212 161 6 / 24%);
+  background: #fffbeb !important;
+}
+
+@media print {
+  .card-back,
+  .qflight-layer,
+  .qcopy-popover,
+  .rthreads-layer,
+  .cflight-layer {
+    display: none !important;
+  }
+  .card-flippable {
+    padding: clamp(12px, 1vw, 18px);
+    border: 1px solid var(--line);
+    background: var(--card);
+  }
+  .card-face {
+    padding: 0;
+    border: 0;
+  }
+}

@@ -98,7 +98,8 @@ export function MessageThreads({ source, board }: { source: SourceLink; board: B
           <path className="thread-ink" d={path} pathLength="1" style={{ strokeWidth: 2.6 }} />
           {motion && (
             <ellipse rx="3" ry="3" fill="white" opacity="0" style={{ fill: "white", stroke: "var(--thread)", strokeWidth: 2 }}>
-              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="1.8s" repeatCount="indefinite" />\n              <animateMotion path={path} dur="1.8s" repeatCount="indefinite"
+              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="1.8s" repeatCount="indefinite" />
+              <animateMotion path={path} dur="1.8s" repeatCount="indefinite"
                 keyPoints={source.reverse ? "1;0" : "0;1"} keyTimes="0;1" calcMode="linear" />
             </ellipse>
           )}
