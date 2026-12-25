@@ -11,8 +11,10 @@ import { hedgeSpan } from "@/lib/trace";
 import type { Column, Span } from "@/lib/types";
 import { CardTile, EditFields, Tag, WaysOut, type Draft } from "./CardTile";
 import { MessageList } from "./MessagePanel";
+import { MessageThreads, type SourceLink } from "./MessageThreads";
 import { Sheet, Tick } from "./Sheet";
 import { useBoardDrop } from "./useBoardDrop";
+import { BriefPrinter } from "./BriefPrinter";
 
 const NARROW = "(max-width: 899px)";
 /** Below this there is no room for four columns, so the questions lead. */
@@ -90,7 +92,8 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const [replyText, setReplyText] = useState("");
   const [replyOverrides, setReplyOverrides] = useState<Record<number, { cardId?: string; keepOpen?: boolean; approved?: boolean }>>({});
   const [result, setResult] = useState<{ kind: CopyKind; ok: boolean; blocks: CopyBlock[]; title: string; about: string } | null>(null);
-  const [focus, setFocus] = useState<{ card?: string; sentence?: string } | null>(null);
+  const [focus, setFocus] = useState<{ card?: string; sentence?: string; source?: SourceLink } | null>(null);
+  const [preview, setPreview] = useState<SourceLink | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<Column | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -107,9 +110,38 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   // The button that opened the board is gone, so the keyboard and screen readers carry on from its name.
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const written = [...board.cards].sort((a, b) => (a.card.evidence[0]?.start ?? Infinity) - (b.card.evidence[0]?.start ?? Infinity));
-  const { board: main, dropping } = useBoardDrop(arriving, narrow, written.map((view) => view.card.id));
+  const { board: main, dropping, stage, finish } = useBoardDrop(arriving, written.map((view) => view.card.id));
 
-  const lit = (view: CardView) => focus?.card === view.card.id || Boolean(focus?.sentence && board.sentences.find((entry) => entry.sentence.id === focus.sentence)?.cards.includes(view));
+  const canTrace = !narrow && !collapsed && !dropping && !dragging && !sheet && !draft && !checking && !result;
+  const active = canTrace ? preview ?? focus?.source : undefined;
+  useEffect(() => {
+    if (!canTrace) setPreview(null);
+  }, [canTrace, board]);
+  useEffect(() => {
+    if (!preview && !focus?.source) return;
+    const clear = () => {
+      setPreview(null);
+      setFocus(current => current?.source ? null : current);
+    };
+    const outside = (event: PointerEvent) => {
+      if (!(event.target instanceof Element && event.target.closest("[data-source]"))) clear();
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") clear(); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [preview, focus?.source]);
+  const pin = (source: SourceLink) => {
+    setPreview(null);
+    if (focus?.source?.start === source.start) return setFocus(null);
+    setFocus({ source });
+    setSheet(null);
+    requestAnimationFrame(() => document.getElementById(`tile-${source.ids[0]}`)?.scrollIntoView({ block: narrow ? "center" : "nearest" }));
+  };
+  const lit = (view: CardView) => Boolean(!active && focus?.source?.ids.includes(view.card.id)) || focus?.card === view.card.id || Boolean(focus?.sentence && board.sentences.find((entry) => entry.sentence.id === focus.sentence)?.cards.includes(view));
   const marks: Span[] = focus?.card ? (board.cards.find((view) => view.card.id === focus.card)?.card.evidence ?? []) : focus?.sentence ? board.sentences.filter((entry) => entry.sentence.id === focus.sentence).map((entry) => entry.sentence) : [];
   /** The exact tentative word inside what is marked, if it can be found for certain. */
   const pickedSentence = focus?.sentence ? board.sentences.find((entry) => entry.sentence.id === focus.sentence) : undefined;
@@ -240,11 +272,12 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const flagged = board.cards.filter((view) => view.finding).length;
   const ideas = board.cards.filter((view) => view.label === "proposed").length;
   const messageTitle = `${voice.possessiveStart} message`;
-  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} />;
+  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} active={active?.start} preview={setPreview} pin={pin} />;
   const { notice } = state;
 
   return (
     <div className="app app-board">
+      {dropping && <BriefPrinter stage={stage} board={board} message={state.review.message} finish={finish} />}
       <header className="topbar">
         <span className="logo" aria-hidden="true">B</span>
         <span className="brand">BriefReady</span>
@@ -300,10 +333,11 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
       </nav>
 
       <div className="workspace">
+        {active && <MessageThreads source={active} board={board} />}
         {!narrow && (
           <aside id="source" className="message" inert={collapsed} aria-label={messageTitle}>
             <h2>{messageTitle}</h2>
-            <p className="hint">Exactly as sent. Each underline matches its column.</p>
+            <p className="hint">Hover over underlined words to trace them. Click to keep the connection.</p>
             {list}
           </aside>
         )}
@@ -342,7 +376,6 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
             </section>
           )}
           <div className="columns">
-            {dropping && !narrow && Array.from({ length: 5 }, (_, index) => <span key={index} className="slab" aria-hidden="true" />)}
             {columns.map((column) => (
               <section
                 key={column.key}
@@ -396,6 +429,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
                         }}
                         changedSinceSignOff={state.signedOff && board.changedSinceSignOff.includes(view.card.id) ? state.signedOff.version : null}
                         lit={lit(view)}
+                        traced={active?.ids.includes(view.card.id)}
                         setDragging={setDragging}
                       />
                     ))}

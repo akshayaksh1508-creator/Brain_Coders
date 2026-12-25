@@ -97,10 +97,11 @@ interface Props {
   onSeeOptions?: (view: CardView) => void;
   changedSinceSignOff?: number | null;
   lit: boolean;
+  traced?: boolean;
   setDragging: (id: string | null) => void;
 }
 
-export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit, onSave, onShowQuote, onCopyLine, onSeeOptions, changedSinceSignOff, lit, setDragging }: Props) {
+export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit, onSave, onShowQuote, onCopyLine, onSeeOptions, changedSinceSignOff, lit, traced, setDragging }: Props) {
   const { card } = view;
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
@@ -119,6 +120,7 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
   return (
     <li
       id={`tile-${card.id}`}
+      data-traced={traced || undefined}
       tabIndex={-1}
       className={`card card-${view.label}${editing ? " card-editing" : ""}${lit ? " card-lit" : ""}`}
       onKeyDown={(event) => {

@@ -1,78 +1,86 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-const ENTRANCE_MS = 2000;
-const START_MS = 60;
-const LEVEL_MS = 660;
-/** Matches the tilt in globals.css. */
-const TILT = { x: (50 * Math.PI) / 180, z: (24 * Math.PI) / 180 };
+const REDUCE = "(prefers-reduced-motion: reduce)";
+const PRINT_AT = 1840;
+const FLIGHT = 740;
 
-/**
- * Drops the cards onto a tilted board, then lays the board flat.
- * `order` lists the card ids as the client wrote them. The page underneath is finished from the start:
- * a click, a key or a scroll ends the picture at once.
- */
-export function useBoardDrop(arriving: boolean, narrow: boolean, order: string[]) {
+/** The real board is laid out once. Each visible card starts at the output slot
+ * and returns to its own untransformed position, even in the two-column layout. */
+export function useBoardDrop(arriving: boolean, order: string[]) {
   const board = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const first = useRef(order);
-  const [dropping, setDropping] = useState(() => arriving && order.length > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [dropping, setDropping] = useState(() => arriving && order.length > 0 && !window.matchMedia(REDUCE).matches);
   const finish = useCallback(() => setDropping(false), []);
 
   useLayoutEffect(() => {
+    if (!dropping) return;
     const main = board.current;
-    const columns = main?.querySelector<HTMLElement>(".columns");
-    if (!dropping || !main || !columns) return;
+    const scene = stage.current;
+    const machine = scene?.querySelector<HTMLElement>(".press-machine");
+    const outlet = scene?.querySelector<HTMLElement>(".press-outlet");
+    if (!main || !scene || !machine || !outlet) return finish();
 
-    const view = narrow ? new DOMRect(0, 0, window.innerWidth, window.innerHeight) : main.getBoundingClientRect();
-    const area = columns.getBoundingClientRect();
-    const seen = first.current
-      .map((id) => document.getElementById(`tile-${id}`))
-      .filter((tile): tile is HTMLElement => !!tile && tile.getBoundingClientRect().top < (narrow ? view.bottom : area.top + view.height * 1.4));
-    if (!seen.length) {
-      finish();
-      return;
-    }
+    const bounds = main.getBoundingClientRect();
+    const width = machine.offsetWidth;
+    const middle = bounds.left + bounds.width / 2;
+    const scale = Math.min(0.76, 310 / width, 0.62 * bounds.width / width, 0.30 * innerHeight / machine.offsetHeight);
+    const top = Math.min(12, innerHeight * 0.012);
+    const front = outlet.offsetParent as HTMLElement;
+    const mouth = top + (front.offsetTop + outlet.offsetTop + outlet.offsetHeight * 0.6) * scale;
+    const visible = first.current.flatMap((id) => {
+      const tile = document.getElementById(`tile-${id}`);
+      if (!tile) return [];
+      const rect = tile.getBoundingClientRect();
+      return rect.top < innerHeight && rect.bottom > 0 ? [{ tile, rect }] : [];
+    });
+    if (!visible.length) return finish();
 
-    // The phone has no tilt to unwind, so spend that time on the card cascade.
-    const levelAt = narrow ? ENTRANCE_MS : ENTRANCE_MS - LEVEL_MS;
-    const gaps = seen.length - 1;
-    const spread = narrow ? Math.min(980, gaps * 360) : Math.min(560, gaps * 180);
-    const step = gaps ? spread / gaps : 0;
-    const fall = levelAt - START_MS - spread - (narrow ? 0 : 80);
-    seen.forEach((tile, index) => {
+    const spread = Math.min(innerWidth < 680 ? 650 : 1150, (visible.length - 1) * 155);
+    const leave = PRINT_AT + spread + 215;
+    scene.style.setProperty("--dock-x", `${middle}px`);
+    scene.style.setProperty("--dock-y", `${top}px`);
+    scene.style.setProperty("--dock-scale", String(scale));
+    const app = scene.parentElement!;
+    app.style.setProperty("--leave", `${leave}ms`);
+
+    // Read all rectangles before writing transforms. Keep the leading edge
+    // inside the slot until the card unrolls and heads towards its column.
+    visible.forEach(({ tile, rect }, index) => {
+      const dx = middle - (rect.left + rect.width / 2);
+      const dy = mouth - rect.bottom;
+      const start = Math.min(0.86, outlet.offsetWidth * scale * 0.91 / rect.width, 95 / rect.height);
+      const delay = PRINT_AT + Math.round(index * spread / Math.max(1, visible.length - 1));
+      const style = tile.style;
+      style.setProperty("--from-x", `${dx}px`);
+      style.setProperty("--from-y", `${dy}px`);
+      style.setProperty("--eject-y", `${dy + rect.height * start + 18}px`);
+      style.setProperty("--from-scale", String(start));
+      style.setProperty("--bank", `${Math.max(-10, Math.min(10, -dx / 38 + (index % 2 ? 3 : -3)))}deg`);
+      style.setProperty("--fall-at", `${delay}ms`);
+      style.setProperty("--flight", `${FLIGHT}ms`);
       tile.dataset.drop = "";
-      tile.style.setProperty("--fall-at", `${Math.round(START_MS + index * step)}ms`);
     });
 
-    const height = Math.min(area.height, view.height * 1.4);
-    const wide = area.width * Math.cos(TILT.z) + height * Math.sin(TILT.z);
-    const tall = (area.width * Math.sin(TILT.z) + height * Math.cos(TILT.z)) * Math.cos(TILT.x);
-    // The near edge looks bigger, so the board sits a little above the middle.
-    const middle = view.top + view.height * 0.46;
-    const values = {
-      "--fit": Math.min(1, (0.88 * view.width) / wide, (0.72 * view.height) / tall).toFixed(3),
-      "--middle": `${height / 2}px`,
-      "--shift": `${middle - area.top - height / 2}px`,
-      "--eye": `${middle - area.top}px`,
-      "--fall-duration": `${fall}ms`,
-      "--level-at": `${levelAt}ms`,
-      "--level-duration": `${LEVEL_MS}ms`,
-    };
-    for (const [name, value] of Object.entries(values)) columns.style.setProperty(name, value);
-
-    const timer = window.setTimeout(finish, ENTRANCE_MS);
+    const timer = window.setTimeout(finish, PRINT_AT + spread + FLIGHT + 65);
+    const motion = window.matchMedia(REDUCE);
+    motion.addEventListener("change", finish);
     const skip = (event: Event) => !(event instanceof KeyboardEvent && event.repeat) && finish();
-    const stops = ["pointerdown", "keydown", "wheel", "touchmove", "resize"];
+    const stops = ["pointerdown", "keydown", "wheel", "touchmove", "resize", "pagehide"];
     stops.forEach((name) => window.addEventListener(name, skip, { capture: true, passive: true }));
     return () => {
       clearTimeout(timer);
+      app.style.removeProperty("--leave");
+      motion.removeEventListener("change", finish);
       stops.forEach((name) => window.removeEventListener(name, skip, { capture: true }));
-      for (const name of Object.keys(values)) columns.style.removeProperty(name);
-      seen.forEach((tile) => {
+      for (const { tile } of visible) {
         delete tile.dataset.drop;
-        tile.style.removeProperty("--fall-at");
-      });
+        for (const name of ["from-x", "from-y", "eject-y", "from-scale", "bank", "fall-at", "flight"]) {
+          tile.style.removeProperty("--" + name);
+        }
+      }
     };
-  }, [dropping, narrow, finish]);
+  }, [dropping, finish]);
 
-  return { board, dropping };
+  return { board, dropping, stage, finish };
 }

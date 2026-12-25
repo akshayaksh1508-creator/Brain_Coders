@@ -4,6 +4,7 @@ import type { Dispatch } from "react";
 import type { Action, BoardView, CardView, SentenceView } from "@/lib/board";
 import { trace, type Piece } from "@/lib/trace";
 import type { Column, Span, UnusedReason } from "@/lib/types";
+import type { SourceLink } from "./MessageThreads";
 
 const WHY: Record<UnusedReason, string> = {
   background: "Not used yet. It’s background, not a task.",
@@ -27,6 +28,9 @@ interface Props {
   dispatch: Dispatch<Action>;
   onPick: (view: SentenceView) => void;
   picked: string | null;
+  active: number | undefined;
+  preview: (link: SourceLink | null) => void;
+  pin: (link: SourceLink) => void;
 }
 
 /** The words of one piece, with the part under the cue wrapped. Keyed by position, so a new pick draws the line again. */
@@ -37,7 +41,7 @@ function withCue(text: string, at: number, cue: Span | null) {
 }
 
 /** The untouched message. Underlines show where each part went and the picked words are marked. */
-function Original({ board, message, marks, cue, onPick }: Pick<Props, "board" | "message" | "marks" | "cue" | "onPick">) {
+function Original({ board, message, marks, cue, active, preview, pin }: Omit<Props, "onPick" | "picked" | "dispatch">) {
   const place: Record<NonNullable<Piece["went"]>, string> = { ...names(board), unused: "Not used yet" };
   let at = 0;
   return (
@@ -50,14 +54,34 @@ function Original({ board, message, marks, cue, onPick }: Pick<Props, "board" | 
         if (!piece.went) return piece.marked ? <mark key={index}>{words}</mark> : piece.text;
         const Words = piece.marked ? "mark" : "span";
         const view = board.sentences.find((entry) => entry.sentence.id === piece.sentenceId);
-        // The list below offers the same thing to a keyboard.
-        return <Words key={index} className={`went-${piece.went}`} title={place[piece.went]} onClick={view?.cards.length ? () => onPick(view) : undefined}>{words}</Words>;
+        // A single sentence can contain both "staff must sign in" and "no login for visitors".
+        const end = at;
+        const cards = view?.cards.filter(({ card }) => card.evidence.some(span => span.start < end && span.end > start)) ?? [];
+        const className = `went-${piece.went}`;
+        if (!cards.length) return <Words key={index} className={className} title={place[piece.went]}>{words}</Words>;
+        const link = { start, ids: cards.map(({ card }) => card.id) };
+        return (
+          <Words key={index} className={className} data-source={start} data-active={active === start || undefined}
+            role="button" tabIndex={0} aria-label={`${piece.text} Show ${cards.map(cardName).join(", ")}`}
+            onPointerEnter={event => { if (event.pointerType !== "touch") preview(link); }}
+            onPointerLeave={() => preview(null)}
+            onFocus={event => { if (event.currentTarget.matches(":focus-visible")) preview(link); }}
+            onBlur={() => preview(null)}
+            onClick={() => pin(link)}
+            onKeyDown={event => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                if (!event.repeat) pin(link);
+              }
+            }}
+          >{words}</Words>
+        );
       })}
     </blockquote>
   );
 }
 
-export function MessageList({ board, message, marks, cue, dispatch, onPick, picked }: Props) {
+export function MessageList({ board, message, marks, cue, dispatch, onPick, picked, active, preview, pin }: Props) {
   const place = names(board);
   const sorted = board.sentences.filter((view) => view.cards.length > 0);
   const polite = board.sentences.flatMap((view) => view.unused.filter((entry) => entry.reason === "courtesy"));
@@ -65,7 +89,7 @@ export function MessageList({ board, message, marks, cue, dispatch, onPick, pick
 
   return (
     <>
-      <Original board={board} message={message} marks={marks} cue={cue} onPick={onPick} />
+      <Original board={board} message={message} marks={marks} cue={cue} active={active} preview={preview} pin={pin} />
       {board.sentences.map((view) => (
         <div key={view.sentence.id} className="loose">
           {view.context.map((entry) => (
