@@ -1,5 +1,6 @@
 import type { Fact, Request } from "./types";
 import blind from "./blind.json";
+import hindi from "./blindHindi.json";
 
 /**
  * Corrected answers for the blind chats. The model that wrote the chats also labelled them, and many labels were wrong
@@ -24,3 +25,21 @@ const LABELS: Record<number, { facts: Fact[]; fine?: Fact[] }> = {
 };
 
 export const BLIND_CORRECTED = blind.requests.map((entry) => ({ ...entry, ...LABELS[entry.id] })) as Request[];
+
+/** A second blind round, all Hinglish and Hindi. Labelled by hand from the text, before the app had read any of it. */
+const HINDI_LABELS: Record<number, { facts: Fact[]; fine?: Fact[] }> = {
+  301: { facts: [["confirmed", /site|shop|commerce/i, "simple e‑commerce site chahiye"], ["confirmed", /mobile/i, "Mobile friendly hona zaroori hai"], ["ask", /shopify|wordpress/i, "Shopify ya WordPress"], ["confirmed|ask", /30/, "budget 30k tak"], ["confirmed|ask", /modern/i, "design modern ho"], ["excluded", /graphics/i, "flashy graphics nahi chahiye"], ["provides", /details/i, "Details kal send karunga"]], fine: [["confirmed", /pages/i, "5‑6 pages"]] },
+  302: { facts: [["confirmed", /order/i, "online order ka option ho"], ["confirmed", /menu/i, "menu upload kar sakun"], ["confirmed", /seo/i, "SEO friendly bhi ho"], ["ask", /speed|load/i, "loading speed fast rahegi"], ["confirmed|ask", /25|35/, "Budget 25k-35k"], ["excluded", /pop/i, "koi pop‑up ads nahi chahiye"], ["provides", /screenshots/i, "Kal screenshots bhej dungi"]], fine: [["confirmed", /website/i, "Website chahiye"]] },
+  303: { facts: [["confirmed", /landing/i, "landing page banwana hai"], ["confirmed", /contact/i, "contact form ke saath"], ["confirmed|ask", /dark/i, "Dark theme pasand hai"], ["excluded", /animation/i, "koi heavy animations nahi"], ["confirmed|ask", /15k/i, "15k budget hai"], ["confirmed", /10 Jan/i, "deadline 10 Jan tak chahiye"], ["provides", /file/i, "main file share kar dunga"]] },
+  304: { facts: [["confirmed", /catalog/i, "catalog upload kar sakun"], ["confirmed", /payment/i, "payment gateway integrate ho"], ["confirmed|ask", /simple/i, "Simple design"], ["excluded", /font/i, "koi fancy fonts nahi"], ["confirmed|ask", /40k/i, "Budget 40k tak"], ["confirmed", /20 Feb/i, "deadline 20 Feb"], ["ask", /ssl/i, "SSL setup bhi karte ho"], ["provides", /images|photos/i, "Main product images aaj raat bhej dungi"]], fine: [["confirmed", /website/i, "Mujhe website chahiye"]] },
+  305: { facts: [["confirmed", /logo/i, "logo chahiye"], ["confirmed|ask", /minimal|black/i, "minimalistic aur black‑white"], ["excluded", /colou?r/i, "Koi bright colors nahi chahiye"], ["confirmed|ask", /8k/i, "Budget 8k"], ["ask", /vector/i, "aap vector format de paenge"], ["provides", /photo/i, "Main shop ka interior photo kal send karunga"]] },
+  306: { facts: [["confirmed", /logo/i, "logo, business card aur social media kit"], ["confirmed", /card/i, "logo, business card aur social media kit"], ["confirmed", /social/i, "logo, business card aur social media kit"], ["confirmed|ask", /modern/i, "Modern vibe"], ["excluded", /glitter|sparkle/i, "koi glitter ya sparkle nahi"], ["confirmed|ask", /20k/i, "Budget 20k"], ["confirmed", /5 March/i, "deadline 5 March"], ["ask", /revision/i, "Kya aap multiple revisions karte ho"], ["provides", /sample/i, "Samples kal email kar dungi"]], fine: [["confirmed", /brand/i, "Brand identity chahiye"]] },
+  307: { facts: [["confirmed", /video/i, "30‑second product demo video chahiye"], ["confirmed", /voice/i, "voiceover Hindi mein"], ["confirmed", /music/i, "background music bina lyrics ke"], ["confirmed|ask", /12k/i, "Budget 12k"], ["confirmed", /15 Jan/i, "deadline 15 Jan"], ["ask", /overlay|text/i, "Kya aap editing me text overlay nahi karte"], ["provides", /footage/i, "Main product footage aaj bhej dunga"]], fine: [["excluded", /lyrics/i, "bina lyrics ke"], ["confirmed", /background/i, "Simple background"]] },
+  308: { facts: [["confirmed", /video/i, "promo video chahiye"], ["confirmed|ask", /cuts|fast/i, "Fast cuts"], ["confirmed|ask", /music/i, "emotional music"], ["excluded", /stock|clips/i, "no cheesy stock clips"], ["confirmed|ask", /18k/i, "Budget 18k"], ["confirmed", /1 Feb/i, "deadline 1 Feb"], ["confirmed|ask", /subtitle/i, "Kya aap subtitles add kar sakte ho"], ["provides", /photo|schedule/i, "Main event photos aur schedule kal share karungi"]] },
+  309: { facts: [["confirmed", /website/i, "मेरे कपड़ा स्टोर की वेबसाइट चाहिए"], ["confirmed", /mobile/i, "मोबाइल फ्रेंडली"], ["confirmed|ask", /10|launch|deadline/i, "10/12 तक डिलीवर कर देना"], ["excluded", /pop|पॉप/i, "पॉप‑अप नहीं चाहिए"], ["confirmed|ask", /15000/, "बजट 15000 रु"]] },
+  310: { facts: [["confirmed", /website/i, "वेबसाइट बनवानी है"], ["excluded", /seo/i, "SEO नहीं चाहिए"], ["confirmed|ask", /portfolio/i, "बस पोर्टफोलियो जैसा"], ["confirmed|ask", /design|draft|tomorrow|deadline/i, "कल तक कुछ डिजाइन भेज दो"], ["confirmed|ask", /20000/, "बजट 20000 रु"]] },
+  311: { facts: [["confirmed", /logo/i, "लोगो और बैनर चाहिए"], ["confirmed", /banner/i, "लोगो और बैनर चाहिए"], ["confirmed|ask", /simple|classy/i, "simple classy"], ["confirmed|ask", /draft|tomorrow|deadline/i, "कल 5 बजे तक ड्राफ्ट देखना है"], ["confirmed|ask", /10000/, "बजट 10000 रु"]] },
+  312: { facts: [["confirmed", /video/i, "30 सेकंड का प्रोमो वीडियो चाहिए"], ["excluded", /music/i, "संगीत बिना"], ["provides", /footage/i, "20/12 को भेज दूँगी रॉ फुटेज"], ["confirmed|ask", /edit/i, "आप एडिट कर देना"], ["confirmed|ask", /12000/, "बजट 12000 रु"], ["excluded", /animation/i, "कोई एनीमेशन नहीं चाहिए"]], fine: [["confirmed", /text|clips/i, "सिर्फ टेक्स्ट और क्लिप्स"]] },
+};
+
+export const BLIND_HINDI = hindi.map((entry) => ({ ...entry, ...HINDI_LABELS[entry.id] })) as Request[];
