@@ -26,7 +26,7 @@ describe("masking", () => {
     for (const text of ["Live by 2027-03-10.", "Launch 10-03-2027", "Budget is ₹1,50,000.", "Budget 20000 to 30000", "3 pages by 14 February 2027"]) expect(mask(text)).toBe(text);
   });
   it("hides a link whatever it ends in", () => {
-    for (const link of ["brand.xyz", "brand.co.uk", "my-shop.studio", "shop.brand.online/menu?id=4", "brand.photography", "Brand.XYZ", "brand.xyz:8080/a", "brand.xyz?ref=1", "https://brand.xyz/a", "www.brand.xyz", "xn--c1yn36f.xn--p1ai", "मिठाई.भारत", "rang.in", "360.agency"])
+    for (const link of ["brand.xyz", "brand.co.uk", "my-shop.studio", "shop.brand.online/menu?id=4", "brand.photography", "Brand.XYZ", "brand.xyz:8080/a", "brand.xyz?ref=1", "https://brand.xyz/a", "www.brand.xyz", "xn--c1yn36f.xn--p1ai", "मिठाई.भारत", "rang.in", "360.agency", "brand.website", "brand.menu", "brand.photos", "brand.photo", "brand.how", "brand.as", "brand.like", "brand.zip"])
       expect(mask(`Like ${link}, but simpler. See ${link}.`), link).toBe("Like [link], but simpler. See [link].");
     expect(mask("Mail asha@brand.xyz or asha@brand.co.uk")).toBe("Mail [email] or [email]");
     expect(mask("Old site:brand.xyz (brand.studio)")).toBe("Old site:[link] ([link])");
