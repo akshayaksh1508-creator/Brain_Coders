@@ -1,19 +1,37 @@
 "use client";
 
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { askAi, type AiState } from "@/lib/ai";
 import { boardReducer } from "@/lib/board";
 import type { ProjectType } from "@/lib/templates";
 import { BoardScreen } from "./BoardScreen";
 import { KeynoteIntro } from "./KeynoteIntro";
 import { PasteScreen } from "./PasteScreen";
 
-export function App() {
+export function App({ aiReady = false }: { aiReady?: boolean }) {
   const [message, setMessage] = useState("");
   const [projectType, setProjectType] = useState<ProjectType>("website");
   const [state, dispatch] = useReducer(boardReducer, null);
   const [screen, setScreen] = useState<"paste" | "board">("paste");
   const [arriving, setArriving] = useState(false);
   const [introState, setIntroState] = useState<"pending" | "revealed">("pending");
+
+  const [useAi, setUseAi] = useState(false);
+  const [ai, setAi] = useState<AiState>({ state: "off" });
+  const asking = useRef<AbortController | null>(null);
+  useEffect(() => () => asking.current?.abort(), []);
+
+  /** The board is already on screen. AI only adds advice when it answers. */
+  const readWithAi = async () => {
+    asking.current?.abort();
+    if (!aiReady || !useAi) return setAi({ state: "off" });
+    const current = (asking.current = new AbortController());
+    setAi({ state: "reading" });
+    const points = await askAi(message, projectType, current.signal);
+    if (current.signal.aborted) return;
+    if (points) dispatch({ type: "aiNoticed", points });
+    setAi(points ? { state: "done", points } : { state: "failed" });
+  };
 
   const clearHash = () => {
     if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -25,6 +43,7 @@ export function App() {
         state={state}
         dispatch={dispatch}
         arriving={arriving}
+        ai={ai}
         onNew={() => {
           clearHash();
           setScreen("paste");
@@ -52,10 +71,14 @@ export function App() {
         onChange={setMessage}
         projectType={projectType}
         onProjectType={setProjectType}
+        aiReady={aiReady}
+        useAi={useAi}
+        onUseAi={setUseAi}
         onSort={() => {
           clearHash();
           const fresh = !state || state.review.message !== message || (state.projectType ?? "website") !== projectType;
           if (fresh) dispatch({ type: "sort", message, projectType });
+          if (fresh || (useAi && ai.state !== "done" && ai.state !== "reading")) void readWithAi();
           setArriving(fresh);
           setScreen("board");
           window.scrollTo(0, 0);

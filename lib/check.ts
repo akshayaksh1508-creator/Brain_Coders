@@ -1,4 +1,5 @@
 import type { Voice } from "./client";
+import { readable } from "./readable";
 import { hedgeIn, isNegative } from "./signals";
 import { contentTokens, lowerFirst, plain, slice, tokens, withoutLabels } from "./text";
 import type { Card, Column, Finding } from "./types";
@@ -33,6 +34,8 @@ export const cleanDraft = (text: string) =>
 const sameMeaning = (text: string) =>
   text.replace(/\b(?:on or before|no later than)\b/gi, "by").replace(/\b(from|by) (?:their|the client[’']s) (?:own )?(?:developer|designer)\b/gi, "$1 them");
 
+/** Hinglish and Hindi are compared through the same English the reading rules use. */
+const inEnglish = (words: string) => readable(words).text;
 const comparable = (text: string) => tokens(text).join(" ");
 
 /** Pairs every figure with the word it counts, so "3 pages" and "3 weeks" differ. */
@@ -44,6 +47,8 @@ function figures(text: string): string[] {
 /** Whether an edit is still as undecided as the client was. "Shop at launch" shares a word with "not at launch", but not the doubt. */
 function staysOpen(text: string, hedge: string): boolean {
   if (hedgeIn(text) || /\?\s*$/.test(text)) return true;
+  // The client's own "shayad" can stay in an English line.
+  if (tokens(text).some((word) => word.length > 3 && tokens(hedge).includes(word) && /^(?:shaya?d|baad|pata|dekhenge)$/.test(word))) return true;
   if (APPROXIMATE.test(hedge)) return /\b(?:around|about|roughly|approx\w*|or so)\b|~/i.test(text);
   if (/^or$/i.test(hedge)) return /\bor\b/i.test(text);
   return !hedgeIn(hedge) && tokens(text).some((word) => tokens(hedge).includes(word) && !/^(?:or|to|the|it|can)$/.test(word));
@@ -56,7 +61,7 @@ function staysOpen(text: string, hedge: string): boolean {
 export function checkEdit(card: Card, draft: string, message: string, voice: Voice, replies: string[] = []): Finding | null {
   const text = sameMeaning(cleanDraft(draft));
   if (!text || comparable(text) === comparable(card.title)) return null;
-  const quote = plain([...card.evidence.map((span) => slice(message, span)), ...replies].join(" "));
+  const quote = plain([...card.evidence.map((span) => inEnglish(slice(message, span))), ...replies].join(" "));
   const review = (reason: string): Finding => ({ level: "review", reason: `${reason} It stays off the checklist until ${voice.inline} says yes.` });
   const check = (reason: string): Finding => ({ level: "check", reason: `${reason} It stays off the checklist until that’s settled.` });
 
@@ -133,10 +138,10 @@ export interface MoveResult {
 
 /** A move can never supply missing evidence. Asking about something is always allowed. */
 export function checkMove(card: Card, to: Column, message: string, voice: Voice, replies: string[] = []): MoveResult {
-  if (to === "ask" || (to === card.home && !card.origin)) return { allowed: true };
+  if (to === "ask" || (to === card.home && (!card.origin || card.origin === "ai"))) return { allowed: true };
   const quote = [...card.evidence.map((span) => slice(message, span)), ...replies].map((words) => `“${words}”`).join(" and ");
   const stays = " Nothing was changed.";
-  if (card.origin) return { allowed: false, reason: `This is your own wording, not ${voice.possessive}. Only ${voice.inline} can settle it.${stays}` };
+  if (card.origin && card.origin !== "ai") return { allowed: false, reason: `This is your own wording, not ${voice.possessive}. Only ${voice.inline} can settle it.${stays}` };
   if (!quote) {
     return { allowed: false, reason: to === "excluded" ? `${voice.subject} never ruled this out. An unanswered question isn’t a no.${stays}` : `${voice.possessiveStart} message doesn’t mention this, so nothing supports the move.${stays}` };
   }

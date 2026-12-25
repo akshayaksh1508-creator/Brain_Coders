@@ -43,6 +43,96 @@ Both wrong cards came from one sentence, "The logo and colours are on our Instag
 
 We also read chattier made-up messages by eye, with no scoring. The first pass over ten of them put several wrong cards on the board, such as "Answer that first" from "the website should answer that first". We fixed the ones we saw. Long, conversational messages remain the weak spot, both for missed requests and for the odd wrong card.
 
+## Messy chats, Hinglish and Hindi, 25 December 2026
+
+Three new sets cover websites, branding and video in Hinglish, Hindi script and hurried English.
+
+- **Open set:** 16 chats and 10 pairs of edits, written before the rules were changed and then used to improve them.
+- **First blind round:** 14 chats and 12 pairs written by an AI model, `gpt-oss-120b`. Nobody read them until the rules were finished and committed. They turned out to be almost all English.
+- **Second blind round:** 12 chats from the same model, all Hinglish or Hindi. The rules were committed first, then the chats were written, labelled by hand, and scored.
+
+### Open set
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Settled cards the message does not support | 4 of 43 | **0 of 67** |
+| Settled facts found | 47 of 73 (64%) | **73 of 73** |
+| Open decisions found | 5 of 10 | **10 of 10** |
+| Topics wrongly called missing | 7 | **1** |
+| Changed promises caught | 6 of 10 | **9 of 10** |
+| Harmless rewrites wrongly warned about | 1 of 10 | **0 of 10** |
+
+These rules were built on these chats, so the second column only shows that the known mistakes are fixed. One label was loosened after the first run: a card for the wedding video edit in request 113 now counts as reasonable.
+
+### Second blind round: Hinglish and Hindi
+
+| Measure | Rules before this work | First score | After fixing the misses |
+| --- | --- | --- | --- |
+| Settled cards the message does not support | 5 of 19 | **1 of 36** | 0 of 51 |
+| Settled facts found | 22 of 74 (30%) | **46 of 74 (62%)** | 55 of 74 (74%) |
+| Open decisions found | 0 of 6 | **0 of 6** | 3 of 6 |
+
+**The middle column is the fair guide to new Hinglish messages.** The rules now find about twice as much and get far less wrong, but they still miss more than a third.
+
+Fixed after the first score: "koi … nahi" (no …), "deadline 20 Feb" after a budget, "Kya aap SSL setup bhi karte ho?" and missing Hindi words. The one wrong card, "Design modern ho" under ruled out, is fixed too.
+
+Still missed:
+
+- **Sentences mixing several needs in Hindi script**, such as "20/12 को भेज दूँगी रॉ फुटेज, आप एडिट कर देना" and "लोगो और बैनर चाहिए, पर बहुत flashy नहीं".
+- **Doubts in the client's own words**, such as "Mujhe doubt hai ki loading speed fast rahegi?"
+- **Short style notes**, such as "Modern vibe" and "Simple design".
+- **"Background music bina lyrics ke"** (without lyrics). An early fix read "संगीत बिना" (no music) as "music", the opposite. Now any sentence with leftover Hindi is held back instead.
+
+### First blind round: mostly English
+
+| Measure | Rules before this work | First score, the model's labels | First score, corrected labels | After fixing the misses |
+| --- | --- | --- | --- | --- |
+| Settled cards the message does not support | 3 of 20 | 15 of 20 | **2 of 20** | 0 of 28 |
+| Settled facts found | 23 of 38 (61%) | 5 of 20 (25%) | **25 of 38 (66%)** | 32 of 38 (84%) |
+| Open decisions found | 10 of 14 (71%) | 8 of 18 (44%) | **10 of 14 (71%)** | 14 of 14 |
+
+**The third column is the fair guide to new English chats.** The gain over the old rules is small: 61% to 66%. The first and last columns also use the corrected labels.
+
+**Why the labels were corrected.** The model labelled its own chats, and we found the labels were poor. They left out plain requests such as "Also need contact form", so a correct card counted as wrong. One said the client would supply the logo they were asking for. We rewrote them after taking the first score and before changing any rule. That is a judgement made on the build side, so both scores are here. The original labels are in `blind.json` and ours are in `blindLabels.ts`.
+
+**The 12 blind pairs scored badly.** 7 changed promises were caught, 5 had no card to edit, and 6 harmless rewrites got a needless warning. None of the changed edits reached the checklist. Most of these pairs rewrite a whole message inside one card, which people rarely do, but the needless warnings are real. We did not correct or drop them.
+
+### What it got wrong, and what we did
+
+| Miss | Now |
+| --- | --- |
+| "Let's chat" became a confirmed task | Fixed. Treated as small talk |
+| "Not too flashy" was ruled out as if it were a feature | Fixed |
+| "चाहते हैं" (we want) was not read as a request | Fixed |
+| "Hosting कहाँ से?" was left unused | Fixed. Becomes a question |
+| "Got product pics", "Will provide our kitchen space" | Fixed. Listed as provided by the client |
+| "Do you do business cards too?" | Fixed. Becomes a question |
+| "need a 30 sec video" after a dash | Fixed |
+| "now just an info site will do" | Still missed |
+| "need help uploading our product photos" | Still missed |
+| "Something snappy with our logo, background music, and voiceover" | Still missed. No verb says it is wanted |
+| "restaurant का website बनवाना चाहते हैं" | Read, but a plain "we want a website" gets no card of its own |
+
+Everything still missed stays on screen as "Not used yet", or its words are shown on another card.
+
+### What AI adds
+
+Each model was run once on the 14 blind chats, with the rules as they stood at the first blind score. This counts how many of the model-labelled facts have any card on the board. It does not judge how good the questions are.
+
+| | Facts on the board | Questions added | Chats that failed | Changes to the checklist |
+| --- | --- | --- | --- | --- |
+| Rules alone | 26 of 38 | | | |
+| With `gpt-oss-120b` | 29 of 38 | 9 | 0 of 14 | **0** |
+| With `qwen3.8-27b` | 32 of 38 | 9 | 2 of 14 | **0** |
+
+Some questions were useful, such as "Which month is the 5th?". Others were generic, such as asking how many pages are needed. The two failures fall back to the other model in the app.
+
+To repeat it, set `GROQ_API_KEY` and `EVAL_AI=1`, then run `npm run evaluate`. It uses the free daily allowance and takes about two minutes.
+
+### What this does not show
+
+No real client wrote any of these chats. Model-written Hinglish is tidier than the real thing. While building the rules we also read 16 other model-written chats, without scoring them. The next step is to score chats from real freelancers, with names removed and labels written by someone who has not seen the rules.
+
 ## First run in detail
 
 | Measure | Target | Open set | Held back | Together |
@@ -76,4 +166,4 @@ Of the 20 changed promises caught, 16 got the stronger "Needs review" warning an
 
 - The cases were written on the build side, with knowledge of the rules, and labelled once. They have not been checked by an independent reviewer.
 - The 20 held-back requests and 10 held-back pairs are not in this repository. They were held back from the public project, not from the person who wrote them.
-- All messages are fictional and in English. This says nothing yet about how real clients write.
+- All messages are fictional. This says nothing yet about how real clients write.

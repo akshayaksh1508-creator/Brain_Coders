@@ -1,5 +1,6 @@
 import { clientName } from "./client";
 import { anyDateIn, budgetIn, deadlineIn, exactDateIn, hedgeIn, isNegative, lastFigure, MONEY, MONTHS, onlyDate, onlySum, PRICE_FOR_OTHERS, SOLD_BY_THEM, VAGUE } from "./signals";
+import { stillHindi } from "./hinglish";
 import { readable } from "./readable";
 import { APOLOGY, contentTokens, CORRECTS, lowerFirst, plain, slice, splitMessage, tokens, upperFirst, withApostrophes, withoutSender, type ReadClause } from "./text";
 import type { Card, Review, Span, UnusedReason } from "./types";
@@ -12,7 +13,7 @@ type Draft = Omit<Card, "id">;
 const RANK = { conflict: 0, scope: 1, feature: 2, deadline: 3, budget: 4, followUp: 5, content: 6, hosting: 7, style: 8, signoff: 9 };
 
 const FEATURE =
-  /\b(?:pages?|gallery|galleries|menu|contact|about(?: us)?|home(?:page)?|blog|news|shop|store|cart|checkout|book(?:ing|ings)?|appointments?|reservations?|order(?:s|ing)?|payments?|deposits?|forms?|log ?in|sign[- ]?(?:in|up)|accounts?|maps?|calendar|timetable|schedule|faqs?|newsletter|search|reviews?|testimonials?|portfolio|chat|whatsapp|video|slideshow|services|pricing|price list|events?|team|dashboard|admin|languages?|seo|analytics|quiz|membership|subscriptions?|delivery|tracking|directions|opening hours|logo|banner|buttons?|filters?|gift cards?|vouchers?|downloads?|listing|directory|catalogue|catalog|brochure|phone number|email address|contact details|profiles?|timings|opening times|rates|sections?)\b/i;
+  /\b(?:pages?|gallery|galleries|menu|contact|about(?: us)?|home(?:page)?|blog|news|shop|store|cart|checkout|book(?:ing|ings)?|appointments?|reservations?|order(?:s|ing)?|payments?|deposits?|forms?|log ?in|sign[- ]?(?:in|up)|accounts?|maps?|calendar|timetable|schedule|faqs?|newsletter|search|reviews?|testimonials?|portfolio|chat|whatsapp|video|slideshow|services|pricing|price list|events?|team|dashboard|admin|languages?|seo|analytics|quiz|membership|subscriptions?|delivery|tracking|directions|opening hours|logo|banner|buttons?|filters?|gift cards?|vouchers?|downloads?|listing|directory|catalogue|catalog|brochure|phone number|email address|contact details|profiles?|music|captions?|subtitles?|voice[- ]?overs?|narration|script|animations?|teasers?|trailers?|thumbnails?|reels?|(?:final|source|vector|print|editable) files?|(?:business|visiting|menu) cards?|letterheads?|packaging|labels?|signboards?|signage|stationery|mascot|taglines?|palette|font pairing|posters?|flyers?|templates?|mock-?ups?|icons?|(?:instagram|insta|social)(?: media)?(?: feed| links?| kit)?|timings|opening times|rates|sections?)\b/i;
 const PAGE_NOUN =
   /\b(?:timetable|gallery|menu|contact(?: us)?|about(?: us)?|home|services|pricing|prices|blog|faqs?|team|portfolio|testimonials|schedule|plans|events|reviews|news|locations?|careers|projects|classes|courses)$/i;
 const ASSET =
@@ -24,7 +25,7 @@ const REQUEST =
   /(?<=^(?:we|i)(?:'(?:re|m|ve))? .+ )and (?:also )?(?:need|want|require|would (?:like|love))\s+|(?:^|[,;!.]\s*)(?:(?:and|also|just|so|really) )*(?:needs?|wants?|require|looking for|would (?:like|love)|after|must[- ]haves?)\s*:?\s+|\b(?:we|i|they|the client)(?:(?:'d| would) (?:also |really |just )*(?:like|love|want|prefer)|(?:'ll| will)? ?(?:(?:also|really|definitely|just|only|still|basically|mainly|obviously|actually|now|do) )*(?:need|want|require|are after|am after|are looking for|am looking for|must have|have to have|(?:must|should) be able to|expect (?:the (?:web ?)?site|it) to)|'(?:re|m) (?:after|looking for|looking to (?:have|get|build)))\s*:?\s+/i;
 const SITE_MUST =
   /^(?:(?:and|also|but|so|then) )*(?:it|this|(?:the |our |my )?(?:new )?(?:site|website|app|web ?page))(?:'ll| will)? (?:(?:also|really|just) )?(?:must|should|needs? to|need|needs|has to|have to|will need to|will need)\s+|^(?:must|should|needs to|has to)\s+(?:also )?/i;
-const BUILD_VERB = "build|make|add|create|design|include|set up|put(?: in)?|write|develop|show|integrate|connect|link|display|redo|redesign|replace|move|migrate|translate|install|provide|give us|use|keep";
+const BUILD_VERB = "build|make|add|create|design|include|set up|put(?: in)?|write(?! back)|develop|show|integrate|connect|link|display|redo|redesign|replace|move|migrate|translate|install|provide|give us|use|keep";
 const IMPERATIVE = new RegExp(`^(?:(?:and|also|then|just|so) )*(?:please |kindly |pls |plz )*(?:also )?(?:${BUILD_VERB})\\s*:?\\s+`, "i");
 const ASK_YOU = new RegExp(
   `\\b(?:(?:can|could|would|will) (?:you|u)|we(?:'d)? (?:need|want|like) you to|you(?:'ll| will)? (?:need to|should|must|have to)|you will|you'll)\\s+(?:please |also |just )*(?=(?:${BUILD_VERB}|take|shoot|sort|handle|do)\\b)`,
@@ -75,6 +76,7 @@ const OFFLINE =
 /** "We want more customers" is a hope for the business, not a piece of work. */
 const GOAL =
   /^(?:to (?:get|attract|reach|have|bring in|find|win) )?(?:(?:more|new|extra|lots of|many|about|around|over|up to|\d[\d,]*\+?|a|good|better) )+(?:\w+ )?(?:visitors?|customers?|people|users?|students?|members?|guests?|clients?|patients?|sales|traffic|enquiries|bookings|orders|leads|donations|response)[\s.!]*(?:\b(?:a|an|per|each|every|from|through|in|via|online|this|next|by)\b.*)?$/i;
+const LETS_TALK = /^let(?:'|’)?s (?:chat|talk|connect|discuss|catch up|speak|get on a call)\b[^,;]{0,30}$/i;
 const GREETING_ONLY = /^(?:[Hh]i|HI|[Hh]ello|[Hh]ey|[Dd]ear|[Gg]ood (?:morning|afternoon|evening|day))(?:,? (?:there|all|everyone|both|folks|again|sir|madam|sir\/madam|(?:\w+ )?team|[A-Z][\w.'-]*)){0,4}[\s,!.:]*$/;
 /** "Priya", "Priya Rao" or "Maya & Tom" under a thank you. */
 const SIGNED = /^(?:[A-Z][\w.'-]*|and|&)(?:(?:\s+|(?=&)|(?<=&))(?:[A-Z][\w.'-]*|and|&)){0,4}\s*$/;
@@ -145,7 +147,7 @@ const SIGNPOST = /^(?:first(?:ly)?|second(?:ly)?|third(?:ly)?|finally|lastly|nex
 const HABIT = new RegExp(`^(?:(?:the|our|most|all) )?(?:${PEOPLE}) (?:book|order|pay|buy|reserve|register|donate)\\b(?!.*\\b(?:online|site|website)\\b)|^(?:that|this|it|they|these|those)\\b`, "i");
 /** "The website should answer that first" names nothing by itself. */
 const POINTS_BACK = new RegExp(`^(?:to )?(?!be\\b)[a-z]+ (?:it|this|that)(?=[\\s.!]*$| (?:first|again|too|as well|instead|now|soon|please|with (?:you|someone))\\b)|^(?:for )?(?:${PEOPLE}|them) to feel\\b`, "i");
-const NOTHING_TO_EXCLUDE = /^(?:anything|much|a lot|loads|too much)(?: (?:too|very|that|super|overly|else|more|extra|special))*(?: (?:fancy|complicated|complex|crazy|flashy|big|major|elaborate|technical|heavy|special))?$|^(?:money|time|idea|clue|problem|worries|rush|hurry|sorry|thanks|thank you|please|need|way|one|doubt)\b|\b(?:it|this|that) again\b|^(?:it|this|that|later|more|less|longer|over|exceptions?)$/i;
+const NOTHING_TO_EXCLUDE = /^too \w+$|^(?:anything|much|a lot|loads|too much)(?: (?:too|very|that|super|overly|else|more|extra|special))*(?: (?:fancy|complicated|complex|crazy|flashy|big|major|elaborate|technical|heavy|special))?$|^(?:money|time|idea|clue|problem|worries|rush|hurry|sorry|thanks|thank you|please|need|way|one|doubt)\b|\b(?:it|this|that) again\b|^(?:it|this|that|later|more|less|longer|over|exceptions?)$/i;
 const ADDRESSES_YOU = /^(?:please )?(?:(?:have a )?look at|go to|(?:see|check|visit|read|call|ring|email|open|click|find)(?: out| on)? (?:(?:us|me|our|my|the|your)\b|\S*\w\.[a-z]{2,}))/i;
 const NOT_ON_SITE = /^not (?:(?:on|through|via) (?:the |our )?(?:web ?)?site|online)[\s.!]*$/i;
 const UP_BEFORE_THAT = /\b(?:up|live|ready|online|done|finished|launched|completed?|running)\b.*?\b(before|by) (?:that|then)\b/i;
@@ -678,7 +680,7 @@ class Reader {
       this.signingOff = true;
       return "courtesy";
     }
-    if (GREETING_ONLY.test(text)) return "courtesy";
+    if (GREETING_ONLY.test(text) || LETS_TALK.test(text.replace(/[\s.!]+$/, ""))) return "courtesy";
     if ((BUSINESS_AIM.test(text) && !exactDateIn(text)) || HOW_TO_REACH.test(text) || TITLE_ONLY.test(text) || (ABOUT_THEM.test(text) && !FEATURE.test(text))) return "background";
     const manner = STYLE_LABEL.exec(text);
     if (manner && vagueWords(manner[1]).length && !FEATURE.test(manner[1])) return this.addStyle(vagueWords(manner[1]), evidence);
@@ -1156,7 +1158,15 @@ export function reviewMessage(message: string): Review {
   const { sentences, clauses } = splitMessage(text);
   const headings = new Set(clauses.flatMap((clause) => (clause.heading ? [clause.heading.id] : [])));
   const reader = new Reader(text, (span) => slice(message, back(span)));
-  for (const clause of clauses) if (!headings.has(clause.id)) reader.read(clause);
+  for (const clause of clauses) if (!headings.has(clause.id)) {
+    const before = reader.drafts.length;
+    reader.read(clause);
+    // The rules read English. Whatever Hindi they were left with can raise a question, never settle one.
+    if (!stillHindi(slice(text, clause))) continue;
+    const open = reader.drafts.splice(before).filter((draft) => draft.home === "ask");
+    reader.drafts.push(...open);
+    if (!open.length) reader.unused[clause.id] ??= "unread";
+  }
 
   if (reader.styles.words.length) {
     const words = [...new Set(reader.styles.words.map((word) => word.toLowerCase()))];
@@ -1166,11 +1176,21 @@ export function reviewMessage(message: string): Review {
       question: `You said “${words[0]}”. Which websites have the feel you’re after?`,
     });
   }
+  /** The doubt as the client typed it, so "Shayad" is never quoted back as "Maybe". */
+  const asTyped = (hedge: string, evidence: Span[]) => {
+    for (const span of evidence) {
+      const at = text.slice(span.start, span.end).indexOf(hedge);
+      if (at < 0) continue;
+      const original = slice(message, back({ start: span.start + at, end: span.start + at + hedge.length }));
+      return stillHindi(original) || /shaya?d|shyd|baad|pata|soch|dekh|agar/i.test(original) ? original : hedge;
+    }
+    return hedge;
+  };
   const settled = reconcile(reader.drafts);
   const cards = [...settled, ...gaps(settled, reader, text)]
     .map((draft, order) => ({ draft, order }))
     .sort((a, b) => (a.draft.home === "ask" && b.draft.home === "ask" ? a.draft.rank - b.draft.rank : 0) || a.order - b.order)
-    .map(({ draft }, index) => ({ ...draft, id: `card${index + 1}`, evidence: draft.evidence.map(back) }));
+    .map(({ draft }, index) => ({ ...draft, id: `card${index + 1}`, evidence: draft.evidence.map(back), hedge: draft.hedge && asTyped(draft.hedge, draft.evidence) }));
   const inOriginal = sentences.map((sentence) => ({ ...sentence, ...back(sentence), clauses: sentence.clauses.map((clause) => ({ ...clause, ...back(clause) })) }));
   return { message, ...clientName(text), sentences: inOriginal, cards, unused: reader.unused };
 }

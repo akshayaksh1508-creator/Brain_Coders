@@ -1,6 +1,7 @@
 "use client";
 
 import type { Dispatch } from "react";
+import type { AiDoubt, AiState } from "@/lib/ai";
 import type { Action, BoardView, CardView, SentenceView } from "@/lib/board";
 import { trace, type Piece } from "@/lib/trace";
 import type { Column, Span, UnusedReason } from "@/lib/types";
@@ -31,6 +32,9 @@ interface Props {
   active: number | undefined;
   preview: (link: SourceLink | null) => void;
   pin: (link: SourceLink) => void;
+  ai: AiState["state"];
+  hints: AiDoubt[];
+  onIgnore: (id: string) => void;
 }
 
 /** The words of one piece, with the part under the cue wrapped. Keyed by position, so a new pick draws the line again. */
@@ -41,7 +45,7 @@ function withCue(text: string, at: number, cue: Span | null) {
 }
 
 /** The untouched message. Underlines show where each part went and the picked words are marked. */
-function Original({ board, message, marks, cue, active, preview, pin }: Omit<Props, "onPick" | "picked" | "dispatch">) {
+function Original({ board, message, marks, cue, active, preview, pin }: Omit<Props, "onPick" | "picked" | "dispatch" | "ai" | "hints" | "onIgnore">) {
   const place: Record<NonNullable<Piece["went"]>, string> = { ...names(board), unused: "Not used yet" };
   let at = 0;
   return (
@@ -81,7 +85,8 @@ function Original({ board, message, marks, cue, active, preview, pin }: Omit<Pro
   );
 }
 
-export function MessageList({ board, message, marks, cue, dispatch, onPick, picked, active, preview, pin }: Props) {
+export function MessageList({ board, message, marks, cue, dispatch, onPick, picked, active, preview, pin, ai, hints, onIgnore }: Props) {
+  const noticed = board.cards.filter((view) => view.card.origin === "ai").length;
   const place = names(board);
   const sorted = board.sentences.filter((view) => view.cards.length > 0);
   const polite = board.sentences.flatMap((view) => view.unused.filter((entry) => entry.reason === "courtesy"));
@@ -90,6 +95,24 @@ export function MessageList({ board, message, marks, cue, dispatch, onPick, pick
   return (
     <>
       <Original board={board} message={message} marks={marks} cue={cue} active={active} preview={preview} pin={pin} />
+      {ai !== "off" && (
+        <p className="ai-status" role="status">
+          {ai === "reading" && "AI is reading a copy with contact details hidden…"}
+          {ai === "failed" && "AI didn’t answer this time. The board uses our own rules, as usual."}
+          {ai === "done" && (noticed ? `AI added ${noticed} ${noticed === 1 ? "question" : "questions"} to the board. It can’t confirm anything.` : hints.length ? "AI would check something before you quote." : "AI has nothing more to add.")}
+        </p>
+      )}
+      {hints.map((hint) => (
+        <section key={hint.id} className="ai-hint" aria-label="AI suggestion">
+          <p className="ai-title">AI would check this first</p>
+          <p>“{board.cards.find((view) => view.card.id === hint.target)?.title}” is settled on the board. {hint.why}</p>
+          <p className="ai-question">{hint.question}</p>
+          <div className="row">
+            <button type="button" className="button soft small" onClick={() => dispatch({ type: "doubt", id: hint.target, question: hint.question })}>Ask this</button>
+            <button type="button" className="button ghost small" onClick={() => onIgnore(hint.id)}>It’s fine as it is</button>
+          </div>
+        </section>
+      ))}
       {board.sentences.map((view) => (
         <div key={view.sentence.id} className="loose">
           {view.context.map((entry) => (

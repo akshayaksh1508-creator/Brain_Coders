@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
+import { doubtsAbout, type AiState } from "@/lib/ai";
 import { interpretReply } from "@/lib/answers";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
 import { CHOICE_GUIDES, choiceTopicFor, type ChoiceOption, type ChoiceTopic } from "@/lib/choices";
@@ -79,12 +80,15 @@ interface Props {
   dispatch: Dispatch<Action>;
   /** The message was sorted just now, so the cards drop onto the board. */
   arriving: boolean;
+  ai: AiState;
   onNew: () => void;
 }
 
-export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
+export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
   const board = useMemo(() => viewBoard(state), [state]);
   const { voice } = board;
+  const [ignored, setIgnored] = useState<string[]>([]);
+  const hints = useMemo(() => (ai.state === "done" ? doubtsAbout(ai.points, board).filter((hint) => !ignored.includes(hint.id)) : []), [ai, board, ignored]);
   const narrow = useMedia(NARROW);
   const order = useMedia(COMPACT) ? COMPACT_ORDER : WIDE_ORDER;
   const [current, setCurrent] = useCurrentGroup(order, narrow);
@@ -503,11 +507,12 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
   const flagged = board.cards.filter((view) => view.finding).length;
   const ideas = board.cards.filter((view) => view.label === "proposed").length;
   const messageTitle = `${voice.possessiveStart} message`;
-  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} active={active?.start} preview={setPreview} pin={pin} />;
+  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} active={active?.start} preview={setPreview} pin={pin} ai={ai.state} hints={hints} onIgnore={(id) => setIgnored((all) => [...all, id])} />;
   const { notice } = state;
   useEffect(() => {
     setNoticeLeaving(false);
-    if (!notice) return;
+    // A message with a button waits for the user. One second is too short to read it and choose Undo.
+    if (!notice || notice.undo || notice.offerQuestions) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fadeTimer = reduced ? 0 : window.setTimeout(() => setNoticeLeaving(true), 780);
     const hideTimer = window.setTimeout(() => dispatch({ type: "dismiss" }), 1000);
@@ -581,8 +586,8 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
       </header>
 
       <div className={`message-row narrow-only${board.waiting ? " message-row-waiting" : ""}`}>
-        <p>{board.waiting ? `${plural(board.waiting, "sentence")} ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : "Every sentence is sorted."}</p>
-        <button type="button" className={`button small ${board.waiting ? "soft" : "ghost"}`} onClick={() => setSheet("message")}>{board.waiting ? "Review" : "View"}</button>
+        <p>{board.waiting ? `${plural(board.waiting, "sentence")} ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : "Every sentence is sorted."}{hints.length > 0 && ` AI would check ${plural(hints.length, "card")}.`}</p>
+        <button type="button" className={`button small ${board.waiting || hints.length ? "soft" : "ghost"}`} onClick={() => setSheet("message")}>{board.waiting || hints.length ? "Review" : "View"}</button>
       </div>
       <nav className="jump narrow-only" aria-label="Jump to a group">
         {columns.map((column) => (

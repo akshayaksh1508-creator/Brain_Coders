@@ -47,6 +47,17 @@ test("numbered answers go where the client’s words put them", async ({ page })
   await expect(page.locator("#column-ask li.card")).toHaveCount(4);
 });
 
+test("Undo waits until the user has had time to read it", async ({ page }) => {
+  await sort(page);
+  const sheet = await paste(page, "3. £2,000");
+  await sheet.getByRole("button", { name: "Approve", exact: true }).click();
+  await sheet.getByRole("button", { name: "Apply 1 to board" }).click();
+  await expect(card(page, "Budget: £2,000")).toHaveCount(1);
+  await page.waitForTimeout(2500);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(card(page, "Budget: £2,000")).toHaveCount(0);
+});
+
 test("a vague answer can only be kept as a note", async ({ page }) => {
   await sort(page);
   const sheet = await paste(page, "1. Looks good\n2. Yes");

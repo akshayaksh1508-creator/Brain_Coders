@@ -44,6 +44,8 @@ for (const [name, end] of [["key", (page: Page) => page.keyboard.press("Tab")], 
   test(`a ${name} ends the drop at once`, async ({ page }) => {
     await page.clock.install({ time: 0 });
     await page.goto("/");
+    await page.getByRole("button", { name: /Skip intro/ }).click();
+    await expect(page.getByTestId("keynote-intro")).toHaveCount(0);
     // Timers stand still from here, so only the person can end it.
     await page.clock.pauseAt(600_000);
     await sort(page);

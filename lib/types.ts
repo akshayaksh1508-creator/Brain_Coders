@@ -44,8 +44,8 @@ export interface Card {
   rank: number;
   /** Only work for the freelancer can reach the checklist. */
   deliverable: boolean;
-  /** Set when the freelancer, not the client's message, created the card. */
-  origin?: "idea" | "asked" | "manual";
+  /** Set when the freelancer, or the optional AI, created the card. AI cards are always open questions. */
+  origin?: "idea" | "asked" | "manual" | "ai";
   /** The client's reply this card was made from, when it didn't come from the message alone. */
   answer?: string;
 }
