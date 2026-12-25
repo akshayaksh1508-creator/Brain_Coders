@@ -25,6 +25,19 @@ describe("masking", () => {
     expect(mask("Asha, call +91 98765 43210 or 9876543210, mail a.b@shop.in, see https://x.in/a?b=2 or shop.com.")).toBe("Asha, call [phone] or [phone], mail [email], see [link] or [link].");
     for (const text of ["Live by 2027-03-10.", "Launch 10-03-2027", "Budget is ₹1,50,000.", "Budget 20000 to 30000", "3 pages by 14 February 2027"]) expect(mask(text)).toBe(text);
   });
+  it("hides a link whatever it ends in", () => {
+    for (const link of ["brand.xyz", "brand.co.uk", "my-shop.studio", "shop.brand.online/menu?id=4", "brand.photography", "Brand.XYZ", "brand.xyz:8080/a", "brand.xyz?ref=1", "https://brand.xyz/a", "www.brand.xyz", "xn--c1yn36f.xn--p1ai", "मिठाई.भारत", "rang.in", "360.agency"])
+      expect(mask(`Like ${link}, but simpler. See ${link}.`), link).toBe("Like [link], but simpler. See [link].");
+    expect(mask("Mail asha@brand.xyz or asha@brand.co.uk")).toBe("Mail [email] or [email]");
+    expect(mask("Old site:brand.xyz (brand.studio)")).toBe("Old site:[link] ([link])");
+  });
+  it("leaves file names, times, prices and missing spaces alone", () => {
+    for (const text of ["We need a gallery.Please add a map.", "need a menu page.also a form.we have photos", "Menu chahiye.aur gallery bhi", "I'll send logo.png and menu.pdf", "Open 9.30am to 5 p.m.", "e.g. a blog, i.e. news", "Budget Rs.20000 or 1.5 lakh", "Node.js is fine", "गैलरी चाहिए.हमें ब्लॉग नहीं चाहिए."]) expect(mask(text), text).toBe(text);
+  });
+  it("changes nothing the second time", () => {
+    const once = mask("See brand.xyz, mail a@brand.xyz, call 98765 43210");
+    expect(mask(once)).toBe(once);
+  });
 });
 
 describe("what AI noticed", () => {
