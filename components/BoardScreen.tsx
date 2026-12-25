@@ -511,7 +511,8 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
   const { notice } = state;
   useEffect(() => {
     setNoticeLeaving(false);
-    if (!notice) return;
+    // A message with a button waits for the user. One second is too short to read it and choose Undo.
+    if (!notice || notice.undo || notice.offerQuestions) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fadeTimer = reduced ? 0 : window.setTimeout(() => setNoticeLeaving(true), 780);
     const hideTimer = window.setTimeout(() => dispatch({ type: "dismiss" }), 1000);

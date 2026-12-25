@@ -4,6 +4,10 @@ test("the printer uses the current message and leaves the same cards after a ski
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(1000);
   await page.goto("/");
+  await page.getByRole("button", { name: /Skip intro/ }).click();
+  // The clock is paused, so the intro needs a push to finish leaving.
+  await page.clock.runFor(600);
+  await expect(page.getByTestId("keynote-intro")).toHaveCount(0);
   const text = "We need a gallery page. I will send the photos. We might add bookings. No blog.";
   await page.locator("textarea").fill(text);
   await page.locator(".paste-sort").click();
