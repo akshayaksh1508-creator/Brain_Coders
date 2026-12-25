@@ -1,3 +1,4 @@
+import { missedBy, type AiPoint } from "./ai";
 import { interpretReply, type Answer } from "./answers";
 import { checkEdit, checkMove, cleanDraft } from "./check";
 import { contextLine, voice, type Voice } from "./client";
@@ -69,6 +70,8 @@ export type Action =
   | { type: "addContext"; clauseId: string }
   | { type: "removeContext"; clauseId: string }
   | { type: "askAbout"; clauseId: string; question?: string }
+  /** Puts what AI noticed on the board as open questions. It has no way to settle a card. */
+  | { type: "aiNoticed"; points: AiPoint[] }
   /** Moves a settled card back to the questions with wording the user chose to accept. */
   | { type: "doubt"; id: string; question: string }
   | { type: "rename"; name: string }
@@ -186,7 +189,7 @@ function ownQuestion(card: Card, title: string, quotes: string[], words: Voice):
   const said = (card.answer ? [card.answer] : quotes).map((quote) => `“${quote.replace(/[\s.]+$/, "")}”`).join(" and ");
   if (card.origin === "asked") return `You wrote ${said}. Did you also mean “${lowerFirst(title)}”?`;
   if (card.origin === "idea") return `We could also offer “${lowerFirst(title)}”. Would you like that?`;
-  if (card.origin === "manual") return `You wrote ${said}. What should that mean for ${words.work}?`;
+  if (card.origin === "manual" || card.origin === "ai") return `You wrote ${said}. What should that mean for ${words.work}?`;
   return `Just to confirm: is “${lowerFirst(title)}” right?`;
 }
 
@@ -211,7 +214,7 @@ export function viewBoard(board: Board): BoardView {
         : now.origin === "manual" ? "check"
         : change.toAsk ? "asking" : now.reading;
       const column: Column = change.toAsk ? "ask" : now.home;
-      const wording = now.origin || (now.home !== "ask" && !finding) ? title : now.title;
+      const wording = (now.origin && now.origin !== "ai") || (now.home !== "ask" && !finding) ? title : now.title;
       const ruled = !now.origin && card.reading === "exclusion" || now.reading === "exclusion";
       return {
         card, title, label, column, quotes, home: now.home, reading: now.reading, tag: tagFor(now, label, words),
@@ -248,7 +251,7 @@ export function viewBoard(board: Board): BoardView {
       text: slice(review.message, sentence),
       cards: cards.filter((view) => touching(view.card)),
       unused: left
-        .filter((clause) => !board.context.includes(clause.id) && !cards.some((view) => view.card.origin === "manual" && view.card.evidence.some((span) => within(span, clause))))
+        .filter((clause) => !board.context.includes(clause.id) && !cards.some((view) => (view.card.origin === "manual" || view.card.origin === "ai") && view.card.evidence.some((span) => within(span, clause))))
         .map((clause) => ({ clause, text: slice(review.message, clause), reason: review.unused[clause.id] })),
       context: left.filter((clause) => board.context.includes(clause.id)).map((clause) => ({ clause, text: slice(review.message, clause), line: line(clause) })),
       removed: review.cards.filter((card) => gone.has(card.id) && touching(card)),
@@ -283,7 +286,7 @@ export function viewBoard(board: Board): BoardView {
 const cardSignature = (view: CardView) => `${view.column}|${view.label}|${view.title}|${view.question ?? ""}`;
 
 const order = (view: CardView) => (view.card.home === "ask" ? view.card.rank : 5);
-const raised = (view: CardView) => view.asked || view.label === "asking" || Boolean(view.card.origin);
+const raised = (view: CardView) => view.asked || view.label === "asking" || Boolean(view.card.origin && view.card.origin !== "ai");
 
 const patch = (board: Board, id: string, change: Change): Board => ({ ...board, changes: { ...board.changes, [id]: { ...board.changes[id], ...change } } });
 const settle = (board: Board): Board => ({ ...board, blocked: null, notice: null });
@@ -304,7 +307,7 @@ function takeOut(board: Board, id: string, how: "ask" | "idea"): Board {
   const text = change.text ?? now.title;
   let next = settle(board);
   let target = id;
-  if (now.origin) {
+  if (now.origin && now.origin !== "ai") {
     next = patch(next, id, { asked: how === "ask", ...(card.origin === "manual" && { idea: how === "idea" }) });
   } else if (now.home === "ask") {
     next = patch(next, id, how === "ask" ? { text: undefined, idea: false, asked: true } : { idea: true, asked: false });
@@ -368,6 +371,22 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
         ...patch(settle(board), card.id, { toAsk: action.to === "ask" && now.home !== "ask" }),
         notice: { tone: "plain", cardId: card.id, undo: true, text: `Moved “${current.title}” to ${names[action.to]}.${action.to === "ask" && now.deliverable ? " It’s off the checklist for now." : ""}` },
         before: { ...board, before: null },
+      };
+    }
+    case "aiNoticed": {
+      let next = settle(board);
+      const noticed = missedBy(action.points, viewBoard(board));
+      for (const { clause, topic, why, question } of noticed) {
+        next = addCard(next, {
+          topic, home: "ask", reading: "unclear", title: upperFirst(slice(board.review.message, clause).replace(/[\s.!]+$/, "")), evidence: [{ start: clause.start, end: clause.end }],
+          note: `AI noticed this. ${why}`, question, rank: 5.5, deliverable: false, origin: "ai",
+        }).board;
+      }
+      if (!noticed.length) return board;
+      return {
+        ...next,
+        before: { ...board, before: null },
+        notice: { tone: "plain", undo: true, text: `AI added ${noticed.length} ${noticed.length === 1 ? "question" : "questions"} from ${noticed.length === 1 ? "a sentence" : "sentences"} the rules couldn’t use. Nothing was confirmed.` },
       };
     }
     case "doubt": {

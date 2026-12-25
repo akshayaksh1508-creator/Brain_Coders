@@ -26,11 +26,11 @@ const SCHEMA = {
 
 /** Tried in this order. Each has its own free allowance. If both fail, the board's own rules carry on alone. */
 export const MODELS = [
-  { id: "qwen/qwen3.8-27b", options: { reasoning_effort: "none", response_format: { type: "json_object" } } },
   {
     id: "openai/gpt-oss-120b",
     options: { reasoning_effort: "low", include_reasoning: false, response_format: { type: "json_schema", json_schema: { name: "review", strict: true, schema: SCHEMA } } },
   },
+  { id: "qwen/qwen3.8-27b", options: { reasoning_effort: "none", response_format: { type: "json_object" } } },
 ];
 
 const instructions = (project: string) => `You help a freelancer read a client's request for a ${project} project. Written rules have already read it. Notice what simple rules miss: unusual phrasing, typos, Hindi or Hinglish, and needs implied by a problem the client describes.

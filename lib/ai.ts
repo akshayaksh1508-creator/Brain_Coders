@@ -1,7 +1,7 @@
 import { mask } from "./mask";
 import type { BoardView } from "./board";
 import type { ProjectType } from "./templates";
-import type { Topic } from "./types";
+import type { Clause, Topic } from "./types";
 
 export const TOPICS: Topic[] = ["feature", "scope", "content", "deadline", "budget", "hosting", "style", "signoff"];
 
@@ -15,12 +15,18 @@ export interface AiPoint {
   question: string;
 }
 
-/** Advice shown beside the message. It changes nothing until the user acts on it. */
-export interface AiHint {
+/** A settled card that AI would check first. It stays settled unless the user agrees. */
+export interface AiDoubt {
   id: string;
-  /** "missed" is about an unused clause. "doubt" is about a card the rules settled. */
-  kind: "missed" | "doubt";
   target: string;
+  why: string;
+  question: string;
+}
+
+/** A sentence the rules could not use, with the question AI suggests. */
+export interface AiMissed {
+  clause: Clause;
+  topic: Topic;
   why: string;
   question: string;
 }
@@ -53,31 +59,37 @@ const same = (quote: string, text: string) => {
   return a === b || (a.length > 7 && b.includes(a)) || (b.length > 7 && a.includes(b));
 };
 
+const rowFor = (point: AiPoint, board: BoardView) => board.sentences.find((view) => same(point.quote, view.text));
+/** More than this and AI would bury the questions that matter. */
+const MOST = 5;
+
 /**
- * Turns the model's points into advice about the board as it stands now. A hint goes away by itself
- * once its clause is used or its card is no longer settled.
+ * What AI noticed in sentences the rules left unused. The rules have the last word: a sentence they already sorted,
+ * a greeting or a point without a usable question is ignored, and what is left can only become an open question.
  */
-export function hintsFor(points: AiPoint[], board: BoardView): AiHint[] {
-  const hints: AiHint[] = [];
-  const add = (hint: Omit<AiHint, "id">) => {
-    const id = `${hint.kind}:${hint.target}`;
-    if (!hints.some((entry) => entry.id === id)) hints.push({ ...hint, id });
-  };
+export function missedBy(points: AiPoint[], board: BoardView): AiMissed[] {
+  const found: AiMissed[] = [];
   for (const point of points) {
     const question = usableQuestion(point.question);
-    const row = board.sentences.find((view) => same(point.quote, view.text));
-    if (!row) continue;
-    const unused = row.unused.filter((entry) => entry.reason !== "courtesy" && entry.reason !== "question");
-    const clause = unused.find((entry) => same(point.quote, entry.text)) ?? unused[0];
-    if (clause) {
-      add({ kind: "missed", target: clause.clause.id, why: point.why || "The client seems to ask for something here.", question });
-      continue;
-    }
-    // A doubt needs a reason and exactly one card it could be about. Otherwise it is only noise.
-    const settled = row.cards.filter((view) => view.card.topic === point.topic && !view.card.origin && (view.column === "confirmed" || view.column === "provides"));
-    if (!point.clear && point.why && question && settled.length === 1) add({ kind: "doubt", target: settled[0].card.id, why: point.why, question });
+    const unused = rowFor(point, board)?.unused.filter((entry) => entry.reason !== "courtesy" && entry.reason !== "question") ?? [];
+    const entry = unused.find((item) => same(point.quote, item.text)) ?? unused[0];
+    if (!question || !entry || found.length >= MOST || found.some((item) => item.clause.id === entry.clause.id)) continue;
+    found.push({ clause: entry.clause, topic: point.topic, why: point.why || "It may need something from you.", question });
   }
-  return hints;
+  return found;
+}
+
+/** Settled cards AI would check first. A doubt needs a reason, a question and exactly one card it could be about. */
+export function doubtsAbout(points: AiPoint[], board: BoardView): AiDoubt[] {
+  const found: AiDoubt[] = [];
+  for (const point of points) {
+    const question = usableQuestion(point.question);
+    const row = rowFor(point, board);
+    if (!row || row.unused.length || point.clear || !point.why || !question) continue;
+    const settled = row.cards.filter((view) => view.card.topic === point.topic && !view.card.origin && (view.column === "confirmed" || view.column === "provides"));
+    if (settled.length === 1 && !found.some((item) => item.target === settled[0].card.id)) found.push({ id: settled[0].card.id, target: settled[0].card.id, why: point.why, question });
+  }
+  return found;
 }
 
 /** Sends a masked copy. Null means there was no answer, and the board carries on without it. */

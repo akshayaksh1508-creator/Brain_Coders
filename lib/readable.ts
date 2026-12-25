@@ -1,3 +1,4 @@
+import { hindiIn, SCRIPT_SWAPS, type Rewrite } from "./hinglish";
 import { plain, withoutSender } from "./text";
 import type { Span } from "./types";
 
@@ -38,6 +39,30 @@ function swap({ text, from, to }: Typed, pattern: RegExp, put: (match: RegExpExe
   }
   next.text += text.slice(done);
   keep(text.length);
+  return next;
+}
+
+/** Puts rewritten statements in place. Their pieces can come from anywhere inside the statement. */
+function rewrite({ text, from, to }: Typed, changes: Rewrite[]): Typed {
+  const next: Typed = { text: "", from: [], to: [] };
+  const copy = (start: number, end: number) => {
+    next.text += text.slice(start, end);
+    next.from.push(...from.slice(start, end));
+    next.to.push(...to.slice(start, end));
+  };
+  let done = 0;
+  for (const { start, end, parts } of changes) {
+    copy(done, start);
+    for (const part of parts) {
+      next.text += part.text;
+      for (let i = 0; i < part.text.length; i++) {
+        next.from.push(from[part.start]);
+        next.to.push(to[part.end - 1]);
+      }
+    }
+    done = end;
+  }
+  copy(done, text.length);
   return next;
 }
 
@@ -131,6 +156,20 @@ const NO_APOSTROPHE: RegExp[] = [
   /(?<=^|[.!?\n]\s*)(we)(re)(?= (?:(?:also|just|currently) )*(?:opening|launching|starting|looking|after|hoping|planning|thinking|running|an?|based|moving|rebranding)\b)/gi,
 ];
 
+/** Chat spellings with one meaning. */
+const CHAT: [RegExp, string][] = [
+  [/\bwud\b/gi, "would"], [/\bshud\b/gi, "should"], [/\bcud\b/gi, "could"], [/\bwanna\b/gi, "want to"], [/\bgonna\b/gi, "going to"],
+  [/\brn\b/g, "right now"], [/\b(?:tmrw|tmr|2moro|tomoro)\b/gi, "tomorrow"], [/\bpics?\b/gi, "photos"], [/\bhrs\b/gi, "hours"], [/\bpgs?\b/gi, "pages"],
+  [/(?<=\p{L},? )n(?= \p{L})/gu, "and"], [/(?<=\b(?:site|website|logo|video|page|need|it) )4(?= (?:my|our|the|a)\b)/gi, "for"],
+  [/\b(?:mke|mk)\b/gi, "make"], [/\bevryth?ing\b/gi, "everything"], [/\b(?:wen|whn)\b/gi, "when"], [/\b(?:bcz|bcoz|coz|cuz)\b/gi, "because"],
+  // "Will drop photos tomorrow" and "will send footage": the sender is the client.
+  [/(?<=^|[.!?\n]\s*)will (?:drop|send|share)(?= )/gi, "I'll send"],
+  // "You write the script" gives the freelancer the job.
+  [/(?<=^|[.!?\n]\s*)you (?=(?:write|design|shoot|edit|record|handle|arrange|choose|make) (?:the|a|an|all)\b)/gi, "please "],
+  // "4 videos, around 5 mins each" describes the videos.
+  [/(?<=\b(?:videos?|reels?|films?|teasers?|ads?|clips?|intros?)), (?=(?:around |about |approx )?\d+ ?(?:secs?|seconds?|mins?|minutes?)\b)/gi, " of "],
+];
+
 const SHORT_FORMS = /\b(?:faqs?|seo|upi|sms|pdfs?|gst|vat|inr|usd|gbp|aed|crm|qr|uk|usa|uae|ngo|tv|id)\b/g;
 /** "WE NEED A GALLERY" reads like "We need a gallery". */
 const calm = (text: string) =>
@@ -159,6 +198,16 @@ export function readable(message: string): Readable {
   typed = swap(typed, /(?<=\p{L}\)?|\d\)?)[,;](?=\p{L})|(?<=\p{L}),(?=[\d£$€₹])|(?<=\p{L}):(?=[\p{L}\d£$€₹])|(?<=(?:^|[\s:,;])\(?\d{1,2})\)(?=\p{L})/gmu, (match) => `${match[0]} `);
   typed.text = typed.text.split("\n").map((line) => line.slice(0, line.length - withoutSender(line).length) + calm(withoutSender(line))).join("\n");
   for (const pattern of NO_APOSTROPHE) typed = swap(typed, pattern, (match) => `${match[1]}${/nt$/i.test(match[0]) ? "n" : ""}'${match[2]}`);
+  for (const [pattern, instead] of CHAT) typed = swap(typed, pattern, () => instead);
+  for (const [pattern, put] of SCRIPT_SWAPS) typed = swap(typed, pattern, (match) => put(match[0]));
+  let line = 0;
+  const changes = typed.text.split("\n").flatMap((words) => {
+    const said = withoutSender(words);
+    const found = hindiIn(said, line + words.length - said.length);
+    line += words.length + 1;
+    return found;
+  });
+  if (changes.length) typed = rewrite(typed, changes);
   const { text, from, to } = typed;
-  return { text, back: ({ start, end }) => (end > start ? { start: from[start], end: to[end - 1] } : { start: from[start] ?? message.length, end: from[start] ?? message.length }) };
+  return { text, back: ({ start, end }) => (end > start ? { start: Math.min(...from.slice(start, end)), end: Math.max(...to.slice(start, end)) } : { start: from[start] ?? message.length, end: from[start] ?? message.length }) };
 }

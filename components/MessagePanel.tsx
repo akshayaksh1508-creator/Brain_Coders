@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dispatch } from "react";
-import type { AiHint, AiState } from "@/lib/ai";
+import type { AiDoubt, AiState } from "@/lib/ai";
 import type { Action, BoardView, CardView, SentenceView } from "@/lib/board";
 import { trace, type Piece } from "@/lib/trace";
 import type { Column, Span, UnusedReason } from "@/lib/types";
@@ -33,7 +33,7 @@ interface Props {
   preview: (link: SourceLink | null) => void;
   pin: (link: SourceLink) => void;
   ai: AiState["state"];
-  hints: AiHint[];
+  hints: AiDoubt[];
   onIgnore: (id: string) => void;
 }
 
@@ -86,8 +86,7 @@ function Original({ board, message, marks, cue, active, preview, pin }: Omit<Pro
 }
 
 export function MessageList({ board, message, marks, cue, dispatch, onPick, picked, active, preview, pin, ai, hints, onIgnore }: Props) {
-  const missed = (clauseId: string) => hints.find((hint) => hint.kind === "missed" && hint.target === clauseId);
-  const doubts = hints.filter((hint) => hint.kind === "doubt");
+  const noticed = board.cards.filter((view) => view.card.origin === "ai").length;
   const place = names(board);
   const sorted = board.sentences.filter((view) => view.cards.length > 0);
   const polite = board.sentences.flatMap((view) => view.unused.filter((entry) => entry.reason === "courtesy"));
@@ -100,10 +99,10 @@ export function MessageList({ board, message, marks, cue, dispatch, onPick, pick
         <p className="ai-status" role="status">
           {ai === "reading" && "AI is reading a copy with contact details hidden…"}
           {ai === "failed" && "AI didn’t answer this time. The board uses our own rules, as usual."}
-          {ai === "done" && (hints.length ? `AI has ${hints.length} ${hints.length === 1 ? "suggestion" : "suggestions"}. Nothing changes until you choose.` : "AI has nothing more to add.")}
+          {ai === "done" && (noticed ? `AI added ${noticed} ${noticed === 1 ? "question" : "questions"} to the board. It can’t confirm anything.` : hints.length ? "AI would check something before you quote." : "AI has nothing more to add.")}
         </p>
       )}
-      {doubts.map((hint) => (
+      {hints.map((hint) => (
         <section key={hint.id} className="ai-hint" aria-label="AI suggestion">
           <p className="ai-title">AI would check this first</p>
           <p>“{board.cards.find((view) => view.card.id === hint.target)?.title}” is settled on the board. {hint.why}</p>
@@ -131,18 +130,6 @@ export function MessageList({ board, message, marks, cue, dispatch, onPick, pick
             <div key={entry.clause.id} className="unused">
               <p>“{entry.text}”</p>
               <p className="why">{WHY[entry.reason]}</p>
-              {missed(entry.clause.id) && (
-                <div className="ai-hint">
-                  <p className="ai-title">AI suggestion</p>
-                  {missed(entry.clause.id)?.why && <p>{missed(entry.clause.id)?.why}</p>}
-                  {missed(entry.clause.id)?.question && (
-                    <>
-                      <p className="ai-question">{missed(entry.clause.id)?.question}</p>
-                      <button type="button" className="button soft small" onClick={() => dispatch({ type: "askAbout", clauseId: entry.clause.id, question: missed(entry.clause.id)?.question })}>Ask this</button>
-                    </>
-                  )}
-                </div>
-              )}
               <div className="row">
                 <button type="button" className="button soft small" onClick={add(entry.clause.id)}>Add as context</button>
                 {entry.reason !== "question" && <button type="button" className="button ghost small" onClick={() => dispatch({ type: "askAbout", clauseId: entry.clause.id })}>Ask about it</button>}

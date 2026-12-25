@@ -28,7 +28,9 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
     const current = (asking.current = new AbortController());
     setAi({ state: "reading" });
     const points = await askAi(message, projectType, current.signal);
-    if (!current.signal.aborted) setAi(points ? { state: "done", points } : { state: "failed" });
+    if (current.signal.aborted) return;
+    if (points) dispatch({ type: "aiNoticed", points });
+    setAi(points ? { state: "done", points } : { state: "failed" });
   };
 
   const clearHash = () => {

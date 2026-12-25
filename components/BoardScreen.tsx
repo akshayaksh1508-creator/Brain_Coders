@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
-import { hintsFor, type AiState } from "@/lib/ai";
+import { doubtsAbout, type AiState } from "@/lib/ai";
 import { interpretReply } from "@/lib/answers";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
 import { CHOICE_GUIDES, choiceTopicFor, type ChoiceOption, type ChoiceTopic } from "@/lib/choices";
@@ -88,7 +88,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
   const board = useMemo(() => viewBoard(state), [state]);
   const { voice } = board;
   const [ignored, setIgnored] = useState<string[]>([]);
-  const hints = useMemo(() => (ai.state === "done" ? hintsFor(ai.points, board).filter((hint) => !ignored.includes(hint.id)) : []), [ai, board, ignored]);
+  const hints = useMemo(() => (ai.state === "done" ? doubtsAbout(ai.points, board).filter((hint) => !ignored.includes(hint.id)) : []), [ai, board, ignored]);
   const narrow = useMedia(NARROW);
   const order = useMedia(COMPACT) ? COMPACT_ORDER : WIDE_ORDER;
   const [current, setCurrent] = useCurrentGroup(order, narrow);
@@ -585,7 +585,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
       </header>
 
       <div className={`message-row narrow-only${board.waiting ? " message-row-waiting" : ""}`}>
-        <p>{board.waiting ? `${plural(board.waiting, "sentence")} ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : "Every sentence is sorted."}{hints.length > 0 && ` AI has ${plural(hints.length, "suggestion")}.`}</p>
+        <p>{board.waiting ? `${plural(board.waiting, "sentence")} ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : "Every sentence is sorted."}{hints.length > 0 && ` AI would check ${plural(hints.length, "card")}.`}</p>
         <button type="button" className={`button small ${board.waiting || hints.length ? "soft" : "ghost"}`} onClick={() => setSheet("message")}>{board.waiting || hints.length ? "Review" : "View"}</button>
       </div>
       <nav className="jump narrow-only" aria-label="Jump to a group">

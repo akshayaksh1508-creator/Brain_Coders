@@ -83,6 +83,8 @@ export const MESSY: Request[] = [
     id: 113, about: "Wedding film, Hinglish", type: "video",
     text: "Shaadi ka video edit karwana hai. 3 minute ka teaser chahiye aur full film 20 minute ki. Drone shots hum denge. Subtitles nahi chahiye. Gaane shayad change karenge.",
     facts: [["confirmed", /teaser|3 min/i, "3 minute ka teaser chahiye aur full film 20 minute ki"], ["confirmed", /film|20 min/i, "3 minute ka teaser chahiye aur full film 20 minute ki"], ["provides", /drone/i, "Drone shots hum denge"], ["excluded", /subtitle/i, "Subtitles nahi chahiye"], ["ask", /song|gaan|music|change/i, "Gaane shayad change karenge"]],
+    // Added after the first run. Asking for the edit is a fair card that the first labels left out.
+    fine: [["confirmed", /edit/i, "Shaadi ka video edit karwana hai"]],
     stated: ["content"],
   },
   {

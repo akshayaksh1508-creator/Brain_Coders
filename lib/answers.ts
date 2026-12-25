@@ -312,7 +312,7 @@ function featureAnswer(reply: Reply): Answer {
     const options = subject.split(/\s+or (?:an? |the )?/i);
     if (place && options.length === 2) return confirm(options[place[1] ? 0 : 1]);
     if (/^which one do you want\b/i.test(asks) && repeats(answer)) return confirm(/^both\b/i.test(answer) ? subject.replace(/\s+or (?:an? |the )?/gi, " and ") : answer.replace(/^(?:an?|the) /i, ""));
-    return confirm(names(answer) || view.card.origin === "manual" ? answer : line(heading, answer));
+    return confirm(names(answer) || view.card.origin === "manual" || view.card.origin === "ai" ? answer : line(heading, answer));
   }
 
   const isIt = /^(?:is|are)\b/i.test(asks);

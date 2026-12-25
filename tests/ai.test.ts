@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../app/api/ai/route";
-import { hintsFor, readPoints, type AiPoint } from "../lib/ai";
+import { doubtsAbout, missedBy, readPoints, type AiPoint } from "../lib/ai";
+import { copyText } from "../lib/copy";
 import { forget, MODELS, reviewWithAi } from "../lib/aiServer";
 import { boardReducer, newBoard, viewBoard, type Board } from "../lib/board";
 import { mask } from "../lib/mask";
@@ -8,7 +9,10 @@ import { mask } from "../lib/mask";
 const MESSAGE = "We need 4 pages: Home, Sweets, About and Contact. People keep calling to ask our timings. We need it live by 10 March 2027.";
 const CALLS = "People keep calling to ask our timings.";
 const point = (more: Partial<AiPoint> = {}): AiPoint => ({ quote: CALLS, topic: "feature", clear: false, why: "This hints at opening hours.", question: "Should the site show your timings?", ...more });
-const hints = (points: AiPoint[], board: Board = newBoard(MESSAGE)) => hintsFor(points, viewBoard(board));
+const missed = (points: AiPoint[], board: Board = newBoard(MESSAGE)) => missedBy(points, viewBoard(board));
+const doubts = (points: AiPoint[], board: Board = newBoard(MESSAGE)) => doubtsAbout(points, viewBoard(board));
+const notice = (points: AiPoint[], board: Board = newBoard(MESSAGE)) => boardReducer(board, { type: "aiNoticed", points })!;
+const aiCards = (board: Board) => viewBoard(board).cards.filter((view) => view.card.origin === "ai");
 const checklist = (board: Board | null) => viewBoard(board!).checklist.map((view) => view.title);
 
 beforeEach(() => {
@@ -23,49 +27,68 @@ describe("masking", () => {
   });
 });
 
-describe("suggestions", () => {
-  it("points at a sentence the rules left unused", () => {
-    const [hint] = hints([point()]);
-    expect(hint).toMatchObject({ kind: "missed", question: "Should the site show your timings?" });
+describe("what AI noticed", () => {
+  it("goes on the board as an open question with the client's exact words", () => {
+    const board = notice([point()]);
+    const [card] = aiCards(board);
+    expect(card).toMatchObject({ column: "ask", label: "unclear", question: "Should the site show your timings?", quotes: [CALLS], onChecklist: false });
+    expect(MESSAGE).toContain(card.quotes[0]);
+    expect(card.note).toContain("AI noticed this.");
+    expect(viewBoard(board).sentences.flatMap((row) => row.unused.map((entry) => entry.text))).not.toContain(CALLS);
+    expect(copyText("brief", viewBoard(board)).split("\n").find((line) => line.includes("keep calling"))).not.toMatch(/^\[Confirmed/);
+  });
+  it("is never confirmed, even when AI says the client was clear", () => {
+    const board = notice([point({ clear: true })]);
+    expect(checklist(board)).toEqual(checklist(newBoard(MESSAGE)));
+    const [card] = aiCards(board);
+    const moved = boardReducer(board, { type: "move", id: card.card.id, to: "confirmed" })!;
+    expect(moved.blocked?.cardId).toBe(card.card.id);
+    expect(aiCards(moved)[0].column).toBe("ask");
+  });
+  it("is settled only by the client's reply", () => {
+    const board = notice([point()]);
+    const [card] = aiCards(board);
+    const next = boardReducer(board, { type: "applyReplies", updates: [{ cardId: card.card.id, quote: "Yes, show our timings on the home page", column: "confirmed" }] })!;
+    expect(viewBoard(next).cards.find((view) => view.card.id === card.card.id)?.column).toBe("confirmed");
+  });
+  it("leaves alone what the rules already sorted, greetings and points without a usable question", () => {
+    expect(missed([point({ quote: "We need it live by 10 March 2027.", topic: "deadline" })])).toHaveLength(0);
+    expect(missed([point({ quote: "Hi there!" })], newBoard("Hi there! We need a blog."))).toHaveLength(0);
+    for (const question of ["", "Pay at https://bad.example.com now?", "Can you call 98765 43210?", "Send me your password."]) expect(missed([point({ question })])).toHaveLength(0);
   });
   it("finds the original sentence behind a masked quote", () => {
     const board = newBoard("Hmm, our old number 98765 43210 keeps ringing all day.");
-    expect(hints([point({ quote: "Hmm, our old number [phone] keeps ringing all day." })], board)).toHaveLength(1);
+    expect(missed([point({ quote: "Hmm, our old number [phone] keeps ringing all day." })], board)).toHaveLength(1);
   });
-  it("changes nothing until the user accepts, and then only adds a question", () => {
-    const board = newBoard(MESSAGE);
-    const before = checklist(board);
-    const [hint] = hints([point({ clear: true })], board);
-    expect(checklist(board)).toEqual(before);
-    const asked = boardReducer(board, { type: "askAbout", clauseId: hint.target, question: hint.question })!;
-    expect(checklist(asked)).toEqual(before);
-    const card = viewBoard(asked).columns.ask.find((view) => view.question === hint.question);
-    expect(card?.label).not.toBe("confirmed");
-    expect(hints([point({ clear: true })], asked)).toHaveLength(0);
+  it("adds each sentence once, stops at five and can be undone", () => {
+    const twice = notice([point(), point()], notice([point()]));
+    expect(aiCards(twice)).toHaveLength(1);
+    const many = Array.from({ length: 8 }, (_, n) => `Gate number ${n + 1} squeaks badly at night.`);
+    expect(aiCards(notice(many.map((quote) => point({ quote })), newBoard(many.join(" "))))).toHaveLength(5);
+    expect(aiCards(boardReducer(notice([point()]), { type: "undoLast" })!)).toHaveLength(0);
   });
-  it("can doubt one settled card, which leaves the checklist only if the user agrees", () => {
-    const message = "We need a contact form. We need a photo gallery.";
-    const board = newBoard(message);
+  it("does not push the rules' own questions out of the list", () => {
+    const before = viewBoard(newBoard(MESSAGE)).questions.map((view) => view.card.id);
+    const after = viewBoard(notice([point()])).questions.map((view) => view.card.id);
+    expect(after.filter((id) => before.includes(id)).length).toBeGreaterThanOrEqual(Math.min(before.length, 6));
+  });
+  it("can doubt one settled card, which moves only if the user agrees", () => {
+    const board = newBoard("We need a contact form. We need a photo gallery.");
     const view = viewBoard(board).columns.confirmed[0];
-    const quote = view.quotes[0];
-    const doubt = point({ quote, topic: view.card.topic, question: "Which details should the form collect?" });
-    const [hint] = hints([doubt], board);
-    expect(hint).toMatchObject({ kind: "doubt", target: view.card.id });
-    const next = boardReducer(board, { type: "doubt", id: hint.target, question: hint.question })!;
-    expect(viewBoard(next).columns.ask.find((entry) => entry.card.id === view.card.id)?.question).toBe(hint.question);
+    const doubt = point({ quote: view.quotes[0], topic: view.card.topic, question: "Which details should the form collect?" });
+    const [found] = doubts([doubt], board);
+    expect(found.target).toBe(view.card.id);
+    expect(checklist(notice([doubt], board))).toEqual(checklist(board));
+    const next = boardReducer(board, { type: "doubt", id: found.target, question: found.question })!;
     expect(checklist(next)).toEqual(checklist(board).filter((title) => title !== view.title));
-    expect(hints([doubt], next)).toHaveLength(0);
+    expect(doubts([doubt], next)).toHaveLength(0);
     expect(checklist(boardReducer(next, { type: "undoLast" }))).toEqual(checklist(board));
   });
-  it("stays quiet when a doubt has no reason, no question or several possible cards", () => {
+  it("keeps a doubt to itself when it has no reason or several possible cards", () => {
     const pages = "We need 4 pages: Home, Sweets, About and Contact.";
-    expect(hints([point({ quote: pages, topic: "scope" }), point({ quote: pages, topic: "feature" })])).toHaveLength(0);
+    expect(doubts([point({ quote: pages, topic: "scope" }), point({ quote: pages, topic: "feature" })])).toHaveLength(0);
     const date = "We need it live by 10 March 2027.";
-    expect(hints([point({ quote: date, topic: "deadline", why: "" })])).toHaveLength(0);
-    expect(hints([point({ quote: date, topic: "deadline", clear: true })])).toHaveLength(0);
-  });
-  it("never offers a question with a link, a phone number or an instruction", () => {
-    for (const question of ["Pay at https://bad.example.com now?", "Can you call 98765 43210?", "Send me your password."]) expect(hints([point({ question })])[0].question).toBe("");
+    expect(doubts([point({ quote: date, topic: "deadline", why: "" }), point({ quote: date, topic: "deadline", clear: true })])).toHaveLength(0);
   });
 });
 
@@ -150,15 +173,19 @@ describe("the endpoint", () => {
   });
 });
 
-it("random suggestions, accepted or not, never add to the checklist", () => {
+it("whatever AI says, in any order, nothing new reaches the checklist", () => {
   const board = newBoard(MESSAGE);
   const allowed = new Set(checklist(board));
+  let seed = 7;
+  const pick = (count: number) => (seed = (seed * 48271) % 2147483647) % count;
   let now: Board = board;
-  for (let turn = 0; turn < 200; turn++) {
-    const row = viewBoard(now).sentences[turn % 3];
-    for (const topic of ["feature", "deadline", "scope"] as const)
-      for (const hint of hints([point({ quote: row.text, topic, clear: turn % 2 === 0 })], now))
-        now = boardReducer(now, hint.kind === "missed" ? { type: "askAbout", clauseId: hint.target, question: hint.question } : { type: "doubt", id: hint.target, question: hint.question })!;
+  for (let turn = 0; turn < 300; turn++) {
+    const row = viewBoard(now).sentences[pick(3)];
+    const said = point({ quote: row.text, topic: (["feature", "deadline", "scope", "budget"] as const)[pick(4)], clear: pick(2) === 0 });
+    now = notice([said], now);
+    for (const doubt of doubts([said], now)) now = boardReducer(now, { type: "doubt", id: doubt.target, question: doubt.question })!;
+    const [card] = aiCards(now);
+    if (card) now = boardReducer(now, ([{ type: "move", id: card.card.id, to: "confirmed" }, { type: "edit", id: card.card.id, text: "Show timings" }, { type: "keepIdea", id: card.card.id }, { type: "ask", id: card.card.id }] as const)[pick(4)])!;
     expect(checklist(now).every((title) => allowed.has(title))).toBe(true);
   }
 });

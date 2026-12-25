@@ -16,8 +16,9 @@ export function hedgeSpan(message: string, cards: Card[], within?: Span): Span |
       if (within && (span.start < within.start || span.end > within.end)) continue;
       const { text, back } = readable(message.slice(span.start, span.end));
       const word = hedgeAt(text);
-      if (!word || word.word !== card.hedge) continue;
+      if (!word) continue;
       const found = back(word);
+      if (word.word !== card.hedge && message.slice(span.start + found.start, span.start + found.end) !== card.hedge) continue;
       if (!best || span.start + found.start < best.start) best = { start: span.start + found.start, end: span.start + found.end };
       break;
     }
