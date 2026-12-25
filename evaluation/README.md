@@ -43,6 +43,72 @@ Both wrong cards came from one sentence, "The logo and colours are on our Instag
 
 We also read chattier made-up messages by eye, with no scoring. The first pass over ten of them put several wrong cards on the board, such as "Answer that first" from "the website should answer that first". We fixed the ones we saw. Long, conversational messages remain the weak spot, both for missed requests and for the odd wrong card.
 
+## Messy chats, Hinglish and Hindi, 25 December 2026
+
+Two new sets cover websites, branding and video in Hinglish, Hindi script and hurried English.
+
+- **Open set:** 16 chats and 10 pairs of edits, written before the rules were changed and then used to improve them.
+- **Blind set:** 14 chats and 12 pairs written by an AI model, `gpt-oss-120b`. Nobody read them until the rules were finished and committed.
+
+### Open set
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Settled cards the message does not support | 4 of 43 | **0 of 67** |
+| Settled facts found | 47 of 73 (64%) | **73 of 73** |
+| Open decisions found | 5 of 10 | **10 of 10** |
+| Topics wrongly called missing | 7 | **1** |
+| Changed promises caught | 6 of 10 | **9 of 10** |
+| Harmless rewrites wrongly warned about | 1 of 10 | **0 of 10** |
+
+These rules were built on these chats, so the second column only shows that the known mistakes are fixed. One label was loosened after the first run: a card for the wedding video edit in request 113 now counts as reasonable.
+
+### Blind set
+
+| Measure | Rules before this work | First score, the model's labels | First score, corrected labels | After fixing the misses |
+| --- | --- | --- | --- | --- |
+| Settled cards the message does not support | @B1 | 15 of 20 | **2 of 20** | @A1 |
+| Settled facts found | @B2 | 5 of 20 (25%) | **25 of 38 (66%)** | @A2 |
+| Open decisions found | @B3 | 8 of 18 (44%) | **10 of 14 (71%)** | @A3 |
+
+**The third column is the fair guide to new messages.** The first and last columns also use the corrected labels.
+
+**Why the labels were corrected.** The model labelled its own chats, and we found the labels were poor. They left out plain requests such as "Also need contact form", so a correct card counted as wrong. One said the client would supply the logo they were asking for. We rewrote them after taking the first score and before changing any rule. That is a judgement made on the build side, so both scores are here. The original labels are in `blind.json` and ours are in `blindLabels.ts`.
+
+**The 12 blind pairs scored badly.** 7 changed promises were caught, 5 had no card to edit, and 6 harmless rewrites got a needless warning. None of the changed edits reached the checklist. Most of these pairs rewrite a whole message inside one card, which people rarely do, but the needless warnings are real. We did not correct or drop them.
+
+### What it got wrong, and what we did
+
+| Miss | Now |
+| --- | --- |
+| "Let's chat" became a confirmed task | Fixed. Treated as small talk |
+| "Not too flashy" was ruled out as if it were a feature | Fixed |
+| "चाहते हैं" (we want) was not read as a request | Fixed |
+| "Hosting कहाँ से?" was left unused | Fixed. Becomes a question |
+| "Got product pics", "Will provide our kitchen space" | Fixed. Listed as provided by the client |
+| "Do you do business cards too?" | Fixed. Becomes a question |
+| "need a 30 sec video" after a dash | Fixed |
+@MISSES
+Everything still missed stays on screen as "Not used yet", or its words are shown on another card.
+
+### What AI adds
+
+Each model was run once on the 14 blind chats, with the rules as they stood at the first blind score. This counts how many of the model-labelled facts have any card on the board. It does not judge how good the questions are.
+
+| | Facts on the board | Questions added | Chats that failed | Changes to the checklist |
+| --- | --- | --- | --- | --- |
+| Rules alone | 26 of 38 | | | |
+| With `gpt-oss-120b` | 29 of 38 | 9 | 0 of 14 | **0** |
+| With `qwen3.8-27b` | 32 of 38 | 9 | 2 of 14 | **0** |
+
+Some questions were useful, such as "Which month is the 5th?". Others were generic, such as asking how many pages are needed. The two failures fall back to the other model in the app.
+
+To repeat it, set `GROQ_API_KEY` and `EVAL_AI=1`, then run `npm run evaluate`. It uses the free daily allowance and takes about two minutes.
+
+### What this does not show
+
+No real client wrote any of these chats. Model-written Hinglish is tidier than the real thing. The next step is to score chats from real freelancers, with names removed and labels written by someone who has not seen the rules.
+
 ## First run in detail
 
 | Measure | Target | Open set | Held back | Together |
@@ -76,4 +142,4 @@ Of the 20 changed promises caught, 16 got the stronger "Needs review" warning an
 
 - The cases were written on the build side, with knowledge of the rules, and labelled once. They have not been checked by an independent reviewer.
 - The 20 held-back requests and 10 held-back pairs are not in this repository. They were held back from the public project, not from the person who wrote them.
-- All messages are fictional and in English. This says nothing yet about how real clients write.
+- All messages are fictional. This says nothing yet about how real clients write.

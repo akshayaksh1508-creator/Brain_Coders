@@ -5,6 +5,7 @@ import { type Action, type Board, boardReducer, newBoard, viewBoard } from "../l
 import { copyText } from "../lib/copy";
 import type { Span } from "../lib/types";
 import blind from "./blind.json";
+import { BLIND_CORRECTED } from "./blindLabels";
 import { MESSY, MESSY_PAIRS } from "./messy";
 import { PAIRS } from "./pairs";
 import { REQUESTS } from "./requests";
@@ -104,11 +105,10 @@ function report(name: string, requests: Request[], pairs: Pair[]) {
 
 test("evaluation", async () => {
   const parts = [report("Open set", REQUESTS, PAIRS), report("Messy chats, open set", MESSY, MESSY_PAIRS)];
-  // Written by a model and scored before anyone read it. EVAL_BLIND=full prints the misses as well.
+  // Written and labelled by a model, and scored before anyone read it. Then its labels were corrected by hand.
   const blindRequests = blind.requests.map((entry) => ({ ...entry, facts: entry.facts.map(([where, title, quote]) => [where, new RegExp(title, "i"), quote]) })) as Request[];
   const blindPairs = blind.pairs.map((entry) => ({ ...entry, card: new RegExp(entry.card, "i") }));
-  const unseen = report("Blind messy chats", blindRequests, blindPairs);
-  parts.push(process.env.EVAL_BLIND === "full" ? unseen : unseen.split("### What went wrong")[0]);
+  parts.push(report("Blind messy chats, the model's own labels", blindRequests, blindPairs), report("Blind messy chats, corrected labels", BLIND_CORRECTED, []));
   const extra = process.env.EVAL_HELD_BACK;
   if (extra) {
     const held = (await import(/* @vite-ignore */ pathToFileURL(extra).href)) as { REQUESTS: Request[]; PAIRS: Pair[] };

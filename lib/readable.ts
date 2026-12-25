@@ -163,7 +163,15 @@ const CHAT: [RegExp, string][] = [
   [/(?<=\p{L},? )n(?= \p{L})/gu, "and"], [/(?<=\b(?:site|website|logo|video|page|need|it) )4(?= (?:my|our|the|a)\b)/gi, "for"],
   [/\b(?:mke|mk)\b/gi, "make"], [/\bevryth?ing\b/gi, "everything"], [/\b(?:wen|whn)\b/gi, "when"], [/\b(?:bcz|bcoz|coz|cuz)\b/gi, "because"],
   // "Will drop photos tomorrow" and "will send footage": the sender is the client.
-  [/(?<=^|[.!?\n]\s*)will (?:drop|send|share)(?= )/gi, "I'll send"],
+  [/(?<=^|[.!?\n]\s*)will (?:drop|send|share|provide)(?= )/gi, "I'll send"],
+  [/(?<=(?:^|[.!?\n]\s*)also),(?= (?:we|i)\b)/gi, ""],
+  [/(?<=\bsend )you all (?=(?:our|my|the)\b)/gi, ""],
+  // "Got product photos" is something they have. "Got it" is not.
+  [/(?<=^|[.!?\n]\s*)got (?=(?:\p{L}+ ){0,3}(?:photos|images|logo|footage|clips|content|text|script)\b)/giu, "We have "],
+  [/(?<=\bcan (?:you|u) )(?:have|get) it (?:done|ready)(?= (?:by|before|in)\b)/gi, "do it"],
+  // "Do you do business cards too?" is a possible extra, not a decision.
+  [/(?<=^|[.!?\n,]\s*|\bby the way,? )do (?:you|u) (?:also )?do (?=\p{L})/giu, "maybe we need "],
+  [/(?<=\p{L}|['’"])\s+[-–—]\s+(?=(?:we )?need (?:a|an|the|\d)\b)/gu, ". "],
   // "You write the script" gives the freelancer the job.
   [/(?<=^|[.!?\n]\s*)you (?=(?:write|design|shoot|edit|record|handle|arrange|choose|make) (?:the|a|an|all)\b)/gi, "please "],
   // "4 videos, around 5 mins each" describes the videos.

@@ -76,6 +76,7 @@ const OFFLINE =
 /** "We want more customers" is a hope for the business, not a piece of work. */
 const GOAL =
   /^(?:to (?:get|attract|reach|have|bring in|find|win) )?(?:(?:more|new|extra|lots of|many|about|around|over|up to|\d[\d,]*\+?|a|good|better) )+(?:\w+ )?(?:visitors?|customers?|people|users?|students?|members?|guests?|clients?|patients?|sales|traffic|enquiries|bookings|orders|leads|donations|response)[\s.!]*(?:\b(?:a|an|per|each|every|from|through|in|via|online|this|next|by)\b.*)?$/i;
+const LETS_TALK = /^let(?:'|’)?s (?:chat|talk|connect|discuss|catch up|speak|get on a call)\b[^,;]{0,30}$/i;
 const GREETING_ONLY = /^(?:[Hh]i|HI|[Hh]ello|[Hh]ey|[Dd]ear|[Gg]ood (?:morning|afternoon|evening|day))(?:,? (?:there|all|everyone|both|folks|again|sir|madam|sir\/madam|(?:\w+ )?team|[A-Z][\w.'-]*)){0,4}[\s,!.:]*$/;
 /** "Priya", "Priya Rao" or "Maya & Tom" under a thank you. */
 const SIGNED = /^(?:[A-Z][\w.'-]*|and|&)(?:(?:\s+|(?=&)|(?<=&))(?:[A-Z][\w.'-]*|and|&)){0,4}\s*$/;
@@ -146,7 +147,7 @@ const SIGNPOST = /^(?:first(?:ly)?|second(?:ly)?|third(?:ly)?|finally|lastly|nex
 const HABIT = new RegExp(`^(?:(?:the|our|most|all) )?(?:${PEOPLE}) (?:book|order|pay|buy|reserve|register|donate)\\b(?!.*\\b(?:online|site|website)\\b)|^(?:that|this|it|they|these|those)\\b`, "i");
 /** "The website should answer that first" names nothing by itself. */
 const POINTS_BACK = new RegExp(`^(?:to )?(?!be\\b)[a-z]+ (?:it|this|that)(?=[\\s.!]*$| (?:first|again|too|as well|instead|now|soon|please|with (?:you|someone))\\b)|^(?:for )?(?:${PEOPLE}|them) to feel\\b`, "i");
-const NOTHING_TO_EXCLUDE = /^(?:anything|much|a lot|loads|too much)(?: (?:too|very|that|super|overly|else|more|extra|special))*(?: (?:fancy|complicated|complex|crazy|flashy|big|major|elaborate|technical|heavy|special))?$|^(?:money|time|idea|clue|problem|worries|rush|hurry|sorry|thanks|thank you|please|need|way|one|doubt)\b|\b(?:it|this|that) again\b|^(?:it|this|that|later|more|less|longer|over|exceptions?)$/i;
+const NOTHING_TO_EXCLUDE = /^too \w+$|^(?:anything|much|a lot|loads|too much)(?: (?:too|very|that|super|overly|else|more|extra|special))*(?: (?:fancy|complicated|complex|crazy|flashy|big|major|elaborate|technical|heavy|special))?$|^(?:money|time|idea|clue|problem|worries|rush|hurry|sorry|thanks|thank you|please|need|way|one|doubt)\b|\b(?:it|this|that) again\b|^(?:it|this|that|later|more|less|longer|over|exceptions?)$/i;
 const ADDRESSES_YOU = /^(?:please )?(?:(?:have a )?look at|go to|(?:see|check|visit|read|call|ring|email|open|click|find)(?: out| on)? (?:(?:us|me|our|my|the|your)\b|\S*\w\.[a-z]{2,}))/i;
 const NOT_ON_SITE = /^not (?:(?:on|through|via) (?:the |our )?(?:web ?)?site|online)[\s.!]*$/i;
 const UP_BEFORE_THAT = /\b(?:up|live|ready|online|done|finished|launched|completed?|running)\b.*?\b(before|by) (?:that|then)\b/i;
@@ -679,7 +680,7 @@ class Reader {
       this.signingOff = true;
       return "courtesy";
     }
-    if (GREETING_ONLY.test(text)) return "courtesy";
+    if (GREETING_ONLY.test(text) || LETS_TALK.test(text.replace(/[\s.!]+$/, ""))) return "courtesy";
     if ((BUSINESS_AIM.test(text) && !exactDateIn(text)) || HOW_TO_REACH.test(text) || TITLE_ONLY.test(text) || (ABOUT_THEM.test(text) && !FEATURE.test(text))) return "background";
     const manner = STYLE_LABEL.exec(text);
     if (manner && vagueWords(manner[1]).length && !FEATURE.test(manner[1])) return this.addStyle(vagueWords(manner[1]), evidence);

@@ -23,6 +23,11 @@ describe("Hinglish and Hindi requests", () => {
     ["ब्लॉग नहीं चाहिए।", "excluded", /blog/i],
     ["ऑनलाइन बुकिंग शायद बाद में।", "ask", /booking/i],
     ["फ़ोटो हम भेज देंगे।", "provides", /photos/i],
+    ["हम एक नया लोगो और बैनर चाहते हैं", "confirmed", /logo/i],
+    ["Hum online booking nahi chahte hain", "excluded", /booking/i],
+    ["Delivery tracking agar budget mein aaye toh", "ask", /tracking/i],
+    ["Hosting kahan se?", "ask", /hosting/i],
+    ["Budget 15,000 rupaye hai, gallery page chahiye", "confirmed", /gallery/i],
     ["१५ जनवरी तक तैयार चाहिए। गैलरी चाहिए।", "confirmed", /gallery/i],
   ])("%s goes to %s", (text, column, title) => {
     const cards = board(text).cards.filter((view) => view.card.evidence.length);
@@ -61,6 +66,18 @@ describe("Hinglish and Hindi requests", () => {
     expect(edit("15 January tak live chahiye.", "Live by 15 February")).toBe("review");
     expect(edit("Login nahi chahiye.", "No login")).toBe("none");
     expect(edit("Photos hum bhej denge.", "Photos")).toBe("none");
+  });
+});
+
+describe("casual English", () => {
+  it("reads what the blind chats showed it was missing", () => {
+    expect(places("Got product pics, just need layout.").some((place) => /^provides: .*photos/i.test(place))).toBe(true);
+    expect(places("We’ll send you all our brand colors and fonts.").some((place) => /^provides: .*colou?rs/i.test(place))).toBe(true);
+    expect(places("Need a tagline. Do you do business cards too?", "branding").some((place) => /^ask: .*business cards/i.test(place))).toBe(true);
+  });
+  it("does not turn small talk or a matter of taste into work", () => {
+    expect(places("We need a gallery page. Let’s chat.")).toEqual(["confirmed: Gallery page"]);
+    expect(places("Something classy but not too flashy.").filter((place) => !place.startsWith("ask"))).toEqual([]);
   });
 });
 
