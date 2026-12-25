@@ -4,13 +4,21 @@ import { useLayoutEffect, useState } from "react";
 import type { BoardView } from "@/lib/board";
 import type { Column } from "@/lib/types";
 
-export type SourceLink = { start: number; ids: string[] };
+export type SourceLink = { start: number; ids: string[]; reverse?: boolean };
 type Thread = { id: string; column: Column; path: string; x: number; y: number };
 
 /** Anchor to a visible line of text, not the bounding box of a wrapped paragraph.
  * Both panes scroll independently. All coordinates are in viewport pixels. */
 export function MessageThreads({ source, board }: { source: SourceLink; board: BoardView }) {
   const [threads, setThreads] = useState<Thread[]>([]);
+  const [motion, setMotion] = useState(false);
+  useLayoutEffect(() => {
+    const query = matchMedia("(prefers-reduced-motion: no-preference)");
+    const update = () => setMotion(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   useLayoutEffect(() => {
     const panel = document.querySelector<HTMLElement>(".message");
     const words = panel?.querySelector<HTMLElement>(`[data-source="${source.start}"]`);
@@ -48,6 +56,10 @@ export function MessageThreads({ source, board }: { source: SourceLink; board: B
     // Some boards run below the fold. Only follow a deliberate hover, once,
     // and leave the message in place so the pointer stays on the same words.
     const reveal = window.setTimeout(() => {
+      if (source.reverse) {
+        words.scrollIntoView({ block: "nearest" });
+        return;
+      }
       const area = main.getBoundingClientRect();
       const first = targets[0]?.tile;
       if (!first) return;
@@ -83,7 +95,13 @@ export function MessageThreads({ source, board }: { source: SourceLink; board: B
       {threads.map(({ id, column, path, x, y }) => (
         <g key={source.start + "-" + id} className={`thread-${column}`} data-end={id}>
           <path className="thread-edge" d={path} pathLength="1" />
-          <path className="thread-ink" d={path} pathLength="1" />
+          <path className="thread-ink" d={path} pathLength="1" style={{ strokeWidth: 2.6 }} />
+          {motion && (
+            <ellipse rx="3" ry="3" fill="white" opacity="0" style={{ fill: "white", stroke: "var(--thread)", strokeWidth: 2 }}>
+              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="1.8s" repeatCount="indefinite" />\n              <animateMotion path={path} dur="1.8s" repeatCount="indefinite"
+                keyPoints={source.reverse ? "1;0" : "0;1"} keyTimes="0;1" calcMode="linear" />
+            </ellipse>
+          )}
           <circle cx={x} cy={y} r="3.5" />
         </g>
       ))}

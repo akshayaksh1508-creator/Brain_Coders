@@ -114,6 +114,13 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
 
   const canTrace = !narrow && !collapsed && !dropping && !dragging && !sheet && !draft && !checking && !result;
   const active = canTrace ? preview ?? focus?.source : undefined;
+  const fromCard = (view: CardView): SourceLink | undefined => {
+    const evidence = view.card.evidence[0];
+    if (!evidence) return;
+    const clause = board.sentences.flatMap(row => row.sentence.clauses)
+      .find(part => part.start <= evidence.start && part.end > evidence.start);
+    return { start: clause?.start ?? evidence.start, ids: [view.card.id], reverse: true };
+  };
   useEffect(() => {
     if (!canTrace) setPreview(null);
   }, [canTrace, board]);
@@ -341,7 +348,21 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
             {list}
           </aside>
         )}
-        <main ref={main} className={`board${dropping ? " board-dropping" : ""}`}>
+        <main ref={main} className={`board${dropping ? " board-dropping" : ""}`}
+          onPointerOver={event => {
+            if (!canTrace || event.pointerType === "touch" || !(event.target instanceof Element)) return;
+            const quote = event.target.closest(".quote-link");
+            if (!quote || (event.relatedTarget instanceof Node && quote.contains(event.relatedTarget))) return;
+            const tile = quote.closest(".card");
+            const view = board.cards.find(item => tile?.id === "tile-" + item.card.id);
+            if (view) setPreview(fromCard(view) ?? null);
+          }}
+          onPointerOut={event => {
+            if (!(event.target instanceof Element)) return;
+            const quote = event.target.closest(".quote-link");
+            if (quote && !(event.relatedTarget instanceof Node && quote.contains(event.relatedTarget))) setPreview(null);
+          }}
+        >
           <p className="visually-hidden" role="status">{spoken}</p>
           {state.signedOff && board.changedSinceSignOff.length > 0 && (
             <div className="notice notice-plain" role="status">
@@ -417,7 +438,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
                         }}
                         onShowQuote={(entry) => {
                           setCollapsed(false);
-                          setFocus({ card: entry.card.id });
+                          setFocus({ card: entry.card.id, source: fromCard(entry) });
                           if (narrow) setSheet("message");
                         }}
                         onCopyLine={writeClipboard}
