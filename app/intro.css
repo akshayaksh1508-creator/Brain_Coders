@@ -1,0 +1,132 @@
+.keynote-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: #14100d;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+  will-change: opacity, transform;
+}
+
+.keynote-intro.is-leaving {
+  opacity: 0;
+  transform: scale(1.02);
+  pointer-events: none;
+}
+
+.keynote-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.keynote-controls {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 20px;
+  z-index: 96;
+  pointer-events: none;
+}
+
+.keynote-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font-family: "Public Sans Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #f8f5f0;
+  background: rgba(26, 21, 18, 0.74);
+  border: 1px solid rgba(255, 244, 230, 0.2);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.keynote-pill:hover {
+  background: rgba(38, 30, 24, 0.9);
+  border-color: rgba(251, 124, 28, 0.58);
+}
+
+.keynote-pill:active {
+  transform: scale(0.96);
+}
+
+.keynote-pill.is-sound-on {
+  background: rgba(251, 124, 28, 0.92);
+  border-color: rgba(255, 224, 190, 0.65);
+  color: #241000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keynote-intro {
+    display: none;
+  }
+}
+
+/* Silky handoff choreography into the real main page as the intro fades out */
+@media (prefers-reduced-motion: no-preference) {
+  .app.intro-pending .topbar {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  .app.intro-pending .paste-form h1,
+  .app.intro-pending .paste-form .lede,
+  .app.intro-pending .paste-form .template-picks,
+  .app.intro-pending .paste-form label,
+  .app.intro-pending .paste-form textarea,
+  .app.intro-pending .paste-form .paste-hint,
+  .app.intro-pending .paste-form .paste-sort {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  .app.intro-pending .paste-form .paste-sort {
+    transform: translateY(14px) scale(0.985);
+  }
+  .app.intro-pending .example {
+    opacity: 0.9;
+    transform: scale(1.016);
+  }
+
+  .app.intro-revealed .topbar {
+    transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .app.intro-revealed .paste-form h1 {
+    transition: opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) 40ms, transform 540ms cubic-bezier(0.22, 1, 0.36, 1) 40ms;
+  }
+  .app.intro-revealed .paste-form .lede {
+    transition: opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) 85ms, transform 540ms cubic-bezier(0.22, 1, 0.36, 1) 85ms;
+  }
+  .app.intro-revealed .paste-form .template-picks {
+    transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) 125ms, transform 500ms cubic-bezier(0.22, 1, 0.36, 1) 125ms;
+  }
+  .app.intro-revealed .paste-form label,
+  .app.intro-revealed .paste-form textarea,
+  .app.intro-revealed .paste-form .paste-hint {
+    transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) 165ms, transform 520ms cubic-bezier(0.22, 1, 0.36, 1) 165ms;
+  }
+  .app.intro-revealed .paste-form .paste-sort {
+    transition: opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) 215ms, transform 540ms cubic-bezier(0.22, 1, 0.36, 1) 215ms;
+  }
+  .app.intro-revealed .example {
+    transition: opacity 640ms cubic-bezier(0.22, 1, 0.36, 1) 20ms, transform 680ms cubic-bezier(0.22, 1, 0.36, 1) 20ms;
+  }
+}

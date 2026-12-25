@@ -4,6 +4,7 @@ import { useReducer, useState } from "react";
 import { boardReducer } from "@/lib/board";
 import type { ProjectType } from "@/lib/templates";
 import { BoardScreen } from "./BoardScreen";
+import { KeynoteIntro } from "./KeynoteIntro";
 import { PasteScreen } from "./PasteScreen";
 
 export function App() {
@@ -12,6 +13,7 @@ export function App() {
   const [state, dispatch] = useReducer(boardReducer, null);
   const [screen, setScreen] = useState<"paste" | "board">("paste");
   const [arriving, setArriving] = useState(false);
+  const [introState, setIntroState] = useState<"pending" | "revealed">("pending");
 
   const clearHash = () => {
     if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -32,7 +34,8 @@ export function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app intro-${introState}`}>
+      <KeynoteIntro onRevealStart={() => setIntroState("revealed")} />
       <header className="topbar">
         <span className="logo" aria-hidden="true">B</span>
         <span className="brand">BriefReady</span>
