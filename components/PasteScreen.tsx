@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { mask } from "@/lib/mask";
 import { MESSAGE_LIMIT } from "@/lib/review";
 import { SAMPLES } from "@/lib/samples";
 import { PROJECT_TYPES, type ProjectType } from "@/lib/templates";
@@ -11,10 +12,13 @@ interface Props {
   onChange: (message: string) => void;
   projectType: ProjectType;
   onProjectType: (projectType: ProjectType) => void;
+  aiReady: boolean;
+  useAi: boolean;
+  onUseAi: (useAi: boolean) => void;
   onSort: () => void;
 }
 
-export function PasteScreen({ message, onChange, projectType, onProjectType, onSort }: Props) {
+export function PasteScreen({ message, onChange, projectType, onProjectType, aiReady, useAi, onUseAi, onSort }: Props) {
   const [tried, setTried] = useState(false);
   const [example, setExample] = useState(() => Math.max(0, SAMPLES.findIndex((sample) => sample.text === message)));
   const [picked, setPicked] = useState(false);
@@ -83,9 +87,23 @@ export function PasteScreen({ message, onChange, projectType, onProjectType, onS
         />
         {error && <p className="error" id={errorId} role="alert">{error}</p>}
         <p className="paste-hint" id={hintId}>
-          Your message stays in this tab.
+          {aiReady && useAi ? "Your message stays in this tab. Only the copy below is sent." : "Your message stays in this tab."}
           {message.length > MESSAGE_LIMIT * 0.75 && <span className="count"> {message.length.toLocaleString("en-IN")} of {MESSAGE_LIMIT.toLocaleString("en-IN")}</span>}
         </p>
+        {aiReady && (
+          <div className="ai-choice">
+            <label>
+              <input type="checkbox" checked={useAi} onChange={(event) => onUseAi(event.target.checked)} />
+              Also ask AI about anything the rules miss
+            </label>
+            {useAi && (
+              <div className="ai-copy">
+                <p>This copy goes to Groq, which runs the AI models. Take out anything private you can still see.</p>
+                {message.trim() && <p className="ai-masked" tabIndex={0} role="region" aria-label="Copy that will be sent">{mask(message)}</p>}
+              </div>
+            )}
+          </div>
+        )}
         <button type="submit" className="button primary paste-sort">
           Sort into a board
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">

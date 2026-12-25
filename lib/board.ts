@@ -68,7 +68,9 @@ export type Action =
   | { type: "restore"; ids: string[] }
   | { type: "addContext"; clauseId: string }
   | { type: "removeContext"; clauseId: string }
-  | { type: "askAbout"; clauseId: string }
+  | { type: "askAbout"; clauseId: string; question?: string }
+  /** Moves a settled card back to the questions with wording the user chose to accept. */
+  | { type: "doubt"; id: string; question: string }
   | { type: "rename"; name: string }
   | { type: "questionsCopied" }
   | { type: "applyReplies"; updates: { cardId: string; quote: string; column: Column }[] }
@@ -368,6 +370,10 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
         before: { ...board, before: null },
       };
     }
+    case "doubt": {
+      const moved = boardReducer(board, { type: "move", id: action.id, to: "ask" });
+      return moved?.changes[action.id]?.toAsk && !board.changes[action.id]?.toAsk ? patch(moved, action.id, { question: action.question }) : moved;
+    }
     case "remove": {
       const current = viewOf(action.id);
       if (!current) return board;
@@ -389,6 +395,7 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
       const quote = slice(board.review.message, clause).replace(/[\s.]+$/, "");
       const made = addCard(settle(board), {
         topic: "feature", home: "ask", reading: "unclear", title: upperFirst(quote), evidence: [{ start: clause.start, end: clause.end }], rank: 2, deliverable: false, origin: "manual",
+        ...(action.question && { question: action.question }),
       });
       return { ...made.board, notice: { tone: "asked", cardId: made.id, offerQuestions: true, text: `Added to your questions. It stays off the checklist until ${words.inline} answers. Nothing was sent.` } };
     }

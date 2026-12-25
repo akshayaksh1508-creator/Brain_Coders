@@ -25,7 +25,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. There are no keys, accounts or environment variables. To deploy, import the repository into Vercel and keep the defaults.
+Open http://localhost:3000. There are no accounts. To deploy, import the repository into Vercel and keep the defaults.
+
+**Optional AI.** Set `GROQ_API_KEY` in Vercel's environment variables, or in a private `.env` file on your own computer, then build again. Without it the AI option is hidden and everything else works.
 
 ## Rules it keeps
 
@@ -34,7 +36,8 @@ Open http://localhost:3000. There are no keys, accounts or environment variables
 - A flagged edit stays off the checklist until it is undone, asked about or kept as your own idea. Nothing in the app can approve work for the client.
 - The checklist holds only confirmed work for the freelancer. Background, dates, budgets, the client's own jobs and exclusions never appear on it.
 - Each line of a brief or checklist starts with its label, so it still makes sense when it is forwarded alone. Questions copy as a friendly message with no labels.
-- The message stays in the browser tab. The app makes no requests with it, and closing the tab clears it.
+- The message stays in the browser tab, and closing the tab clears it. The one exception is AI, which is off unless the user ticks it for that message. It sends a copy to Groq with email addresses, links and phone numbers hidden, and shows that copy first. Names and business details can remain.
+- AI only advises. It can suggest a question about an unused sentence or doubt a settled card. Nothing on the board changes until the user picks it, and AI can never confirm anything.
 
 ## How it works
 
@@ -45,6 +48,7 @@ Open http://localhost:3000. There are no keys, accounts or environment variables
 | Sort | `lib/review.ts` | Turns clauses into cards, merges repeats, spots contradictions, lists missing decisions and ranks up to seven questions. |
 | Check | `lib/check.ts` | Compares an edit or a move with the client's words, never with an earlier edit. |
 | Board | `lib/board.ts` | Holds the original, the cards and your changes. One function derives everything on screen. |
+| Advise | `lib/ai.ts`, `lib/aiServer.ts` | Optional. Matches an AI model's points to unused sentences and settled cards. Tries `qwen3.8-27b`, then `gpt-oss-120b`. If both fail, the board carries on without them. |
 | Trace | `lib/trace.ts` | Underlines each part of the original message in the colour of the column it went to. |
 | Copy | `lib/copy.ts` | Builds every copy format from that same view, so the preview and the clipboard match. |
 
@@ -82,5 +86,7 @@ npm run evaluate    # 20 sample requests and 20 pairs of edits, scored
 3. **Check the draft going out.** Compare a quote written elsewhere with the agreed facts and point to anything added, missing or reassigned.
 
 ## Built with
+
+Claude Code helped write and test the optional AI feature. The models run on Groq.
 
 Next.js, React and TypeScript. Tested with Vitest and Playwright. The typeface is Public Sans, from Fontsource, under the SIL Open Font License. All example messages are fictional.
