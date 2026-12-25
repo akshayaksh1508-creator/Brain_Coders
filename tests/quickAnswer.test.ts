@@ -33,7 +33,7 @@ describe("quickAnswerPreset", () => {
   });
 
   it("produces concise labels for flying question chips", () => {
-    const board = viewBoard(newBoard("I need a portfolio site with a gallery, an about page and a contact form. Staff must sign in to upload albums, but no login for visitors. My assistant will write the text. If budget allows, add a blog. Our budget is £1,200 max. Could you also handle hosting?"));
+    const board = viewBoard(newBoard("I need a portfolio site with a gallery, an about page and a contact form. Staff must sign in to upload albums, but no login for visitors. My assistant will write the text. If budget allows, add a blog. Our budget is ₹1,20,000 max. Could you also handle hosting?"));
     const labels = board.questions.map(questionChipLabel);
     expect(labels).toEqual(["Blog at launch?", "Target launch date?", "Form inbox email?", "Who signs off?"]);
   });

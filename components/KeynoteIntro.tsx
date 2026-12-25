@@ -52,9 +52,9 @@ interface Props {
 
 export function KeynoteIntro({ onRevealStart }: Props = {}) {
   const [phase, setPhase] = useState<"hidden" | "playing" | "leaving">("hidden");
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const soundRef = useRef(false);
+  const soundRef = useRef(true);
   const leavingRef = useRef(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
@@ -74,6 +74,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
   const playClack = (pitch = 1, isHeavy = false) => {
     const ac = audioCtxRef.current;
     if (!soundRef.current || !ac) return;
+    if (ac.state === "suspended") ac.resume().catch(() => {});
     const now = ac.currentTime;
     const len = Math.floor(ac.sampleRate * 0.048);
     const buf = ac.createBuffer(1, len, ac.sampleRate);
@@ -138,10 +139,25 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
 
   useEffect(() => {
     if (phase !== "playing") return;
+    // Start with sound ready; if browser autoplay policy suspends Web Audio, resume on first gesture.
+    if (soundRef.current) ensureAudio();
+    const unlock = () => {
+      if (soundRef.current) ensureAudio();
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true, once: true });
+    window.addEventListener("keydown", unlock, { passive: true, once: true });
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      return;
+    }
     const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) return;
+    if (!ctx) {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      return;
+    }
 
     // Pre-bake brushed anodized metal grain (higher detail for macro realism!)
     const brushCanvas = document.createElement("canvas");
@@ -623,6 +639,8 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
     };
   }, [phase]);
 

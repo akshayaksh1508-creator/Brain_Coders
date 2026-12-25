@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const PHOTOGRAPHER = "I need a portfolio site with a gallery, an about page and a contact form. Staff must sign in to upload albums, but no login for visitors. My assistant will write the text. If budget allows, add a blog. Our budget is £1,200 max. Could you also handle hosting?";
+const PHOTOGRAPHER = "I need a portfolio site with a gallery, an about page and a contact form. Staff must sign in to upload albums, but no login for visitors. My assistant will write the text. If budget allows, add a blog. Our budget is ₹1,20,000 max. Could you also handle hosting?";
 
 const card = (page: import("@playwright/test").Page, title: string | RegExp) =>
   page.locator("li.card").filter({ has: page.getByRole("heading", { name: title }) });

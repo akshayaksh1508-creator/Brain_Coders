@@ -28,14 +28,12 @@
 
 .keynote-controls {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 24px;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 0 20px;
+  justify-content: flex-end;
+  gap: 8px;
   z-index: 96;
   pointer-events: none;
 }

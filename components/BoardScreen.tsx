@@ -778,7 +778,7 @@ export function BoardScreen({ state, dispatch, arriving, onNew }: Props) {
               autoFocus
               rows={5}
               maxLength={MESSAGE_LIMIT}
-              placeholder={"1. Yes, take £20 deposits on the site.\n2. Live by 15 March 2027.\n3. Around £2,000."}
+              placeholder={"1. Yes, take ₹500 deposits on the site.\n2. Live by 15 March 2027.\n3. Around ₹50,000."}
               value={replyText}
               onChange={(event) => {
                 setReplyText(event.target.value);
