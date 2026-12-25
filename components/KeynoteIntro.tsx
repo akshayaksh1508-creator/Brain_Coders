@@ -52,16 +52,12 @@ interface Props {
 
 export function KeynoteIntro({ onRevealStart }: Props = {}) {
   const [phase, setPhase] = useState<"hidden" | "playing" | "leaving">("hidden");
-  const [soundOn, setSoundOn] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const soundRef = useRef(true);
   const leavingRef = useRef(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
   const revealCbRef = useRef(onRevealStart);
   revealCbRef.current = onRevealStart;
-
-  soundRef.current = soundOn;
 
   const ensureAudio = () => {
     const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -73,7 +69,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
 
   const playClack = (pitch = 1, isHeavy = false) => {
     const ac = audioCtxRef.current;
-    if (!soundRef.current || !ac) return;
+    if (!ac) return;
     if (ac.state === "suspended") ac.resume().catch(() => {});
     const now = ac.currentTime;
     const len = Math.floor(ac.sampleRate * 0.048);
@@ -139,11 +135,9 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
 
   useEffect(() => {
     if (phase !== "playing") return;
-    // Start with sound ready; if browser autoplay policy suspends Web Audio, resume on first gesture.
-    if (soundRef.current) ensureAudio();
-    const unlock = () => {
-      if (soundRef.current) ensureAudio();
-    };
+    // Start with sound always on; if browser autoplay policy suspends Web Audio, resume on first gesture.
+    ensureAudio();
+    const unlock = () => ensureAudio();
     window.addEventListener("pointerdown", unlock, { passive: true, once: true });
     window.addEventListener("keydown", unlock, { passive: true, once: true });
     const canvas = canvasRef.current;
@@ -662,21 +656,6 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
     >
       <canvas ref={canvasRef} className="keynote-canvas" aria-hidden="true" />
       <div className="keynote-controls" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className={`keynote-pill${soundOn ? " is-sound-on" : ""}`}
-          onClick={() => {
-            const next = !soundOn;
-            setSoundOn(next);
-            soundRef.current = next;
-            if (next) {
-              ensureAudio();
-              playClack(1.1, false);
-            }
-          }}
-        >
-          {soundOn ? "🔊 Sound on" : "🔇 Sound"}
-        </button>
         <button type="button" className="keynote-pill" onClick={finish}>
           Skip intro →
         </button>

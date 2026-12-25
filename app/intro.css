@@ -68,12 +68,6 @@
   transform: scale(0.96);
 }
 
-.keynote-pill.is-sound-on {
-  background: rgba(251, 124, 28, 0.92);
-  border-color: rgba(255, 224, 190, 0.65);
-  color: #241000;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .keynote-intro {
     display: none;
