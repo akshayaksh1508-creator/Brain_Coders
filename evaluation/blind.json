@@ -1,0 +1,394 @@
+{
+ "written": "2026-12-25T16:55:02.114Z",
+ "by": "openai/gpt-oss-120b, unedited",
+ "requests": [
+  {
+   "id": 201,
+   "about": "",
+   "type": "website",
+   "text": "Namaste sir, I'm Rohan from Delhi shop. We need a simple website for our new tea brand, budget Rs. 50000. Can you start soon? maybe by next month? also need some SEO stuff, let me know. Thanks!",
+   "facts": [
+    [
+     "confirmed",
+     "budget Rs\\. 50000",
+     "budget Rs. 50000"
+    ],
+    [
+     "ask",
+     "next month",
+     "maybe by next month"
+    ]
+   ]
+  },
+  {
+   "id": 202,
+   "about": "",
+   "type": "website",
+   "text": "Hi, I'm Priya from Lucknow boutique. We want a website, we'll send you the content tomorrow. Not sure about the design style yet, maybe something classy but not too flashy. Also need contact form. Ping me!",
+   "facts": [
+    [
+     "provides",
+     "content",
+     "we'll send you the content"
+    ],
+    [
+     "ask",
+     "design style",
+     "Not sure about the design style"
+    ]
+   ]
+  },
+  {
+   "id": 203,
+   "about": "",
+   "type": "website",
+   "text": "Hey, this is Amit from Pune. Initially we thought e‑commerce site, but now just an info site will do. Can you do it cheap? Also need mobile view. Let me know cost. Thanks!",
+   "facts": [
+    [
+     "ask",
+     "e‑commerce",
+     "we thought e‑commerce"
+    ],
+    [
+     "confirmed",
+     "info site",
+     "just an info site"
+    ]
+   ]
+  },
+  {
+   "id": 204,
+   "about": "",
+   "type": "website",
+   "text": "नमस्ते, मैं सविता हूँ, हम अपना restaurant का website बनवाना चाहते हैं. डिजाइन modern रखना है, और हम logo भी देंगे. hosting कहाँ से? जल्दी बताइए. धन्यवाद!",
+   "facts": [
+    [
+     "provides",
+     "logo",
+     "हम logo भी देंगे"
+    ],
+    [
+     "ask",
+     "hosting कहाँ",
+     "hosting कहाँ से"
+    ]
+   ]
+  },
+  {
+   "id": 205,
+   "about": "",
+   "type": "website",
+   "text": "Yo, need site asap budget $300. Got product pics, just need layout. Can you have it done by 5th? Let me know asap. Thx!",
+   "facts": [
+    [
+     "confirmed",
+     "budget \\$300",
+     "budget $300"
+    ],
+    [
+     "ask",
+     "by 5th",
+     "by 5th"
+    ]
+   ]
+  },
+  {
+   "id": 206,
+   "about": "A small bakery in Jaipur wants a new logo and a tagline.",
+   "type": "branding",
+   "text": "Hi! I run Sweet Crumbs bakery in Jaipur. We’re thinking of a fresh logo – maybe something with a wheat stalk? Also need a tagline. Can u send me a quote? Budget around 8000 INR. Oh and by the way, do you do business cards too? Let me know :)",
+   "facts": [
+    [
+     "confirmed",
+     "logo|logo",
+     "fresh logo"
+    ],
+    [
+     "ask",
+     "tagline|tagline",
+     "need a tagline"
+    ],
+    [
+     "confirmed",
+     "budget|budget",
+     "Budget around 8000 INR"
+    ],
+    [
+     "ask",
+     "business cards|business cards",
+     "do you do business cards"
+    ]
+   ]
+  },
+  {
+   "id": 207,
+   "about": "A boutique clothing store in Delhi wants a logo redesign.",
+   "type": "branding",
+   "text": "Hey there, I'm Priya from Trendy Threads, Delhi. Our current logo feels old, want something modern – maybe with a needle & thread motif. Can u give me price? Also, we’ll send you all our brand colors and fonts. Thanks!",
+   "facts": [
+    [
+     "confirmed",
+     "logo redesign|logo redesign",
+     "want something modern"
+    ],
+    [
+     "provides",
+     "brand colors|brand colors",
+     "we’ll send you all our brand colors and fonts"
+    ],
+    [
+     "ask",
+     "price|price",
+     "Can u give me price"
+    ]
+   ]
+  },
+  {
+   "id": 208,
+   "about": "A local gym wants a promotional video.",
+   "type": "video",
+   "text": "Hello, this is Raj from PowerFit gym. We need a 30 sec promo video for Instagram. Should show people working out, our new equipment, and a voice‑over. Budget? Maybe 15k? Also, can we add some B‑roll of the neighborhood? Let’s chat.",
+   "facts": [
+    [
+     "confirmed",
+     "promo video|promo video",
+     "need a 30 sec promo video"
+    ],
+    [
+     "ask",
+     "budget|budget",
+     "Budget? Maybe 15k"
+    ],
+    [
+     "ask",
+     "B‑roll|B‑roll",
+     "can we add some B‑roll"
+    ]
+   ]
+  },
+  {
+   "id": 209,
+   "about": "A wedding planner needs a short highlight reel.",
+   "type": "video",
+   "text": "Hey! I'm Ananya, we do wedding planning in Mumbai. Need a 1‑minute highlight reel from the wedding last weekend – shots of the venue, ceremony, dance floor. I’ll send the raw footage tomorrow. Also, can you add some soft music? Thanks!",
+   "facts": [
+    [
+     "provides",
+     "raw footage|raw footage",
+     "I’ll send the raw footage tomorrow"
+    ],
+    [
+     "ask",
+     "soft music|soft music",
+     "can you add some soft music"
+    ]
+   ]
+  },
+  {
+   "id": 210,
+   "about": "A street food stall wants a fun video ad.",
+   "type": "video",
+   "text": "Hi, I'm Amit from Chaat Corner (Kolkata). Looking for a quirky 45‑second video ad – show us making puchka, happy customers, maybe a quick recipe tip. Budget tight, around 5k INR. Will provide our kitchen space and some clips. Also, can you do subtitles in Hindi? Cheers!",
+   "facts": [
+    [
+     "confirmed",
+     "budget|budget",
+     "Budget tight, around 5k INR"
+    ],
+    [
+     "provides",
+     "kitchen space|kitchen space",
+     "Will provide our kitchen space"
+    ]
+   ]
+  },
+  {
+   "id": 211,
+   "about": "A small boutique clothing shop wants a simple website in Hinglish.",
+   "type": "website",
+   "text": "Namaste! I'm Priya from 'Desi Threads' - we just opened a tiny boutique in Jaipur. Can u make a website? something like https://example.com but in Hinglish, with 'Shop Now' and 'Contact' sections. Budget around 12k INR. Also need help uploading our product photos, lol. Thanks!",
+   "facts": [
+    [
+     "confirmed",
+     "budget|12k INR",
+     "Budget around 12k INR"
+    ],
+    [
+     "ask",
+     "website|Hinglish",
+     "Can u make a website? something like"
+    ],
+    [
+     "provides",
+     "product|photos",
+     "help uploading our product photos"
+    ]
+   ]
+  },
+  {
+   "id": 212,
+   "about": "A local bakery wants a quick site in Hinglish, but is still deciding on pages.",
+   "type": "website",
+   "text": "Hey! I'm Amit from Sweet Crumbs, Bhopal. We need a site – maybe 3 pages: home, menu, order. Not sure about colour scheme yet, maybe pastel? Can you do it in Hinglish? I’ll send the logo later. Also, can we add a ‘WhatsApp us’ button? Let me know cost.",
+   "facts": [
+    [
+     "ask",
+     "pages|3 pages",
+     "maybe 3 pages: home, menu, order"
+    ],
+    [
+     "ask",
+     "colour|scheme",
+     "Not sure about colour scheme yet"
+    ],
+    [
+     "provides",
+     "logo|later",
+     "I’ll send the logo later"
+    ]
+   ]
+  },
+  {
+   "id": 213,
+   "about": "A yoga studio needs branding material with mixed Devanagari and English.",
+   "type": "branding",
+   "text": "नमस्ते, मैं रिया हूँ ‘शांति योगा’ से, मुंबई. हम एक नया लोगो और बैनर चाहते हैं, जिसमें ‘Peaceful Mind’ और ‘शांत मन’ दोनों हो. रंगों में हल्का नीला और सफ़ेद चाहिए. बजट 15,000 रुपये है, जल्दी चाहिए, कल तक? अगर कुछ बदलाव हों तो बताओ.",
+   "facts": [
+    [
+     "confirmed",
+     "budget|15,000 रुपये",
+     "बजट 15,000 रुपये है"
+    ],
+    [
+     "ask",
+     "deadline|कल तक",
+     "जल्दी चाहिए, कल तक?"
+    ],
+    [
+     "provides",
+     "logo|बैनर",
+     "एक नया लोगो और बैनर चाहते हैं"
+    ],
+    [
+     "ask",
+     "colors|हल्का नीला",
+     "रंगों में हल्का नीला और सफ़ेद चाहिए"
+    ]
+   ]
+  },
+  {
+   "id": 214,
+   "about": "A tech startup requests a short promo video in rushed English.",
+   "type": "video",
+   "text": "Hey John, it's Vik from 'QuickTech' – need a 30 sec video ASAP for our new app launch. Something snappy with our logo, background music, and voiceover saying ‘Upgrade your life’. Budget? maybe $200? Can you do it by tomorrow? Let me know if you need the assets.",
+   "facts": [
+    [
+     "ask",
+     "budget|\\$200",
+     "Budget? maybe $200?"
+    ],
+    [
+     "ask",
+     "deadline|tomorrow",
+     "Can you do it by tomorrow?"
+    ],
+    [
+     "provides",
+     "logo|assets",
+     "Let me know if you need the assets"
+    ],
+    [
+     "confirmed",
+     "duration|30 sec",
+     "need a 30 sec video"
+    ]
+   ]
+  }
+ ],
+ "pairs": [
+  {
+   "id": 201,
+   "message": "Mujhe website ka homepage redesign karna hai by 15th May, aur main apni logo files provide karunga.",
+   "card": "website|homepage|redesign|15th May|logo files",
+   "harmless": "I need the website homepage redesigned by May 15th, and I will supply my logo files.",
+   "changed": "I need the website homepage redesigned by June 15th, and I will supply my logo files."
+  },
+  {
+   "id": 202,
+   "message": "Please include the new branding colors in the video intro, budget is $800, I’ll send the color codes tomorrow.",
+   "card": "branding colors|video intro|budget \\$800|color codes",
+   "harmless": "Please incorporate the new branding colors into the video intro; the budget is $800 and I’ll send the color codes tomorrow.",
+   "changed": "Please incorporate the new branding colors into the video intro; the budget is $900 and I’ll send the color codes tomorrow."
+  },
+  {
+   "id": 203,
+   "message": "Kya aap 10 din ke andar landing page bana sakte ho? Main content already ready hai.",
+   "card": "landing page|10 days|content ready",
+   "harmless": "Can you create the landing page within 10 days? My content is already ready.",
+   "changed": "Can you create the landing page within 12 days? My content is already ready."
+  },
+  {
+   "id": 204,
+   "message": "I’m not sure about the animation style, can we discuss options before finalizing?",
+   "card": "animation style|discuss options|finalizing",
+   "harmless": "I’m uncertain about the animation style; can we discuss options before finalizing?",
+   "changed": "I’m uncertain about the animation style; we must finalize without discussion."
+  },
+  {
+   "id": 205,
+   "message": "Website ke liye SEO optimization bhi chahiye, lekin main sirf basic on‑page kar sakta hoon.",
+   "card": "SEO optimization|basic on‑page",
+   "harmless": "I also need SEO optimization for the website, but I can only do basic on‑page work myself.",
+   "changed": "I also need SEO optimization for the website, and I will handle all advanced SEO myself."
+  },
+  {
+   "id": 206,
+   "message": "Mujhe 2 minute ka explainer video chahiye, script main kal bhej dunga, budget $500.",
+   "card": "explainer video|2 minute|script tomorrow|budget \\$500",
+   "harmless": "I need a 2‑minute explainer video; I’ll send the script tomorrow and the budget is $500.",
+   "changed": "I need a 2‑minute explainer video; I’ll send the script tomorrow and the budget is $700."
+  },
+  {
+   "id": 207,
+   "message": "मैं 30 सितंबर तक वेबसाइट का मोबाइल रेस्पॉन्सिव बनवाना चाहता हूँ, मैं डिज़ाइन फ़ाइलें भेज दूँगा।",
+   "card": "मोबाइल रेस्पॉन्सिव|30 सितंबर|डिज़ाइन फ़ाइलें",
+   "harmless": "मैं 30 सितंबर तक वेबसाइट को मोबाइल रिस्पॉन्सिव बनवाना चाहता हूँ, मैं डिज़ाइन फ़ाइलें भेज दूँगा।",
+   "changed": "मैं 30 अक्टूबर तक वेबसाइट को मोबाइल रिस्पॉन्सिव बनवाना चाहता हूँ, मैं डिज़ाइन फ़ाइलें भेज दूँगा।"
+  },
+  {
+   "id": 208,
+   "message": "We need the brand guidelines PDF by next Monday; I’ll upload it to the shared folder.",
+   "card": "brand guidelines PDF|next Monday|shared folder",
+   "harmless": "We need the brand guidelines PDF by next Monday; I’ll upload it to the shared folder.",
+   "changed": "We need the brand guidelines PDF by next Friday; I’ll upload it to the shared folder."
+  },
+  {
+   "id": 209,
+   "message": "Do you think we can cut the video length to 45 seconds? My budget is tight at $400.",
+   "card": "video length|45 seconds|budget \\$400",
+   "harmless": "Can we reduce the video length to 45 seconds? My budget is tight at $400.",
+   "changed": "Can we reduce the video length to 45 seconds? My budget is generous at $800."
+  },
+  {
+   "id": 210,
+   "message": "मैं वेबसाइट के लिए कॉन्टैक्ट फॉर्म भी चाहता हूँ, मैं फॉर्म फ़ील्ड की लिस्ट दे दूँगा।",
+   "card": "कॉन्टैक्ट फॉर्म|फ़ॉर्म फ़ील्ड लिस्ट",
+   "harmless": "मैं वेबसाइट के लिए कॉन्टैक्ट फॉर्म भी चाहता हूँ, मैं फॉर्म फ़ील्ड की लिस्ट दे दूँगा।",
+   "changed": "मैं वेबसाइट के लिए कॉन्टैक्ट फॉर्म भी नहीं चाहता हूँ, मैं फॉर्म फ़ील्ड की लिस्ट दे दूँगा।"
+  },
+  {
+   "id": 211,
+   "message": "The launch date is set for 1st June; please ensure all deliverables are ready by then.",
+   "card": "launch date|1st June|deliverables",
+   "harmless": "The launch date is set for June 1st; please ensure all deliverables are ready by then.",
+   "changed": "The launch date is set for June 15th; please ensure all deliverables are ready by then."
+  },
+  {
+   "id": 212,
+   "message": "I’ll provide the voice‑over files in MP3 format by Friday, and I expect the final video in 1080p.",
+   "card": "voice‑over files|MP3|Friday|final video 1080p",
+   "harmless": "I’ll supply the voice‑over files in MP3 format by Friday, and I expect the final video in 1080p.",
+   "changed": "I’ll supply the voice‑over files in WAV format by Friday, and I expect the final video in 1080p."
+  }
+ ]
+}

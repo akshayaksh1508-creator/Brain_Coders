@@ -4,6 +4,8 @@ import { expect, test } from "vitest";
 import { type Action, type Board, boardReducer, newBoard, viewBoard } from "../lib/board";
 import { copyText } from "../lib/copy";
 import type { Span } from "../lib/types";
+import blind from "./blind.json";
+import { MESSY, MESSY_PAIRS } from "./messy";
 import { PAIRS } from "./pairs";
 import { REQUESTS } from "./requests";
 import type { Fact, Pair, Request } from "./types";
@@ -18,7 +20,7 @@ function place(text: string, quote: string): Span {
 }
 
 function scoreRequest(request: Request) {
-  const board = viewBoard(newBoard(request.text));
+  const board = viewBoard(newBoard(request.text, request.type));
   const cards = board.cards;
   const touches = (evidence: Span[], [, , quote]: Fact) => evidence.some((span) => span.start < place(request.text, quote).end && span.end > place(request.text, quote).start);
   const matches = (fact: Fact) => cards.filter((view) => touches(view.card.evidence, fact) && fact[1].test(view.title));
@@ -101,7 +103,12 @@ function report(name: string, requests: Request[], pairs: Pair[]) {
 }
 
 test("evaluation", async () => {
-  const parts = [report("Open set", REQUESTS, PAIRS)];
+  const parts = [report("Open set", REQUESTS, PAIRS), report("Messy chats, open set", MESSY, MESSY_PAIRS)];
+  // Written by a model and scored before anyone read it. EVAL_BLIND=full prints the misses as well.
+  const blindRequests = blind.requests.map((entry) => ({ ...entry, facts: entry.facts.map(([where, title, quote]) => [where, new RegExp(title, "i"), quote]) })) as Request[];
+  const blindPairs = blind.pairs.map((entry) => ({ ...entry, card: new RegExp(entry.card, "i") }));
+  const unseen = report("Blind messy chats", blindRequests, blindPairs);
+  parts.push(process.env.EVAL_BLIND === "full" ? unseen : unseen.split("### What went wrong")[0]);
   const extra = process.env.EVAL_HELD_BACK;
   if (extra) {
     const held = (await import(/* @vite-ignore */ pathToFileURL(extra).href)) as { REQUESTS: Request[]; PAIRS: Pair[] };
