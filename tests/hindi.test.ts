@@ -26,6 +26,11 @@ describe("Hinglish and Hindi requests", () => {
     ["हम एक नया लोगो और बैनर चाहते हैं", "confirmed", /logo/i],
     ["Hum online booking nahi chahte hain", "excluded", /booking/i],
     ["Delivery tracking agar budget mein aaye toh", "ask", /tracking/i],
+    ["Modern vibe, lekin koi glitter ya sparkle nahi", "excluded", /glitter/i],
+    ["Kya aap SSL setup bhi karte ho?", "ask", /ssl/i],
+    ["Budget 40k tak, aur deadline 20 Feb", "confirmed", /20 Feb/i],
+    ["पॉप‑अप नहीं चाहिए", "excluded", /pop/i],
+    ["प्रोमो वीडियो चाहिए, संगीत बिना", "excluded", /music/i],
     ["Hosting kahan se?", "ask", /hosting/i],
     ["Budget 15,000 rupaye hai, gallery page chahiye", "confirmed", /gallery/i],
     ["१५ जनवरी तक तैयार चाहिए। गैलरी चाहिए।", "confirmed", /gallery/i],
@@ -44,7 +49,7 @@ describe("Hinglish and Hindi requests", () => {
   });
 
   it("never settles a sentence whose Hindi it did not fully read", () => {
-    for (const text of ["Logo pasand nahi aaya pichhli jagah se.", "Ek choti shop hai Mumbai me electronics ki.", "Client ko purana logo pasand nahi aaya.", "Gallery ka kya karna hai aap batao.", "पुराना लोगो पसंद नहीं आया।", "Payment ka issue ho raha tha purani site me."]) {
+    for (const text of ["Logo pasand nahi aaya pichhli jagah se.", "Ek choti shop hai Mumbai me electronics ki.", "Client ko purana logo pasand nahi aaya.", "Gallery ka kya karna hai aap batao.", "पुराना लोगो पसंद नहीं आया।", "Background music bina lyrics ke.", "Payment ka issue ho raha tha purani site me."]) {
       expect(places(text).filter((place) => !place.startsWith("ask"))).toEqual([]);
       expect(board(text).waiting + board(text).columns.ask.length).toBeGreaterThan(0);
     }

@@ -42,6 +42,8 @@ const SCRIPT: [string, string][] = Object.entries({
   "लॉगो": "logo", "टैग लाइन": "tagline", "स्टोर": "store", "फोन": "phone", "ईमेल": "email", "विवरण": "details", "नाम": "naam", "कैफ़े": "cafe", "नए": "naye", "नये": "naye", "अब": "ab", "हेडलाइन": "headline", "रूपए": "rupees", "रूपये": "rupees", "हफ्ते": "hafte", "हफ्ता": "hafta", "सप्ताह": "hafte", "दिन": "din", "महीने": "mahine",
   "क्या": "kya", "जिसमें": "jisme", "जिसमे": "jisme", "जैसा": "jaisa", "सभी": "all", "सारे": "all", "सारी": "all", "सोच": "soch", "रहा": "raha", "रहे": "rahe", "रही": "rahi", "हूँ": "hu", "हूं": "hu", "हो": "ho", "सकते": "sakte", "सकता": "sakta", "सकती": "sakti", "भेजता": "bhejta", "भेजती": "bhejti", "देता": "deta", "देती": "deti", "करता": "karta", "करती": "karti", "बना": "bana", "लगा": "laga",
   "जल्दी": "jaldi", "कल": "kal", "कहाँ": "kahan", "कहां": "kahan", "अपना": "apna", "अपनी": "apni", "अपने": "apne", "चाहता": "chahta", "चाहती": "chahti", "दोनों": "dono",
+  "मोबाइल": "mobile", "फ्रेंडली": "friendly", "पॉप-अप": "pop-ups", "पॉप‑अप": "pop-ups", "पॉपअप": "pop-ups", "पोर्टफोलियो": "portfolio", "एनीमेशन": "animation", "एनिमेशन": "animation", "फुटेज": "footage", "रॉ": "raw", "एडिट": "edit", "क्लिप्स": "clips", "प्रोमो": "promo", "सेकंड": "second", "मिनट": "minute", "ड्राफ्ट": "draft",
+  "रेस्टोरेंट": "restaurant", "बुटीक": "boutique", "कपडा": "clothes", "कपडे": "clothes", "रु": "rupees", "बिना": "bina", "मॉडर्न": "modern", "सिंपल": "simple", "कैटलॉग": "catalogue", "प्रोडक्ट": "product",
   "रंगों": "colours", "हल्का": "light", "गहरा": "dark", "नीला": "blue", "सफेद": "white", "काला": "black", "लाल": "red", "हरा": "green", "पीला": "yellow",
   "नमस्कार": "namaste", "चाहते": "chahte", "अगर": "agar", "थोड़ा": "thoda", "ज्यादा": "zyada", "कोई": "koi", "वाला": "wala", "वाली": "wali", "डिसमबर": "December", "नवम्बर": "November", "दिसम्बर": "December", "सितम्बर": "September",
   "नमस्ते": "namaste", "धन्यवाद": "thanks", "जी": "ji",
@@ -68,7 +70,7 @@ const WANT_VERB = "(?:bana(?:na|ni|ne)|banwa(?:na|ni|ne)|laga(?:na|ni|ne)|lagwa(
 
 /** Without one of these a sentence is not read as Hindi. "Banana", "mat" and "main" are also English, so they need company. */
 const HINDI = new RegExp(
-  `\\b(?:${CHAHIYE}|${NAHI} ${CHAHIYE}|shaya?d|shyd|baad ${MEIN}|badme|pata ${NAHI}|rehne do|hata do|mat (?:da+l\\w*|laga\\w*|kar\\w*|bana\\w*|rakh\\w*|do|dena)|${WANT_VERB} ${HAI}|${NAHI} (?:${WANT_VERB}|${HAI})|(?:de|bhej|likh|kar|la|bata) ?(?:du+nga|du+ngi|doonga|denge|de?nge|dega|degi|dena|do)|denge|du+nga|du+ngi|doonga|karenge|karunga|karungi|dekhenge|sochenge|batayenge|dekhte ${HAI}|ke liye|ke andar|se pehle|(?:mere|hamare|humare|apne) pa+s|tak|ki (?:zar+o?o?rat|jar+o?o?rat)|lagbhag|kare+b|hazaa?r|rupa(?:ye|ya|iye)|kiya hua|dono|agar|jisme|(?:bhej|de|send kar|share kar|kar|la)(?:ta|ti|te) h(?:u|oo?n|ai|ain)|sak(?:te|ta|ti)|kya aap|${WISH}|kaha+n? se|jaldi)\\b`,
+  `\\b(?:${CHAHIYE}|${NAHI} ${CHAHIYE}|shaya?d|shyd|baad ${MEIN}|badme|pata ${NAHI}|rehne do|hata do|mat (?:da+l\\w*|laga\\w*|kar\\w*|bana\\w*|rakh\\w*|do|dena)|${WANT_VERB} ${HAI}|${NAHI} (?:${WANT_VERB}|${HAI})|(?:de|bhej|likh|kar|la|bata) ?(?:du+nga|du+ngi|doonga|denge|de?nge|dega|degi|dena|do)|denge|du+nga|du+ngi|doonga|karenge|karunga|karungi|dekhenge|sochenge|batayenge|dekhte ${HAI}|ke liye|ke andar|se pehle|(?:mere|hamare|humare|apne) pa+s|tak|ki (?:zar+o?o?rat|jar+o?o?rat)|lagbhag|kare+b|hazaa?r|rupa(?:ye|ya|iye)|kiya hua|dono|agar|jisme|(?:bhej|de|send kar|share kar|kar|la)(?:ta|ti|te) h(?:u|oo?n|ai|ain)|sak(?:te|ta|ti)|kya aap|${WISH}|kaha+n? se|jaldi|koi|bina|zaroori ${HAI}|pasand ${HAI})\\b`,
   "i",
 );
 
@@ -78,7 +80,7 @@ const DOUBT = new RegExp(
 );
 const LATER = new RegExp(`\\b(?:(?:abhi ${NAHI}[, ]*)?(?:(?:thoda |thode )?baad ${MEIN}|badme|baadme|aage chal ?ke|next phase ${MEIN})|abhi (?:ke liye )?${NAHI}(?! ${CHAHIYE}))\\b`, "i");
 const REFUSED = new RegExp(
-  `\\b(?:(?:ki|ka|ke)? ?(?:(?:koi )?(?:zar+o?o?rat|jar+o?o?rat|need)) ${NAHI}(?: ${HAI})?|(?:bilkul )?${NAHI} (?:hi )?(?:${CHAHIYE}|(?:${WANT_VERB} )?${WISH}|${WANT_VERB}|rakhenge|lagayenge|banayenge)(?: ${HAI})?|mat (?:da+l\\w*|laga\\w*|kar\\w*|bana\\w*|rakh\\w*|do|dena)|rehne do|hata (?:do|dena)|ke bina|cancel (?:kar )?do)\\b`,
+  `\\b(?:(?:ki|ka|ke)? ?(?:(?:koi )?(?:zar+o?o?rat|jar+o?o?rat|need)) ${NAHI}(?: ${HAI})?|(?:bilkul )?${NAHI} (?:hi )?(?:${CHAHIYE}|(?:${WANT_VERB} )?${WISH}|${WANT_VERB}|rakhenge|lagayenge|banayenge)(?: ${HAI})?|mat (?:da+l\\w*|laga\\w*|kar\\w*|bana\\w*|rakh\\w*|do|dena)|rehne do|hata (?:do|dena)|ke bina|bina(?=\\s*$)|cancel (?:kar )?do)\\b`,
   "i",
 );
 const THEY_GIVE = new RegExp(
@@ -88,7 +90,7 @@ const THEY_GIVE = new RegExp(
 const THEY_HAVE = new RegExp(`\\b(?:(?:already |pehle se )?(?:(?:${HAI}) )?(?:mere|hamare|humare|apne) pa+s(?: (?:already |pehle se )?${HAI})?|(?:already|pehle se) (?:ready |bana hua |liya hua )?${HAI}|(?:ready|taiyar|kharida hua|liya hua|bana hua) ${HAI})\\b`, "i");
 const YOU_DO = /\b(?:aap|aapko|tum|tumhe) (?=.*\b(?:likh\w*|kar\w*|bana\w*|dena|lena)\b)/i;
 const WANTED = new RegExp(
-  `\\b(?:(?:${WANT_VERB} )?${WISH}|${WANT_VERB} (?:hi )?${CHAHIYE}(?: ${HAI})?|${CHAHIYE}(?: (?:hi|hoga|hogi|${HAI}|the|tha|thi))*|(?:edit |add |include )?${WANT_VERB} (?:hi )?${HAI}|(?:add |include )?(?:kar|bana|laga|daal|dal|rakh|likh) (?:do|dena|dijiye|dijiyega|lena)|mangta ${HAI}|zaroori ${HAI})\\b`,
+  `\\b(?:${WANT_VERB} zaroori ${HAI}|pasand ${HAI}|(?:${WANT_VERB} )?${WISH}|${WANT_VERB} (?:hi )?${CHAHIYE}(?: ${HAI})?|${CHAHIYE}(?: (?:hi|hoga|hogi|${HAI}|the|tha|thi))*|(?:edit |add |include )?${WANT_VERB} (?:hi )?${HAI}|(?:add |include )?(?:kar|bana|laga|daal|dal|rakh|likh) (?:do|dena|dijiye|dijiyega|lena)|mangta ${HAI}|zaroori ${HAI})\\b`,
   "i",
 );
 
@@ -108,8 +110,8 @@ const NOUNS: [RegExp, string][] = [
   [/\bhamar[aie]\b|\bhumar[aie]\b/gi, "our"], [/\bmer[aie]\b/gi, "my"], [/\bapn[aie]\b/gi, "our"], [/\bnay[aie]\b/gi, "new"], [/\bpuran[aie]\b/gi, "old"], [/\bchhot[aie]\b|\bchot[aie]\b/gi, "small"],
   [/\bek\b/gi, "a"], [/\bsirf\b|\bkewal\b|\bbas\b/gi, "just"], [/\bdukaa?n\b/gi, "shop"], [/\bmithai\b/gi, "sweet"], [/\bshaadi\b|\bshadi\b/gi, "wedding"], [/\bgaa?n[ea]\b/gi, "songs"], [/\brang\b/gi, "colours"], [/\btasve+r(?:e+n)?\b/gi, "photos"], [/\bkhan[ae]\b/gi, "food"], [/\bkapd[aeo]n?\b/gi, "clothes"], [/\bdaam\b/gi, "prices"], [/\bnaksha\b/gi, "map"], [/\bbacch?[oe]n?\b/gi, "children"], [/\blogo?n\b(?= ke liye)/gi, "people"],
 ];
-const FILLER = /^(?:(?:namaste|namaskar|hello|hi|hey|dear|mam|ma'am|bro|ab|kya|bhai|bhaiya|sir|madam|ji|haan|ha|acha|achha|ok|okay|and|aur|also|bhi|toh?|hi|please|pls|plz|yaar|dekho|matlab|waise|abhi|mujhe|hume|humein|hamein|humko|hamko|hum|hum log|main|mai|mein|usme|usmein|isme|ismein|us par|uspe|ispe|par|pe|lekin|but|phir|fir|jaise|pakka|zaroor|definitely)[\s,]+)+/i;
-const TAIL = /[\s,:-]*\b(?:bhi|toh?|hi|hai+n?|h|ko|mein|par|pe|pakka|zaroor|please|pls|plz|ji|bhai|sir|yaar|na|haan|jaroor|definitely|zaroori|wala|wali|wale|ek|aur|and|dono|hum|main|mai|humlog|hum log|khud|abhi|already)[\s,.]*$/i;
+const FILLER = /^(?:(?:namaste|namaskar|hello|hi|hey|dear|mam|ma'am|bro|ab|kya|koi|kal|aaj raat|aaj|bhai|bhaiya|sir|madam|ji|haan|ha|acha|achha|ok|okay|and|aur|also|bhi|toh?|hi|please|pls|plz|yaar|dekho|matlab|waise|abhi|mujhe|hume|humein|hamein|humko|hamko|hum|hum log|main|mai|mein|usme|usmein|isme|ismein|us par|uspe|ispe|par|pe|lekin|but|phir|fir|jaise|pakka|zaroor|definitely)[\s,]+)+/i;
+const TAIL = /[\s,:-]*\b(?:bhi|toh?|hi|hai+n?|h|ko|mein|par|pe|pakka|zaroor|please|pls|plz|ji|bhai|sir|yaar|na|haan|jaroor|definitely|zaroori|wala|wali|wale|ek|aur|and|dono|hum|main|mai|humlog|hum log|khud|abhi|already|kal|aaj raat|aaj)[\s,.]*$/i;
 
 function noun(words: string): string {
   // Words after the verb say who or what it is for: "logo chahiye hamare cafe ke liye".
@@ -174,6 +176,17 @@ function translate(said: string, at: number): Part[] | null {
     }
   }
 
+  // "Kya aap SSL setup bhi karte ho?" may be a wish or plain curiosity, so it becomes a question.
+  const offer = /^\s*kya aap (.+?) (?:bhi )?(?:recommend |provide )?(?:karte|karti|dete|deti|banate|banati) (?:ho|hai+n?)\s*$/i.exec(rest);
+  if (offer && !new RegExp(`\\b${NAHI}\\b`, "i").test(rest)) {
+    const words = noun(offer[1]);
+    return words ? [part(`Maybe we need ${words}`, 0, said.trimEnd().length)] : null;
+  }
+
+  // "Koi glitter ya sparkle nahi."
+  const none = new RegExp(`^(\\s*)koi (.+?) ${NAHI}\\s*$`, "i").exec(rest);
+  if (none) return [...opening, part(`No ${noun(none[2])}`, none[1].length, said.trimEnd().length)];
+
   // "Kya aap 15 Nov tak bana sakte ho" asks whether a date is possible. It doesn't fix one.
   if (/\b(?:sak(?:te|ta|ti)|kya (?:aap|possible))\b/i.test(rest)) {
     if (!due) return null;
@@ -230,14 +243,18 @@ export const stillHindi = (said: string) => {
 };
 const hindiLeft = (text: string) =>
   /[\u0900-\u097F]/.test(text) ||
-  new RegExp(`\\b(?:hai+n?|hu|hoon|nahi+n?|nahin|nhi|kya|aap|jisme|jismein|aaya|aaye|gaya|gayi|raha|rahe|rahi|kiya|kar(?:na|ne|ke|ta|ti|te|o)|hoga|hogi|chahiye|chahie|denge|dunga|dungi|karenge|sakte|sakta|sakti|kuch|bahut|aur|lekin|kyunki|wala|wali|wale|humein|mujhe|hamara|hamari|hamare|humara|humari|mera|meri|apna|apni)\\b`, "i").test(text) ||
+  new RegExp(`\\b(?:hai+n?|hu|hoon|nahi+n?|nahin|nhi|kya|aap|jisme|jismein|aaya|aaye|gaya|gayi|raha|rahe|rahi|kiya|kar(?:na|ne|ke|ta|ti|te|o)|hoga|hogi|chahiye|chahie|denge|dunga|dungi|karenge|sakte|sakta|sakti|kuch|bahut|bina|koi|pasand|zaroori|jaldi|aur|lekin|kyunki|wala|wali|wale|humein|mujhe|hamara|hamari|hamare|humara|humari|mera|meri|apna|apni)\\b`, "i").test(text) ||
   /\b\w+ (?:ka|ki|ke|ko|mein) \w+/i.test(text);
 
 /** "Main Savita hu": who is writing. */
 const WHO = /^\s*(?:namaste[\s,]+)?(?:main|mai|mera naam)\b.*\b(?:hu+n?|hoo?n|hai)(?: .* se)?\s*$/i;
 
 /** A comma or "aur" splits a sentence only when both sides carry their own Hindi verb. */
-const JOIN = /\s*(?:,(?!\d)|;)\s*|\s+(?:aur|lekin|par|magar|but|and)\s+/gi;
+/** What these say never belongs to the words before them: "Modern look, lekin koi glitter nahi", "…, deadline 5 March". */
+const OWN = new RegExp(`^\\s*(?:koi\\b.+\\b${NAHI}\\s*$|deadline\\b|budget\\b)`, "i");
+/** "Design modern ho, graphics nahi chahiye" refuses only the graphics. */
+const COMPLETE = /\b(?:ho|hai|hain|hona)\s*$/i;
+const JOIN = /\s*(?:,(?!\d)|;)\s*(?:(?:aur|lekin|par|magar|but|and)\s+)?|\s+(?:aur|lekin|par|magar|but|and)\s+/gi;
 const VERB = new RegExp(`${WANTED.source}|${REFUSED.source}|${THEY_GIVE.source}|${THEY_HAVE.source}|${DOUBT.source}|${LATER.source}|${DUE.source}|\\bsak(?:te|ta|ti)\\b|${BUDGET_LINE.source}`, "i");
 
 /** Every sentence of a line that reads as Hindi, with its English and where each piece came from. */
@@ -249,7 +266,9 @@ export function hindiIn(line: string, offset: number): Rewrite[] {
     const pieces: [number, number][] = [];
     let from = 0;
     for (const join of text.matchAll(JOIN)) {
-      if ((!VERB.test(text.slice(from, join.index)) && !WHO.test(text.slice(from, join.index))) || !VERB.test(text.slice(join.index + join[0].length))) continue;
+      const next = text.slice(join.index + join[0].length);
+      const apart = OWN.test(next.split(",")[0]) || (COMPLETE.test(text.slice(from, join.index)) && REFUSED.test(next));
+      if (!apart && ((!VERB.test(text.slice(from, join.index)) && !WHO.test(text.slice(from, join.index))) || !VERB.test(next))) continue;
       pieces.push([from, join.index]);
       const gap = offset + sentence.index + join.index;
       found.push({ start: gap, end: gap + join[0].length, parts: [{ text: ". ", start: gap, end: gap + join[0].length }] });
