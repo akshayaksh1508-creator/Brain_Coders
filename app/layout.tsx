@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/public-sans/wght.css";
 import "./globals.css";
+import "./printer.css";
+import "./threads.css";
 
 export const metadata: Metadata = {
   title: "BriefReady",

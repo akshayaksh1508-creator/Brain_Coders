@@ -429,67 +429,6 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .cards, .empty { align-self: start; }
   .column h2 .dot { margin-top: 6px; }
 }
-/* A newly sorted message: the cards drop onto a tilted board, then the board lies flat. */
-@media (prefers-reduced-motion: no-preference) {
-  .board-dropping [data-drop] { animation: fall var(--fall-duration) var(--fall-at) both; }
-}
-@media (prefers-reduced-motion: no-preference) and (min-width: 900px) {
-  .board-dropping { overflow: hidden; perspective: 1500px; }
-  .board-dropping .columns {
-    --settle: var(--level-duration) cubic-bezier(0.65, 0, 0.2, 1) var(--level-at);
-    --edge-fade: clear 240ms linear calc(var(--level-at) + var(--level-duration) - 240ms) forwards;
-    position: relative;
-    transform-origin: 50% var(--middle);
-    animation: level var(--settle) both;
-  }
-  .board-dropping :is(.columns, .column, .cards, .card) { transform-style: preserve-3d; }
-  .slab { position: absolute; inset: -18px; border-radius: 26px; background: #d3cac1; animation: var(--edge-fade); }
-  .slab:nth-child(1) { background: var(--bubble); transform: translateZ(-2px); }
-  .slab:nth-child(2) { transform: translateZ(-6px); }
-  .slab:nth-child(3) { transform: translateZ(-10px); }
-  .slab:nth-child(4) { transform: translateZ(-14px); }
-  .slab:nth-child(5) { transform: translateZ(-18px); }
-  .board-dropping [data-drop] { position: relative; animation: fall var(--fall-duration) var(--fall-at) both, rest var(--settle) forwards; }
-  .board-dropping [data-drop]::before, .board-dropping [data-drop]::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; }
-  .board-dropping [data-drop]::before { background: var(--edge); transform: translateZ(-7px); animation: var(--edge-fade); }
-  .board-dropping [data-drop]::after { background: var(--ink); animation: shadow var(--fall-duration) var(--fall-at) both, clear 460ms linear var(--level-at) forwards; }
-  .column-confirmed { --edge: var(--col-confirmed); }
-  .column-provides { --edge: var(--col-provides); }
-  .column-ask { --edge: var(--col-ask); }
-  .column-excluded { --edge: var(--col-excluded); }
-  @keyframes level { from { transform: translateY(var(--shift)) scale(var(--fit)) rotateX(50deg) rotateZ(-24deg); } to { transform: none; } }
-  /* Fading a card would flatten it, and hiding it would hide its words from a screen reader, so it waits above the screen. */
-  @keyframes fall {
-    0% { transform: translateZ(1400px); animation-timing-function: cubic-bezier(0.4, 0.1, 0.8, 0.7); }
-    72% { transform: translateZ(9px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
-    85% { transform: translateZ(28px); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
-    100% { transform: translateZ(9px); }
-  }
-  /* The shadow stays on the board while its card is in the air. */
-  @keyframes shadow {
-    0% { opacity: 0; transform: translateZ(-1399px); animation-timing-function: cubic-bezier(0.4, 0.1, 0.8, 0.7); }
-    40% { opacity: 0; }
-    72% { opacity: 0.16; transform: translateZ(-8px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
-    85% { transform: translateZ(-27px); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
-    100% { opacity: 0.16; transform: translateZ(-8px); }
-  }
-  @keyframes rest { from { transform: translateZ(9px); } to { transform: none; } }
-  @keyframes clear { to { opacity: 0; } }
-}
-/* One column has no board to tilt, so the cards on screen fall straight onto the page. */
-@media (prefers-reduced-motion: no-preference) and (max-width: 899px) {
-  .board-dropping { overflow: clip; }
-  .board-dropping .columns { perspective: 900px; perspective-origin: 50% var(--eye); }
-  .board-dropping :is(.column, .cards) { transform-style: preserve-3d; }
-  @keyframes fall {
-    0% { opacity: 0; transform: translate3d(0, -140px, 380px) rotateX(42deg); animation-timing-function: cubic-bezier(0.4, 0.1, 0.8, 0.7); }
-    25% { opacity: 1; }
-    72% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
-    85% { transform: translate3d(0, -4px, 16px) rotateX(3deg); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
-    100% { opacity: 1; transform: none; }
-  }
-}
-
 /* Source panel and board reading order */
 .source-toggle { padding: 0; width: 40px; border-radius: 10px; color: var(--muted); }
 .source-toggle[aria-expanded="false"] { background: var(--soft); color: var(--brand-ink); }

@@ -1,0 +1,50 @@
+/* The thread takes its ink from the same palette as the underline and column. */
+.thread-confirmed, .column-confirmed, .went-confirmed { --thread: var(--col-confirmed); }
+.thread-provides, .column-provides, .went-provides { --thread: var(--col-provides); }
+.thread-ask, .column-ask, .went-ask { --thread: var(--col-ask); }
+.thread-excluded, .column-excluded, .went-excluded { --thread: var(--col-excluded); }
+
+.bubble [data-source] {
+  cursor: pointer;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.bubble [data-active] {
+  background: color-mix(in srgb, var(--thread) 16%, transparent);
+  text-decoration-thickness: 3px;
+}
+.threads {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  fill: none;
+  stroke-linecap: round;
+}
+.thread-edge { stroke: rgb(255 255 255 / 85%); stroke-width: 4.5; }
+.thread-ink { stroke: var(--thread); stroke-width: 2; }
+.threads circle { fill: var(--thread); stroke: white; stroke-width: 1.5; }
+
+@media screen and (min-width: 900px) {
+  .threads:has(path) ~ .board .card:not([data-traced], :focus-within, :hover) { opacity: .34; }
+  .threads ~ .board .cards > .card[data-traced] {
+    border-color: var(--thread);
+    box-shadow: 0 0 0 .5px var(--thread), 0 12px 24px -10px rgb(55 42 25 / 23%);
+    transform-origin: left center;
+  }
+}
+@media screen and (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .threads path { stroke-dasharray: 1; animation: trace-ink 360ms cubic-bezier(.32,.05,.18,1) both; }
+  .threads circle { animation: trace-dot 180ms ease-out 240ms both; }
+  .bubble [data-source] { transition: background-color 140ms; }
+  .board:not(.board-dropping) .cards > .card {
+    transition: opacity 175ms ease, border-color 140ms, background-color 150ms, box-shadow 200ms, scale 210ms, translate 160ms;
+  }
+  .threads ~ .board .cards > .card[data-traced] { scale: 1.016; }
+  @keyframes trace-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes trace-dot { from { opacity: 0; r: 0px; } to { opacity: 1; r: 3.5px; } }
+}
+@media print { .threads { display: none; } }
