@@ -7,6 +7,7 @@ import type { ProjectType } from "@/lib/templates";
 import { BoardScreen } from "./BoardScreen";
 import { KeynoteIntro } from "./KeynoteIntro";
 import { PasteScreen } from "./PasteScreen";
+import { StudioBackdrop } from "./StudioBackdrop";
 
 export function App({ aiReady = false }: { aiReady?: boolean }) {
   const [message, setMessage] = useState("");
@@ -53,7 +54,8 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
   }
 
   return (
-    <div className={`app intro-${introState}`}>
+    <div className={`app app-paste intro-${introState}`}>
+      <StudioBackdrop />
       <KeynoteIntro onRevealStart={() => setIntroState("revealed")} />
       <header className="topbar">
         <span className="logo" aria-hidden="true">B</span>

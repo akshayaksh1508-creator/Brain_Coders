@@ -1,0 +1,264 @@
+/* Full-bleed moving studio backdrop + frosted-glass Paste screen */
+.app-paste {
+  position: relative;
+  isolation: isolate;
+  background: #e9e2d8;
+}
+
+.studio-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #e9e2d8;
+}
+
+.studio-layer {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  object-position: 62% 58%;
+  transform-origin: 62% 58%;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Seamless 24s crossfade cycle: Pottery studio -> Creative desk -> Pottery studio */
+.studio-pottery {
+  opacity: 1;
+  animation: studio-drift-pottery 24s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.studio-agency {
+  opacity: 0;
+  animation: studio-drift-agency 24s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+@keyframes studio-drift-pottery {
+  0% {
+    opacity: 1;
+    transform: translate3d(0.6%, 0.4%, 0) scale(1.01);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(-1.4%, -0.7%, 0) scale(1.09);
+  }
+  52% {
+    opacity: 0;
+    transform: translate3d(-1.7%, -0.9%, 0) scale(1.105);
+  }
+  88% {
+    opacity: 0;
+    transform: translate3d(0.9%, 0.6%, 0) scale(1.02);
+  }
+  98%, 100% {
+    opacity: 1;
+    transform: translate3d(0.6%, 0.4%, 0) scale(1.01);
+  }
+}
+
+@keyframes studio-drift-agency {
+  0%, 40% {
+    opacity: 0;
+    transform: translate3d(-1.2%, 0.6%, 0) scale(1.09);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(-0.8%, 0.3%, 0) scale(1.075);
+  }
+  90% {
+    opacity: 1;
+    transform: translate3d(0.9%, -0.6%, 0) scale(1.015);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(1.2%, -0.8%, 0) scale(1.01);
+  }
+}
+
+/* Soft diagonal afternoon sunlight sweep drifting smoothly across the glass */
+.studio-sun-sweep {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(
+    122deg,
+    transparent 34%,
+    rgba(255, 248, 228, 0.22) 48%,
+    rgba(255, 218, 174, 0.1) 56%,
+    transparent 70%
+  );
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+  animation: studio-sun 16s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+@keyframes studio-sun {
+  from {
+    opacity: 0.42;
+    transform: translate3d(-20%, 0, 0);
+  }
+  to {
+    opacity: 0.78;
+    transform: translate3d(20%, 0, 0);
+  }
+}
+
+.studio-motes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Foreground frosted-glass UI layers above the backdrop */
+.app-paste .topbar,
+.app-paste .paste {
+  position: relative;
+  z-index: 2;
+}
+
+.app-paste .topbar {
+  background: rgba(255, 255, 255, 0.46);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(26, 21, 18, 0.08);
+}
+
+.app-paste .divider {
+  background: rgba(26, 21, 18, 0.14);
+}
+
+.app-paste .logo {
+  box-shadow: 0 4px 12px rgba(251, 124, 28, 0.26);
+}
+
+.app-paste .paste {
+  background: transparent;
+}
+
+.app-paste .paste-form {
+  background: rgba(255, 255, 255, 0.46);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-right: 1px solid rgba(26, 21, 18, 0.07);
+}
+
+.app-paste .paste-form h1 {
+  text-shadow: 0 1px 16px rgba(255, 255, 255, 0.5);
+}
+
+.app-paste .lede,
+.app-paste .paste-hint {
+  color: #2f2822;
+}
+
+.app-paste .template-picks .outline {
+  background: rgba(255, 255, 255, 0.54);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-color: rgba(26, 21, 18, 0.16);
+}
+
+.app-paste .template-picks .outline:hover:enabled {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.app-paste .template-picks .primary {
+  box-shadow: 0 4px 14px rgba(251, 124, 28, 0.28);
+}
+
+.app-paste .paste-form textarea {
+  background: rgba(255, 255, 255, 0.66);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: rgba(87, 78, 71, 0.72);
+  box-shadow: 0 8px 24px rgba(26, 21, 18, 0.05);
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.app-paste .paste-form textarea:focus {
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 10px 28px rgba(251, 124, 28, 0.14);
+}
+
+.app-paste .paste-sort {
+  box-shadow: 0 10px 24px rgba(251, 124, 28, 0.28);
+}
+
+/* Right stage panel stays crystal-clear over the sunlit moving studio backdrop */
+.app-paste .example {
+  background: transparent;
+}
+
+.app-paste .example-head {
+  color: #2c251f;
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.78);
+}
+
+.app-paste .example-picks button {
+  color: #1f1914;
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.78);
+}
+
+.app-paste .art-before,
+.app-paste .art-after {
+  text-shadow: 0 2px 18px rgba(255, 250, 242, 0.76);
+}
+
+.app-paste .art-verdict {
+  text-shadow: 0 1px 14px rgba(255, 250, 242, 0.92);
+}
+
+.app-paste .art-foot {
+  color: #221c17;
+  font-weight: 600;
+  text-shadow: 0 1px 12px rgba(255, 250, 242, 0.88);
+}
+
+.app-paste .art-foot .button.outline {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: rgba(26, 21, 18, 0.14);
+  box-shadow: 0 6px 18px rgba(26, 21, 18, 0.1);
+}
+
+.app-paste .art-foot .button.outline:hover:enabled {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.app-paste .example-own {
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.82);
+}
+
+@media (max-width: 899px) {
+  .app-paste .paste-form {
+    background: rgba(255, 255, 255, 0.68);
+    border-right: 0;
+    border-bottom: 1px solid rgba(26, 21, 18, 0.08);
+  }
+  .app-paste .example {
+    background: rgba(241, 237, 231, 0.2);
+  }
+  .app-paste .example-picks button[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.76);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-pottery {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .studio-agency,
+  .studio-sun-sweep,
+  .studio-motes {
+    display: none;
+  }
+}
