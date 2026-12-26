@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { sampleLine, type Sample } from "@/lib/samples";
 
 const LAYERS = 14;
@@ -48,7 +48,6 @@ export function ExampleArt({ sample, busy, picked }: Props) {
   const [spoken, setSpoken] = useState("");
   const stage = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
-  const frame = useRef(0);
   const { before, open, after, trail } = sample.line;
   const words = open.join(" ").replace(/,$/, "");
   const signature = words === "might" && swap === "will";
@@ -141,27 +140,7 @@ export function ExampleArt({ sample, busy, picked }: Props) {
     setOut(false);
   }, [busy, picked]);
 
-  useEffect(
-    () => () => {
-      stop();
-      cancelAnimationFrame(frame.current);
-    },
-    [],
-  );
-
-  const tilt = (x: number, y: number) => {
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      stage.current?.style.setProperty("--tilt-x", x.toFixed(3));
-      stage.current?.style.setProperty("--tilt-y", y.toFixed(3));
-    });
-  };
-
-  const follow = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse" || prefers("(prefers-reduced-motion: reduce)")) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    tilt((event.clientX - box.left) / box.width - 0.5, (event.clientY - box.top) / box.height - 0.5);
-  };
+  useEffect(() => () => stop(), []);
 
   const toggle = () => {
     // Manual input owns the scene, even before the visibility observer fires.
@@ -211,8 +190,6 @@ export function ExampleArt({ sample, busy, picked }: Props) {
         className={`art${signature ? " art-signature" : ""}${swap ? " art-flip" : ""}${out ? (swap ? " art-flipped" : " art-out") : ""}${picked ? " art-settle" : entrance ? ` art-${entrance}` : ""}`}
         style={sizes}
         aria-hidden="true"
-        onPointerMove={follow}
-        onPointerLeave={() => tilt(0, 0)}
       >
         <div className="art-text">
           {before && <p className="art-before">{before}</p>}

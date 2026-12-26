@@ -5,7 +5,6 @@ import "./printer.css";
 import "./threads.css";
 import "./features.css";
 import "./intro.css";
-import "./glass.css";
 
 export const metadata: Metadata = {
   title: "BriefReady",
