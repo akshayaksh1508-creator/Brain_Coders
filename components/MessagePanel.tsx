@@ -1,6 +1,6 @@
 "use client";
 
-import type { Dispatch } from "react";
+import { useEffect, useState, type Dispatch } from "react";
 import type { AiDoubt, AiState } from "@/lib/ai";
 import type { Action, BoardView, CardView, SentenceView } from "@/lib/board";
 import { trace, type Piece } from "@/lib/trace";
@@ -33,6 +33,8 @@ interface Props {
   preview: (link: SourceLink | null) => void;
   pin: (link: SourceLink) => void;
   ai: AiState["state"];
+  retryAt?: number;
+  onRetryAi?: () => void;
   hints: AiDoubt[];
   onIgnore: (id: string) => void;
 }
@@ -85,7 +87,23 @@ function Original({ board, message, marks, cue, active, preview, pin }: Omit<Pro
   );
 }
 
-export function MessageList({ board, message, marks, cue, dispatch, onPick, picked, active, preview, pin, ai, hints, onIgnore }: Props) {
+function RetryReview({ retryAt, retry }: { retryAt?: number; retry: () => void }) {
+  const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil(((retryAt ?? 0) - Date.now()) / 1000)));
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = setInterval(() => {
+      const seconds = Math.ceil((retryAt - Date.now()) / 1000);
+      setRemaining(Math.max(0, seconds));
+      if (seconds <= 0) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [retryAt]);
+  return <button type="button" className="button soft small" disabled={remaining > 0} onClick={retry}>
+    {remaining > 0 ? "Retry AI in " + remaining + "s" : "Retry AI review"}
+  </button>;
+}
+
+export function MessageList({ board, message, marks, cue, dispatch, onPick, picked, active, preview, pin, ai, hints, onIgnore, retryAt, onRetryAi }: Props) {
   const noticed = board.cards.filter((view) => view.card.origin === "ai").length;
   const place = names(board);
   const sorted = board.sentences.filter((view) => view.cards.length > 0);
@@ -98,10 +116,12 @@ export function MessageList({ board, message, marks, cue, dispatch, onPick, pick
       {ai !== "off" && (
         <p className="ai-status" role="status">
           {ai === "reading" && "AI is reading a copy with contact details hidden…"}
+          {ai === "limited" && "AI is at its request limit. Your board still works."}
           {ai === "failed" && "AI didn’t answer this time. The board uses our own rules, as usual."}
           {ai === "done" && (noticed ? `AI added ${noticed} ${noticed === 1 ? "question" : "questions"} to the board. It can’t confirm anything.` : hints.length ? "AI would check something before you quote." : "AI has nothing more to add.")}
         </p>
       )}
+      {onRetryAi && (ai === "failed" || ai === "limited") && <RetryReview retry={onRetryAi} retryAt={retryAt} />}
       {hints.map((hint) => (
         <section key={hint.id} className="ai-hint" aria-label="AI suggestion">
           <p className="ai-title">AI would check this first</p>
