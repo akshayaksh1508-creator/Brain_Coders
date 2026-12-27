@@ -17,7 +17,7 @@ async function sort(page: Page, message: string) {
 async function edit(page: Page, title: string, text: string) {
   await page.getByRole("button", { name: `Edit ${title}` }).click();
   await page.getByLabel("Edit this card").fill(text);
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
 }
 
 async function copy(page: Page, kind: string) {
@@ -74,13 +74,13 @@ test("a chat with emoji is quoted as typed and says what is left over", async ({
   await expect(card(page, "Blog page")).toContainText("then wrote “that can wait tho”");
   expect(await copy(page, "Checklist")).toBe("[Confirmed] Menu page\n[Confirmed] Gallery page");
   expect(await copy(page, "Brief")).toContain("[Confirmed exclusion] No online payments. Priya wrote “❌ online payments”");
-  if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "Review", exact: true }).click();
   await expect(page.getByText("Only part of this is on a card. Check the rest yourself.")).toBeVisible();
 });
 
 test("an unused sentence stays visible and can be added", async ({ page }) => {
   await sort(page, KILN);
-  if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "Review", exact: true }).click();
   await expect(page.getByText("Not used yet. It’s background, not a task.")).toBeVisible();
   await page.getByRole("button", { name: "Add as context" }).click();
   await expect(page.getByText("Kiln is a new pottery studio.").first()).toBeVisible();
@@ -110,7 +110,7 @@ test("columns line up and short cards stay short", async ({ page }) => {
 
 test("the folded list shows where each sentence went", async ({ page }) => {
   await sort(page, KILN);
-  if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "Review", exact: true }).click();
   const row = page.getByRole("button", { name: /We need a class timetable and a gallery.*Confirmed: Class timetable page, Gallery page/ });
   await expect(row).toBeHidden();
   await page.getByText("Where each sentence went").click();
@@ -139,10 +139,10 @@ test("showing a tentative card draws a line under its exact word, and leaves the
 
 test("picking a sentence draws the line only inside that sentence", async ({ page }) => {
   await sort(page, KILN);
-  if (isPhone(page)) await page.getByRole("button", { name: "Review" }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "Review", exact: true }).click();
   await page.getByText("Where each sentence went").click();
   await page.locator("button.place").filter({ hasText: "“We might take deposits later.”" }).click();
-  if (isPhone(page)) await page.getByRole("button", { name: "View" }).or(page.getByRole("button", { name: "Review" })).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "View", exact: true }).or(page.getByRole("button", { name: "Review", exact: true })).click();
   const cue = page.locator(".bubble:visible .cue");
   await expect(cue).toHaveText("might");
   await expect(cue.locator("xpath=ancestor::mark[1]")).toContainText("might take deposits");
@@ -229,9 +229,10 @@ test("the whole path works from the keyboard", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Copy", exact: true })).toBeFocused();
 });
 
-test("nothing is sent anywhere and nothing scrolls sideways", async ({ page }) => {
+test("nothing is sent anywhere and nothing scrolls sideways", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
   const outside: string[] = [];
-  page.on("request", (request) => !request.url().startsWith("http://localhost:3100") && outside.push(request.url()));
+  page.on("request", (request) => new URL(request.url()).origin !== origin && outside.push(request.url()));
   page.on("request", (request) => request.method() !== "GET" && outside.push(request.url()));
   const widths = isPhone(page) ? [320, 375, 430, 768] : [900, 1024, 1240, 1366, 1440, 1920];
   await sort(page, `${KILN} We need ${"averyveryverylongpagename".repeat(5)} page.`);
