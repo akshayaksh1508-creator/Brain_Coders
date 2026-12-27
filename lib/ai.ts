@@ -31,7 +31,7 @@ export interface AiMissed {
   question: string;
 }
 
-export type AiState = { state: "off" } | { state: "reading" } | { state: "failed" } | { state: "done"; points: AiPoint[] };
+export type AiState = { state: "off" } | { state: "reading" } | { state: "failed" } | { state: "limited"; retryAt: number } | { state: "done"; points: AiPoint[] };
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -69,11 +69,16 @@ const MOST = 5;
  */
 export function missedBy(points: AiPoint[], board: BoardView): AiMissed[] {
   const found: AiMissed[] = [];
+  const normalized = (q: string) => tidy(q).toLowerCase().replace(/[.!?]+$/, "");
+  const existing = new Set(board.columns.ask.map(card => normalized(card.question ?? "")));
   for (const point of points) {
     const question = usableQuestion(point.question);
     const unused = rowFor(point, board)?.unused.filter((entry) => entry.reason !== "courtesy" && entry.reason !== "question") ?? [];
     const entry = unused.find((item) => same(point.quote, item.text)) ?? unused[0];
-    if (!question || !entry || found.length >= MOST || found.some((item) => item.clause.id === entry.clause.id)) continue;
+    if (entry && board.columns.ask.some(c => c.title === "Pages and features") &&
+        /^(?:(?:we|i) )?(?:need|want)(?: a)? (?:web)?site[.! ]*$/i.test(entry.text.trim())) continue;
+    if (!question || existing.has(normalized(question)) || !entry || found.length >= MOST || found.some((item) => item.clause.id === entry.clause.id)) continue;
+    existing.add(normalized(question));
     found.push({ clause: entry.clause, topic: point.topic, why: point.why || "It may need something from you.", question });
   }
   return found;
@@ -92,18 +97,43 @@ export function doubtsAbout(points: AiPoint[], board: BoardView): AiDoubt[] {
   return found;
 }
 
-/** Sends a masked copy. Null means there was no answer, and the board carries on without it. */
-export async function askAi(message: string, projectType: ProjectType, signal: AbortSignal): Promise<AiPoint[] | null> {
-  try {
-    const masked = mask(message);
-    const response = await fetch("/api/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ consent: true, message: masked, projectType }),
-      signal,
-    });
-    return response.ok ? readPoints(await response.json(), masked) : null;
-  } catch {
-    return null;
+/** One retry for transient failures, never earlier than the server permits. */
+export async function askAi(message: string, projectType: ProjectType, signal: AbortSignal): Promise<AiPoint[] | { retryAt: number } | null> {
+  const masked = mask(message);
+  const body = JSON.stringify({ consent: true, message: masked, projectType });
+  for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+    let delay = 750;
+    try {
+      const response = await fetch("/api/ai", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(24_000)]),
+      });
+      if (response.ok) {
+        const points = readPoints(await response.json(), masked);
+        if (points) return points;
+      } else {
+        if (![408, 429, 500, 502, 503, 504].includes(response.status)) return null;
+        const wait = response.headers.get("Retry-After");
+        if (wait) delay = Math.max(delay, /^\d+$/.test(wait) ? Number(wait) * 1000 : Date.parse(wait) - Date.now());
+        if (response.status === 429 && (!wait || attempt || delay > 5000 || !Number.isFinite(delay))) {
+          return { retryAt: Date.now() + (wait && Number.isFinite(delay) ? delay : 60_000) };
+        }
+        if (!Number.isFinite(delay) || delay > 5000) return null;
+      }
+    } catch {
+      if (signal.aborted) return null;
+    }
+    if (attempt === 0 && !signal.aborted) {
+      await new Promise<void>(resolve => {
+        function finish() {
+          clearTimeout(timer);
+          signal.removeEventListener("abort", finish);
+          resolve();
+        }
+        const timer = setTimeout(finish, delay);
+        signal.addEventListener("abort", finish, { once: true });
+      });
+    }
   }
+  return null;
 }

@@ -25,13 +25,14 @@ const SCHEMA = {
 };
 
 /** Tried in this order. Each has its own free allowance. If both fail, the board's own rules carry on alone. */
-export const MODELS = [
-  {
-    id: "openai/gpt-oss-120b",
-    options: { reasoning_effort: "low", include_reasoning: false, response_format: { type: "json_schema", json_schema: { name: "review", strict: true, schema: SCHEMA } } },
+export const MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"].map(id => ({
+  id,
+  options: {
+    reasoning_effort: "low",
+    include_reasoning: false,
+    response_format: { type: "json_schema", json_schema: { name: "review", strict: true, schema: SCHEMA } },
   },
-  { id: "qwen/qwen3.8-27b", options: { reasoning_effort: "none", response_format: { type: "json_object" } } },
-];
+}));
 
 const instructions = (project: string) => `You help a freelancer read a client's request for a ${project} project. Written rules have already read it. Notice what simple rules miss: unusual phrasing, typos, Hindi or Hinglish, and needs implied by a problem the client describes.
 
@@ -43,6 +44,8 @@ Return JSON: {"points":[{"quote","topic","clear","why","question"}]}
 - clear: true only if the client plainly asked for it and left nothing open. Words of doubt in any language, such as "might", "maybe", "shayad" or "sochenge", mean false. A need you inferred is always false. A budget with no currency is false.
 - why: when clear is false, up to 15 plain English words on what is open. Otherwise "".
 - question: when clear is false, one short polite question in English that the client can answer. Otherwise "".
+
+For a recurring customer problem, ask about one practical decision that could address it. For example, silent viewing may warrant captions. Do not duplicate an existing request, ask a generic question about an unspecified project, or suggest something explicitly excluded. For competing requirements quote the ambiguity and ask which version to use.
 
 Skip greetings, contact details and facts that need nothing from the project. Never add a requirement the message does not support. Return an empty list if there is nothing.`;
 
@@ -72,13 +75,14 @@ async function ask(model: (typeof MODELS)[number], message: string, project: str
     }),
   });
   if (response.status === 429) {
-    const wait = Number(response.headers.get("retry-after"));
+    const header = response.headers.get("retry-after");
+    const wait = Number(header) || (Date.parse(header ?? "") - Date.now()) / 1000;
     resting.set(model.id, Date.now() + Math.min(wait > 0 ? wait : 60, 3600) * 1000);
   }
   if (!response.ok) throw new Error(`status ${response.status}`);
   const body = await response.json();
   const points = readPoints(JSON.parse(body.choices[0].message.content), message);
-  if (!points) throw new Error("unusable answer");
+  if (!points || body.choices[0].finish_reason === "length") throw new Error("unusable answer");
   return points;
 }
 
@@ -86,6 +90,7 @@ export interface AiAnswer {
   status: number;
   points: AiPoint[];
   model?: string;
+  retryAfter?: number;
 }
 
 export async function reviewWithAi(input: unknown, visitor: string, key = process.env.GROQ_API_KEY, send: Send = fetch): Promise<AiAnswer> {
@@ -95,7 +100,7 @@ export async function reviewWithAi(input: unknown, visitor: string, key = proces
   const now = Date.now();
   for (const [id, times] of visits) if (now - times[times.length - 1] > 60_000) visits.delete(id);
   const recent = (visits.get(visitor) ?? []).filter((time) => now - time < 60_000);
-  if (recent.length >= PER_MINUTE) return { status: 429, points: [] };
+  if (recent.length >= PER_MINUTE) return { status: 429, points: [], retryAfter: Math.max(1, Math.ceil((recent[0] + 60_000 - now) / 1000)) };
   visits.set(visitor, [...recent, now]);
   const project = PROJECTS.includes(projectType as string) ? (projectType as string) : "website";
   // The browser masks first. This protects anyone who calls the endpoint another way.
@@ -109,5 +114,8 @@ export async function reviewWithAi(input: unknown, visitor: string, key = proces
       console.warn(`AI review: ${model.id} failed, ${error instanceof Error && /^(?:status|unusable)/.test(error.message) ? error.message : error instanceof Error ? error.name : "unknown"}`);
     }
   }
+  const available = Math.min(...MODELS.map(model => resting.get(model.id) ?? 0));
+  const delay = available - Date.now();
+  if (delay > 0) return { status: 429, points: [], retryAfter: Math.ceil(delay / 1000) };
   return { status: 502, points: [] };
 }

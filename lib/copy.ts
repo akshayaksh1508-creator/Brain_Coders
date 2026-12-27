@@ -21,7 +21,7 @@ export function ruledOut(title: string): string {
 function statement(view: CardView, board: BoardView): string {
   const { voice } = board;
   if (view.label === "exclusion" || (view.label === "asking" && view.reading === "exclusion")) return ruledOut(view.title);
-  if (view.label === "confirmed" && view.column === "provides" && /^The /.test(view.title)) return `${voice.subject} provides ${lowerFirst(view.title)}`;
+  if (view.label === "confirmed" && view.column === "provides" && /^(?:The |Photos?$|Images?$|Scripts?$|Footage$|Videos?$|Clips?$|Logo$|Subtitles?$|Captions?$|Translations?$|Text$|Copy$|Music$|Audio$)/.test(view.title)) return `${voice.subject} provides ${lowerFirst(view.title)}`;
   return view.title;
 }
 
