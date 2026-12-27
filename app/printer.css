@@ -193,19 +193,33 @@
   @keyframes fall {
     0% {
       opacity: 0; clip-path: inset(100% 0 0);
-      transform: translate3d(var(--from-x),var(--from-y),0) scale(var(--from-scale));
+      transform: translate3d(var(--from-x),var(--from-y),0) perspective(880px) rotateX(-48deg) rotateY(0deg) rotateZ(0deg) scale(var(--from-scale));
       animation-timing-function: cubic-bezier(.2,.42,.45,1);
     }
     6% { opacity: 1; }
     26% {
-      clip-path: inset(-18px); box-shadow: 0 7px 15px #5d300c26;
-      transform: translate3d(var(--from-x),var(--eject-y),0) scale(var(--from-scale));
-      animation-timing-function: cubic-bezier(.3,.05,.16,1);
+      clip-path: inset(-60px);
+      transform: translate3d(var(--from-x),var(--eject-y),0) perspective(880px) rotateX(-32deg) rotateY(0deg) rotateZ(0deg) scale(var(--from-scale));
+      animation-timing-function: cubic-bezier(.36,.04,.62,.84);
     }
-    55% { rotate: var(--bank); box-shadow: 0 14px 28px #5d300c25; }
-    84% { transform: translate3d(0,4px,0) scale(1.012); rotate: 0deg; animation-timing-function: ease-out; }
-    94% { transform: translate3d(0,-2px,0); }
-    100% { transform: none; }
+    53% {
+      transform: translate3d(calc(var(--from-x) * .32),calc(var(--eject-y) * .32),0)
+        perspective(880px) rotateX(24deg) rotateY(calc(var(--bank) * -2.8)) rotateZ(var(--bank)) scale(.96);
+      box-shadow: 0 2px #eee6dc, 0 5px #d6cbbf, 0 7px #b8a999, 0 22px 26px -6px #572b103f;
+      animation-timing-function: cubic-bezier(.22,.66,.32,1);
+    }
+    84% {
+      transform: translate3d(0,3px,0) perspective(880px) rotateX(-4deg) rotateY(0deg) rotateZ(0deg) scale(1.008);
+      animation-timing-function: ease-out;
+    }
+    94% { transform: translateY(-2px) perspective(880px) rotateX(2deg); }
+    100% { transform: none; clip-path: inset(-60px); }
+  }
+}
+@media screen {
+  .cards > .card:where(:not(.card-lit, .card-editing)) {
+    background-image: linear-gradient(145deg, #ffffff52, transparent 50%, #a66a2609);
+    box-shadow: 0 1px #f6f2ee, 0 2px #e5dfd8, 0 3px #cfc6bd, 0 7px 11px -5px #43271033;
   }
 }
 @media (max-height: 460px) {
