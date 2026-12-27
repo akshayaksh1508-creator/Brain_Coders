@@ -65,3 +65,47 @@ test("the board works and says so when AI does not answer", async ({ page, isMob
   if (isMobile) await page.locator(".message-row").getByRole("button").click();
   await expect(page.getByText("AI didn’t answer this time.")).toBeVisible();
 });
+
+test("a temporary outage recovers without resubmitting the brief", async ({page, isMobile}) => {
+  let attempts = 0;
+  await page.route("**/api/ai", route => ++attempts === 1
+    ? route.fulfill({ status: 502, json: { points: [] } })
+    : route.fulfill({ json: { points: POINTS } }));
+  await page.getByLabel(OPTION).check();
+  await page.getByRole("button", {name:"Sort into a board"}).click();
+  if (isMobile) await page.locator(".message-row").getByRole("button").click();
+  await expect(page.locator(".ai-status:visible")).toContainText("AI added 1 question");
+  expect(attempts).toBe(2);
+});
+
+test("a long rate limit keeps the board usable without rapid retries", async ({page, isMobile}) => {
+  let attempts = 0;
+  await page.route("**/api/ai", route => {
+    attempts++;
+    return route.fulfill({status:429, headers:{"Retry-After":"45"}, json:{points:[]}});
+  });
+  await page.getByLabel(OPTION).check();
+  await page.getByRole("button", {name:"Sort into a board"}).click();
+  await expect(page.locator("#column-confirmed")).toContainText(/contact form/i);
+  if (isMobile) await page.locator(".message-row").getByRole("button").click();
+  await expect(page.locator(".ai-status:visible")).toContainText("request limit");
+  await expect(page.getByRole("button", {name:/Retry AI in/})).toBeDisabled();
+  expect(attempts).toBe(1);
+});
+
+test("retry reviews only the original masked brief and keeps the board", async ({ page, isMobile }) => {
+  const requests: string[] = [];
+  await page.route("**/api/ai", route => {
+    requests.push(route.request().postData() ?? "");
+    return requests.length < 3 ? route.fulfill({status:502,json:{points:[]}}) : route.fulfill({json:{points:POINTS}});
+  });
+  await page.getByLabel(OPTION).check();
+  await page.getByRole("button",{ name:"Sort into a board" }).click();
+  if (isMobile) await page.locator(".message-row").getByRole("button").click();
+  await page.getByRole("button",{name:"Retry AI review"}).click();
+  await expect(page.locator(".ai-status:visible")).toContainText("AI added 1 question");
+  expect(requests).toHaveLength(3);
+  expect(new Set(requests).size).toBe(1);
+  expect(requests[2]).toContain("[phone]");
+  expect(requests[2]).not.toContain("98765");
+});

@@ -37,7 +37,7 @@ const SUPPLY =
   /^(?:(?:and|also|but|then|so) )*(?:(?:i|we|he|she|they|my (?:\w+ ){1,2}?|our (?:\w+ ){1,2}?|[A-Z]\w+ ))\s?(?:'ll|will|can|could|might|may|(?:'re|are|'m|am) (?:going to|happy to)|have to|has to)\s+(?:(?:also|then|be able to|probably|just) )*(?:be )?(send|sending|gather|compile|provide|providing|supply|supplying|give|share|write|handle|take care of|upload|bring|shoot|email|forward|whatsapp|arrange|organi[sz]e|buy|purchase|register|sort out|sort|do|pay for|prepare|collect|pass on|drop off|choose|pick)\s+(?:you |over |across |on )*(.+)$/i;
 const SUPPLIED_BY_US = /^(.+?) (?:will be|is being|are being|is|are) (?:provided|supplied|sent|written|handled|done|taken|made|designed|drawn|prepared) by (?:us|me|our \w+|my \w+)\b/i;
 const MATERIAL =
-  /\b(?:logo|photos?|photographs?|pictures?|pics?|images?|videos?|text|copy|content|wording|domain|hosting|brand(?:ing)?|menu|prices|price list|colou?rs|fonts?|artwork|brochures?|descriptions?|testimonials|reviews|bios?|profiles?|icons?|illustrations?|drawings?|captions?|lists?|reports?|pdfs?|files?|documents?|leaflets?|flyers?|itinerar(?:y|ies)|catalogues?|details|tips|articles?|recipes?|case stud(?:y|ies)|translations?|spreadsheets?|information|write-?ups?|docs?|slides?|music|audio|recordings?)\b/i;
+  /\b(?:logo|photos?|photographs?|pictures?|pics?|images?|videos?|text|copy|content|wording|domain|hosting|brand(?:ing)?|menu|prices|price list|colou?rs|fonts?|artwork|brochures?|descriptions?|testimonials|reviews|bios?|profiles?|icons?|illustrations?|drawings?|captions?|lists?|reports?|pdfs?|files?|documents?|leaflets?|flyers?|itinerar(?:y|ies)|catalogues?|details|tips|articles?|recipes?|case stud(?:y|ies)|translations?|spreadsheets?|information|write-?ups?|docs?|slides?|music|audio|recordings?|scripts?|footage|clips?|storyboards?|voice[- ]?overs?|narration|subtitles?)\b/i;
 const HELPER =
   "(?:(?:my|our|the) (?:\\w+ )?(?:daughter|son|wife|husband|partner|nephew|niece|brother|sister|cousin|friend|colleague|mother|father|mum|mom|dad|supplier|designer|photographer|writer|copywriter|illustrator|assistant|manager|secretary|director|principal|owner|printer|editor|volunteer|intern|agency)|someone (?:from|on|in|at) (?:our|my|the) \\w+|one of (?:us|our \\w+))";
 const LEAD_IN = "^(?:(?:and|also|but|then|so) )*";
@@ -325,6 +325,7 @@ function itemsFrom(rawObject: string): Items {
   let object = rawObject.trim().replace(/^[\s,;:-]+/, "").replace(LIST_ENDS, "").replace(/^(?:me|us) /i, "").replace(/^with (?=\S)/i, "").replace(/^to (?:have|get|see|add|include|build|create|make|be able to|put(?: in)?) /i, "").replace(/^to /i, "").replace(/^(?:it|this|the (?:site|website)) to /i, "").replace(/^you to (?:build|make|create|add) /i, "").replace(/^(?:includ(?:es?|ing)|contain(?:s|ing)?|featur(?:es?|ing))\s*:?\s+(?=\S)/i, "");
   if (/^(?:nothing|no) (?:else|more)\b/i.test(object)) return { titles: [], style: [] };
   if (EACH_ONE.test(object)) return { titles: [upperFirst(tidy(object))], style: [] };
+  if (/^mobile[- ]friendly$/i.test(object)) return { titles: ["Mobile-friendly layout"], style: [] };
   if (styleOnly(object)) return { titles: [], style: vagueWords(object) };
   const then = lookThen(object);
   if (then) {
@@ -348,7 +349,7 @@ function itemsFrom(rawObject: string): Items {
     const style = vagueWords(site[1]);
     const sized = /\b([a-z0-9]+)[- ]page\b/i.exec(site[1]);
     const kind = tidy(site[1]).replace(VAGUE, " ").replace(/\s+/g, " ").trim();
-    const titles = sized ? [`${upperFirst(sized[1])}-page website`] : FEATURE.test(kind) ? [upperFirst(tidy(kind))] : [];
+    const titles = /\be[-‑ ]?commerce\b/i.test(kind) ? ["E-commerce website"] : sized ? [`${upperFirst(sized[1])}-page website`] : FEATURE.test(kind) ? [upperFirst(tidy(kind))] : [];
     const count = sized ? Number(tokens(sized[1])[0]) : NaN;
     const counted = sized && count > 1 ? { words: sized[1], count, named: 0 } : undefined;
     // "for our cafe" says whose site it is. "for my bakery and cafe" is still one business.
@@ -360,6 +361,8 @@ function itemsFrom(rawObject: string): Items {
     if (loose && !has && styleOnly(loose[1])) return { titles, style: [...style, ...vagueWords(loose[1])], counted };
     const listed = /^\s*:\s*(.+)$/.exec(tail) ?? (loose && partsOnly(loose[1], !/^\s*,/.test(tail)) ? loose : null);
     const spoken = /^\s*in\s+(.+)$/i.exec(tail);
+    if (spoken && /\b(?:bilingual|multilingual)\b/i.test(site[1]) && new RegExp(LANGUAGE, "i").test(spoken[1]))
+      return { titles: ["Website in " + tidy(spoken[1])], style, counted };
     if (spoken && new RegExp(LANGUAGE, "i").test(spoken[1])) return { titles: [...titles, `In ${tidy(spoken[1])}`], style, counted };
     const does = /^\s*(?:where|so that|so|that lets?|to|that)\s+(.+)$/i.exec(tail);
     if (has || listed) {
@@ -467,6 +470,7 @@ function excludedTitles(text: string): string[] | null {
     /^(?:(?:and|but|also|so|definitely|absolutely) )*(?:please )?(?:no|without|skip|avoid|exclude|excluding|leave out|remove|drop|scrap|ditch|get rid of|not)(?: need for)?\s+(?:the |any |a |an )?(.+)$/i.exec(text) ??
     /\b(?:need|want|like) to (?:get rid of|remove|drop|avoid|skip|exclude|leave out|scrap|ditch|stop|lose)\s+(?:the |any |a |an )?(.+)$/i.exec(text) ??
     /\b(?:need|want|have) (?:no|zero)\s+(.+)$/i.exec(text) ??
+    /^(.+?) (?:is|are|will be|must be|should be|to be) (?:explicitly )?(?:excluded|out of scope)(?: from (?:this |the )?(?:project|scope|quote|contract))?[.!]*$/i.exec(text) ??
     /^(.+?) (?:is not|isn't|are not|aren't|not) (?:needed|required|necessary|wanted|included|allowed|permitted)\b/i.exec(text) ??
     /\b(?:don't|do not) (?:need|want) (to .+)$/i.exec(text);
   // "We don't want it to be slow" stays whole.
@@ -622,6 +626,21 @@ class Reader {
 
   /** "Sorry, £3,000" and "no wait, a booking form" replace what was said just before. The client has to say which one counts. */
   private correct(said: string, text: string, evidence: Span[], clause: ReadClause): boolean {
+    // An unqualified correction of one preceding runtime replaces just its number and unit.
+    const revised = /^(?:make it|change (?:it|the duration) to|make that)\s+([1-9]\d*(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?)(?: instead)?[.!]*$/i.exec(said.trim());
+    const last = this.drafts.at(-1);
+    const span = last?.evidence.at(-1);
+    const runtime = /\b\d+(?:\.\d+)?[ -]*(?:seconds?|secs?|minutes?|mins?)\b/gi;
+    if (revised && !/[?]/.test(this.exact(clause)) && last?.deliverable && last.home === "confirmed" && span && this.follows(span, clause)
+        && /\b(?:film|video|reel|trailer|clip|teaser|animation)\b/i.test(last.title)
+        && last.title.match(runtime)?.length === 1 && !/\b(?:or|to|between)\b|\d\s*[-–]\s*\d/i.test(last.title)
+        && this.drafts.filter(d => d.evidence.includes(span)).length === 1) {
+      const unit = /^s/i.test(revised[2]) ? "second" : "minute";
+      last.title = last.title.replace(runtime, revised[1] + " " + unit);
+      last.evidence = [...last.evidence, ...evidence];
+      last.note = "Duration revised by the client";
+      return true;
+    }
     const before = this.message.slice(0, clause.start);
     const lastSaid = (kind: "sum" | "date", topic: Draft["topic"]) => {
       const at = lastFigure(before, kind);
@@ -655,6 +674,10 @@ class Reader {
   }
 
   private sort(text: string, heading: string, evidence: Span[], clause: ReadClause): UnusedReason | void {
+    if (!heading && /^(?:we need )?mobile[- ]friendly[.!]*$/i.test(text)) {
+      this.add({ title: "Mobile-friendly layout", home: "confirmed", reading: "confirmed", evidence, rank: 0 });
+      return;
+    }
     const whole = text;
     const change = CORRECTION.exec(text)?.[0].length ?? 0;
     if (change && change < text.length) {
@@ -679,6 +702,11 @@ class Reader {
     if (afterThanks && SIGNED.test(text)) {
       this.signingOff = true;
       return "courtesy";
+    }
+    // Preserve the destination as local evidence, separate from the quoted work.
+    if (!heading && /^(?:please )?(?:send|route|forward|direct) (?:all )?(?:the )?(?:(?:contact|booking|repair) )?(?:form )?(?:enquiries|inquiries|submissions|messages|leads|requests) to [^\s@]+@[^\s@]+\.[^\s@.]+[.!]*$/i.test(text)) {
+      this.add({ title: "Enquiry destination", topic: "feature", home: "confirmed", reading: "confirmed", deliverable: false, rank: 0, evidence });
+      return;
     }
     if (GREETING_ONLY.test(text) || LETS_TALK.test(text.replace(/[\s.!]+$/, ""))) return "courtesy";
     if ((BUSINESS_AIM.test(text) && !exactDateIn(text)) || HOW_TO_REACH.test(text) || TITLE_ONLY.test(text) || (ABOUT_THEM.test(text) && !FEATURE.test(text))) return "background";
@@ -1106,6 +1134,22 @@ function reconcile(drafts: Draft[]): Draft[] {
   return kept;
 }
 
+/** A supplied logo is evidence of ownership, not a request to design one. */
+function resolveLogoConflict(drafts: Draft[]) {
+  const logo = drafts.filter(d => d.home !== "provides" && /\blogos?\b/i.test(d.title));
+  const retain = logo.filter(d => /\b(?:keep|retain|unchanged|as[- ]is|leave|(?:do not|don't|never) (?:change|redesign|replace|modify)|use (?:our |the )?(?:current|existing))\b/i.test(d.title));
+  const design = logo.filter(d => d.home !== "excluded" && !retain.includes(d) && /^(?:(?:design|redesign|create|make|update|refresh|change|a|the|our|new|brand|company) )*logos?(?: (?:design|redesign|refresh))?$/i.test(d.title));
+  if (!retain.length || !design.length) return;
+  const involved = [...retain, ...design];
+  const first = drafts.find(d => involved.includes(d))!;
+  const evidence = mergeSpans(involved.flatMap(d => d.evidence));
+  for (const d of involved) if (d !== first) drafts.splice(drafts.indexOf(d), 1);
+  Object.assign(first, {
+    title: "Logo direction", topic: "feature", home: "ask", reading: "unclear", rank: RANK.conflict,
+    deliverable: false, evidence, question: "Should I design a new logo or keep your existing logo unchanged?",
+  } satisfies Partial<Draft>);
+}
+
 const missing = (title: string, question: string, rank: number, topic: Draft["topic"]): Draft => ({
   title, question, rank, topic, home: "ask", reading: "missing", evidence: [], deliverable: false,
 });
@@ -1139,9 +1183,9 @@ function gaps(drafts: Draft[], reader: Reader, message: string): Draft[] {
     found.push(missing("Booking", "Should people book on the site, or contact you to arrange it?", RANK.followUp, "feature"));
   if (named(/\b(?:shop|store|cart|sell|order(?:s|ing)?|book(?:ing|ings)?)\b/i) && !mentions(/\bpay|\bdeposit|\bcheckout|\bcash\b|\bupi\b|\bcard\b/i))
     found.push(missing("How people pay", "How should people pay: on the site, in person or another way?", RANK.followUp, "feature"));
-  if (named(/\bmenu\b/i) && !mentions(/\border|\bdeliver|\btakeaway|\bbook|\breserv/i))
+  if (named(/\bmenu\b/i) && !drafts.some(d => d.home === "excluded" && /\b(?:store|shop|cart|checkout|ordering)\b/i.test(d.title)) && !mentions(/\border|\bdeliver|\btakeaway|\bbook|\breserv/i))
     found.push(missing("Online ordering", "Is the menu just for reading, or should people order from it?", RANK.followUp, "feature"));
-  if (named(/\bform\b/i) && !mentions(/@|\binbox\b/i))
+  if (named(/\bform\b/i) && !named(/^Enquiry destination$/i) && !mentions(/\binbox\b|\b(?:form|submissions|enquiries|inquiries|messages) (?:go|sent|delivered) to \S+@/i))
     found.push(missing("Where form messages go", "Where should messages from the form be sent?", RANK.followUp, "feature"));
   if (!has("content")) found.push(missing("Text and photos", "Who will supply the text and photos?", RANK.content, "content"));
 
@@ -1186,6 +1230,7 @@ export function reviewMessage(message: string): Review {
     }
     return hedge;
   };
+  resolveLogoConflict(reader.drafts);
   const settled = reconcile(reader.drafts);
   const cards = [...settled, ...gaps(settled, reader, text)]
     .map((draft, order) => ({ draft, order }))

@@ -1,10 +1,11 @@
+import { capture, readDecision, selections, type Decision, type Item } from "./agreement";
 import { missedBy, type AiPoint } from "./ai";
 import { interpretReply, type Answer } from "./answers";
 import { checkEdit, checkMove, cleanDraft } from "./check";
 import { contextLine, voice, type Voice } from "./client";
 import { LABEL, ruledOut } from "./copy";
 import { QUESTION_LIMIT, reviewMessage } from "./review";
-import { cardsForProject, templateMissingCards, type ProjectType } from "./templates";
+import { projectReview, type ProjectType } from "./templates";
 import { lowerFirst, slice, upperFirst, withoutLabels } from "./text";
 import type { Card, Clause, Column, Finding, Label, Reading, Review, Sentence, UnusedReason } from "./types";
 
@@ -30,6 +31,12 @@ export interface Notice {
 }
 
 export interface VersionSnapshot {
+  key: string;
+  items: Item[];
+  project: string;
+  background: string[];
+  response?: Decision;
+  receivedAt?: string;
   version: number;
   at: string;
   signatures: Record<string, string>;
@@ -37,6 +44,7 @@ export interface VersionSnapshot {
 }
 
 export interface Board {
+  projectId?: string;
   review: Review;
   projectType?: ProjectType;
   client: string | null;
@@ -77,14 +85,18 @@ export type Action =
   | { type: "rename"; name: string }
   | { type: "questionsCopied" }
   | { type: "applyReplies"; updates: { cardId: string; quote: string; column: Column }[] }
-  | { type: "lockVersion"; at?: string }
+  | { type: "lockVersion"; at?: string; key?: string }
+  | { type: "closeProject" }
+  | { type: "openProject"; board: Board }
+  | { type: "saveProject"; id: string }
+  | { type: "importDecision"; raw: string; at: string }
   | { type: "dismiss" }
   | { type: "undoLast" };
 
 export const newBoard = (message: string, projectType: ProjectType = "website"): Board => {
   const review = reviewMessage(message);
   return {
-    review: { ...review, cards: [...cardsForProject(review.cards, projectType), ...templateMissingCards(message, projectType)] },
+    review: projectReview(review, projectType),
     projectType,
     client: review.client,
     person: review.person,
@@ -260,6 +272,8 @@ export function viewBoard(board: Board): BoardView {
 
   const changedSinceSignOff: string[] = [];
   if (board.signedOff) {
+    if (board.signedOff.project !== words.project) changedSinceSignOff.push("project");
+    if (JSON.stringify(board.context)!==JSON.stringify(board.signedOff.background)) changedSinceSignOff.push("background");
     const prev = board.signedOff.signatures;
     const seen = new Set<string>();
     for (const view of cards) {
@@ -283,7 +297,7 @@ export function viewBoard(board: Board): BoardView {
   };
 }
 
-const cardSignature = (view: CardView) => `${view.column}|${view.label}|${view.title}|${view.question ?? ""}`;
+const cardSignature = (view: CardView) => JSON.stringify(capture(view));
 
 const order = (view: CardView) => (view.card.home === "ask" ? view.card.rank : 5);
 const raised = (view: CardView) => view.asked || view.label === "asking" || Boolean(view.card.origin && view.card.origin !== "ai");
@@ -333,6 +347,8 @@ function takeOut(board: Board, id: string, how: "ask" | "idea"): Board {
 }
 
 export function boardReducer(board: Board | null, action: Action): Board | null {
+  if (action.type === "closeProject") return null;
+  if (action.type === "openProject") return action.board;
   if (action.type === "sort") return newBoard(action.message, action.projectType);
   if (!board) return board;
   const words = voiceFor(board);
@@ -456,6 +472,29 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
         },
       };
     }
+    case "saveProject":
+      return {...board, projectId:action.id};
+    case "importDecision": {
+      const lock = board.signedOff;
+      const view = viewBoard(board);
+      if (!lock || view.changedSinceSignOff.length || lock.response) return board;
+      let response: Decision;
+      try { response = readDecision(action.raw,lock); } catch { return board; }
+      const updated = {...lock,response,receivedAt:action.at};
+      let next:Board = {...settle(board),signedOff:updated,versions:board.versions?.map(v=>v.key===lock.key?updated:v)};
+      const updates = Object.entries(response.answers).map(([cardId,quote])=>{
+        const card=view.columns.ask.find(c=>c.card.id===cardId)!;
+        return {cardId,quote,column:interpretReply(quote,card,view.voice).column};
+      });
+      if (updates.length) next=boardReducer(next,{type:"applyReplies",updates})!;
+      for (const option of selections(response)) {
+        // A choice can conflict with an earlier exclusion. Always review its scope before quoting.
+        next=addCard(next,{topic:"feature",home:"ask",reading:"unclear",rank:1,deliverable:false,
+          title:option.proposedTitle, evidence:[], answer:response.name+" selected "+option.label+" on v"+lock.version,
+          question:"Should we include "+option.proposedTitle+" in the revised scope?"}).board;
+      }
+      return {...next,before:null,notice:{tone:"plain",text:"Response recorded for v"+lock.version+". Review new decisions before quoting."}};
+    }
     case "lockVersion": {
       const current = viewBoard(board);
       const version = (board.versions?.length ?? 0) + 1;
@@ -465,11 +504,17 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
         version,
         at: action.at ?? new Date().toISOString(),
         signatures,
+        key: action.key ?? crypto.randomUUID(),
+        items: current.cards.map(capture),
+        project:current.voice.project,
+        background:[...board.context],
         cardCount: current.cards.length,
       };
       return {
         ...settle(board),
         signedOff: snapshot,
+        projectId: board.projectId ?? snapshot.key,
+        before: null,
         versions: [...(board.versions ?? []), snapshot],
         notice: {
           tone: "asked",
@@ -480,6 +525,6 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
     case "dismiss":
       return settle(board);
     case "undoLast":
-      return board.before ? { ...board.before, notice: null, blocked: null } : board;
+      return board.before ? { ...board.before, projectId:board.projectId, notice: null, blocked: null } : board;
   }
 }

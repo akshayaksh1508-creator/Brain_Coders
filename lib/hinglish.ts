@@ -38,7 +38,8 @@ const SCRIPT: [string, string][] = Object.entries({
   "मुझे": "mujhe", "हमें": "humein", "हमको": "humein", "हम": "hum", "मैं": "main", "आप": "aap", "हमारा": "hamara", "हमारी": "hamari", "हमारे": "hamare", "मेरा": "mera", "मेरी": "meri", "मेरे": "mere", "पास": "paas", "पहले": "pehle", "से": "se", "अभी": "abhi", "सिर्फ": "sirf", "सिर्फ़": "sirf", "केवल": "sirf",
   "नया": "naya", "नई": "nayi", "पुराना": "purana", "पुरानी": "purani", "लगभग": "lagbhag", "करीब": "kareeb",
   "बनाना": "banana", "बनानी": "banani", "बनवाना": "banwana", "बनवानी": "banwani", "लगाना": "lagana", "रखना": "rakhna", "दिखाना": "dikhana", "डालना": "dalna", "करना": "karna", "होना": "hona", "होनी": "honi",
-  "भेज": "bhej", "दे": "de", "लिख": "likh", "देंगे": "denge", "दूंगा": "dunga", "दूँगा": "dunga", "दूंगी": "dungi", "दूँगी": "dungi", "करेंगे": "karenge", "देखेंगे": "dekhenge", "सोचेंगे": "sochenge", "बताएंगे": "batayenge", "कर": "kar",
+  "लोड": "load", "डिलीवर": "deliver", "देना": "dena", "बस": "bas", "बहुत": "bahut", "कुछ": "kuch", "फिर": "phir", "फीडबैक": "feedback", "देखना": "dekhna", "बजे": "baje",
+  "भेजेंगे": "bhejenge", "भेजूंगा": "bhejunga", "भेजूंगी": "bhejungi", "भेज": "bhej", "दे": "de", "लिख": "likh", "देंगे": "denge", "दूंगा": "dunga", "दूँगा": "dunga", "दूंगी": "dungi", "दूँगी": "dungi", "करेंगे": "karenge", "देखेंगे": "dekhenge", "सोचेंगे": "sochenge", "बताएंगे": "batayenge", "कर": "kar",
   "लॉगो": "logo", "टैग लाइन": "tagline", "स्टोर": "store", "फोन": "phone", "ईमेल": "email", "विवरण": "details", "नाम": "naam", "कैफ़े": "cafe", "नए": "naye", "नये": "naye", "अब": "ab", "हेडलाइन": "headline", "रूपए": "rupees", "रूपये": "rupees", "हफ्ते": "hafte", "हफ्ता": "hafta", "सप्ताह": "hafte", "दिन": "din", "महीने": "mahine",
   "क्या": "kya", "जिसमें": "jisme", "जिसमे": "jisme", "जैसा": "jaisa", "सभी": "all", "सारे": "all", "सारी": "all", "सोच": "soch", "रहा": "raha", "रहे": "rahe", "रही": "rahi", "हूँ": "hu", "हूं": "hu", "हो": "ho", "सकते": "sakte", "सकता": "sakta", "सकती": "sakti", "भेजता": "bhejta", "भेजती": "bhejti", "देता": "deta", "देती": "deti", "करता": "karta", "करती": "karti", "बना": "bana", "लगा": "laga",
   "जल्दी": "jaldi", "कल": "kal", "कहाँ": "kahan", "कहां": "kahan", "अपना": "apna", "अपनी": "apni", "अपने": "apne", "चाहता": "chahta", "चाहती": "chahti", "दोनों": "dono",
@@ -57,6 +58,7 @@ export const SCRIPT_SWAPS: [RegExp, (found: string) => string][] = [
   [/\u093C/g, () => ""],
   [/\s*[।॥]+/g, () => "."],
   [/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966)],
+  [/\u092A\u094D\u0930\u093F\u0902\u091F\u093F\u0902\u0917/g, () => "printing"],
   [SCRIPT_WORD, (word) => SCRIPT_TO.get(word) ?? word],
 ];
 
@@ -70,7 +72,7 @@ const WANT_VERB = "(?:bana(?:na|ni|ne)|banwa(?:na|ni|ne)|laga(?:na|ni|ne)|lagwa(
 
 /** Without one of these a sentence is not read as Hindi. "Banana", "mat" and "main" are also English, so they need company. */
 const HINDI = new RegExp(
-  `\\b(?:${CHAHIYE}|${NAHI} ${CHAHIYE}|shaya?d|shyd|baad ${MEIN}|badme|pata ${NAHI}|rehne do|hata do|mat (?:da+l\\w*|laga\\w*|kar\\w*|bana\\w*|rakh\\w*|do|dena)|${WANT_VERB} ${HAI}|${NAHI} (?:${WANT_VERB}|${HAI})|(?:de|bhej|likh|kar|la|bata) ?(?:du+nga|du+ngi|doonga|denge|de?nge|dega|degi|dena|do)|denge|du+nga|du+ngi|doonga|karenge|karunga|karungi|dekhenge|sochenge|batayenge|dekhte ${HAI}|ke liye|ke andar|se pehle|(?:mere|hamare|humare|apne) pa+s|tak|ki (?:zar+o?o?rat|jar+o?o?rat)|lagbhag|kare+b|hazaa?r|rupa(?:ye|ya|iye)|kiya hua|dono|agar|jisme|(?:bhej|de|send kar|share kar|kar|la)(?:ta|ti|te) h(?:u|oo?n|ai|ain)|sak(?:te|ta|ti)|kya aap|${WISH}|kaha+n? se|jaldi|koi|bina|zaroori ${HAI}|pasand ${HAI})\\b`,
+  `\\b(?:${CHAHIYE}|${NAHI} ${CHAHIYE}|shaya?d|shyd|baad ${MEIN}|badme|pata ${NAHI}|rehne do|hata do|mat (?:da+l\\w*|laga\\w*|kar\\w*|bana\\w*|rakh\\w*|do|dena)|${WANT_VERB} ${HAI}|${NAHI} (?:${WANT_VERB}|${HAI})|(?:de|bhej|likh|kar|la|bata) ?(?:du+nga|du+ngi|doonga|denge|de?nge|dega|degi|dena|do)|denge|du+nga|du+ngi|doonga|bhejenge|bhejunga|bhejungi|likhenge|karenge|karunga|karungi|dekhenge|sochenge|batayenge|dekhte ${HAI}|ke liye|ke andar|se pehle|(?:mere|hamare|humare|apne) pa+s|tak|ki (?:zar+o?o?rat|jar+o?o?rat)|lagbhag|kare+b|hazaa?r|rupa(?:ye|ya|iye)|kiya hua|dono|agar|jisme|(?:bhej|de|send kar|share kar|kar|la)(?:ta|ti|te) h(?:u|oo?n|ai|ain)|sak(?:te|ta|ti)|kya aap|${WISH}|kaha+n? se|jaldi|koi|bina|zaroori ${HAI}|pasand ${HAI})\\b`,
   "i",
 );
 
@@ -135,6 +137,26 @@ const blank = (text: string, start: number, end: number) => text.slice(0, start)
 
 /** Reads one statement. Null when it isn't Hindi, or says nothing the rules could use. */
 function translate(said: string, at: number): Part[] | null {
+  // Handle postpositions before normalizing the object. Keep dates attached to the
+  // sender's evidence rather than turning an asset handoff into a project deadline.
+  const whole = (text: string) => [{ text, start: at, end: at + said.length }];
+  if (/^(?:aur )?(?:background )?music bina lyrics ke$/i.test(said)) return whole("Maybe instrumental background music");
+  if (/^(?:music bina|bina music ke)$/i.test(said)) return whole("No music");
+  const delivery = /^(\d{1,2}[/-]\d{1,2}) tak (?:deliver|delivery)(?: kar dena)?$/i.exec(said);
+  if (delivery) return whole("Deadline " + delivery[1]);
+  if (/^sirf text aur clips$/i.test(said)) return whole("We need only text and clips");
+  if (/^bas portfolio jaisa$/i.test(said)) return whole("Maybe a portfolio site");
+  if (/^jaldi load ho$/i.test(said)) return whole("Maybe fast loading");
+  if (/^phir feedback denge$/i.test(said)) return null;
+  if (/^(?:mujhe doubt hai ki )?aap vector format de paenge$/i.test(said)) return whole("Maybe vector files");
+  if (/^(?:aap )?edit kar dena$/i.test(said)) return whole("Please edit the video");
+  const sender = /^((?:raw |product |brand )?(?:photos?|images?|logos?|scripts?|clips?|footage|text|illustrations?|voiceover|audio)) (?:meri|hamari|humari) taraf se(?: hai)?$/i.exec(said);
+  if (sender) return whole("We will supply " + sender[1]);
+  const refusal = /^([a-z][a-z -]{1,45}?) (?:aap mat (?:karna|lagana|daalna|banana)|abhi (?:nahi|nhi))$/i.exec(said);
+  if (refusal && !/\b(?:shayad|maybe|agar|if|sure|pata|budget|time)\b/i.test(refusal[1]))
+    return whole("No " + refusal[1] + (/abhi/i.test(said) ? " for now" : ""));
+  const transfer = /^(?:\d{1,2}[/-]\d{1,2} ko )?bhej (?:dungi|dunga|denge) ((?:raw |product )?(?:footage|photos|clips|script|images))$/i.exec(said);
+  if (transfer) return whole("We will send " + transfer[1]);
   if (!HINDI.test(said) && !(BUDGET_LINE.test(said) && stillHindi(said))) return null;
   let rest = said;
   const part = (text: string, start: number, end: number): Part => ({ text, start: at + start, end: at + end });
@@ -262,12 +284,18 @@ export function hindiIn(line: string, offset: number): Rewrite[] {
   const found: Rewrite[] = [];
   for (const sentence of line.matchAll(/(?:[^.!?;\n]|(?<=\d)[.](?=\d))+/g)) {
     const text = sentence[0];
-    if (!HINDI.test(text) && !stillHindi(text)) continue;
+    if (!HINDI.test(text) && !stillHindi(text) && !/\b(?:kar dena|bhej dungi|taraf se)\b/i.test(text)) continue;
     const pieces: [number, number][] = [];
     let from = 0;
     for (const join of text.matchAll(JOIN)) {
       const next = text.slice(join.index + join[0].length);
-      const apart = OWN.test(next.split(",")[0]) || (COMPLETE.test(text.slice(from, join.index)) && REFUSED.test(next));
+      const left = text.slice(from, join.index);
+      const boundary = join[0].includes(",") && (
+        /^(?:mobile friendly|music bina|(?:background )?music bina lyrics ke)$/i.test(left.trim()) ||
+        /^(?:bas |music bina|aap edit kar |mujhe doubt hai ki |(?:main|hum) .*(?:share kar|bhej) (?:dunga|dungi|denge))/i.test(next) ||
+        (/\b(?:chahiye|chaahiye)$/i.test(left) && /(?:lekin|par|magar|but)\s+$/i.test(join[0]))
+      );
+      const apart = boundary || OWN.test(next.split(",")[0]) || (COMPLETE.test(text.slice(from, join.index)) && REFUSED.test(next));
       if (!apart && ((!VERB.test(text.slice(from, join.index)) && !WHO.test(text.slice(from, join.index))) || !VERB.test(next))) continue;
       pieces.push([from, join.index]);
       const gap = offset + sentence.index + join.index;

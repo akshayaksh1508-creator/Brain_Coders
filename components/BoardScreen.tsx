@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { doubtsAbout, type AiState } from "@/lib/ai";
 import { interpretReply } from "@/lib/answers";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
+import { Agreement, tabs, type Tab } from "./Agreement";
 import { CHOICE_GUIDES, choiceTopicFor, type ChoiceOption, type ChoiceTopic } from "@/lib/choices";
 import { blocksToText, boardToMarkdown, copyBlocks, copyOptions, plural, type CopyBlock, type CopyKind } from "@/lib/copy";
 import { matchReplies } from "@/lib/replies";
@@ -81,10 +82,12 @@ interface Props {
   /** The message was sorted just now, so the cards drop onto the board. */
   arriving: boolean;
   ai: AiState;
+  onRetryAi?: () => void;
+  storageError: boolean;
   onNew: () => void;
 }
 
-export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
+export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, storageError }: Props) {
   const board = useMemo(() => viewBoard(state), [state]);
   const { voice } = board;
   const [ignored, setIgnored] = useState<string[]>([]);
@@ -94,7 +97,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
   const [current, setCurrent] = useCurrentGroup(order, narrow);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"copy" | "message" | "replies" | "choices" | null>(null);
+  const [sheet, setSheet] = useState<"agreement" | "copy" | "message" | "replies" | "choices" | null>(null);
   const [choiceView, setChoiceView] = useState<{ topic: ChoiceTopic; cardId?: string; picked?: string } | null>(null);
   const [replyText, setReplyText] = useState("");
   const [replyOverrides, setReplyOverrides] = useState<Record<number, { cardId?: string; keepOpen?: boolean; approved?: boolean }>>({});
@@ -388,6 +391,8 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
       : "Copy questions";
   const copyQClass = qFlight ? "button soft button-copying" : qCopied ? "button soft button-copied" : "button soft";
 
+  const [tab,setTab]=useState<Tab>("Check draft");
+  const [outgoing,setOutgoing]=useState("");
   const openCopy = () => {
     save();
     setSheet("copy");
@@ -507,7 +512,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
   const flagged = board.cards.filter((view) => view.finding).length;
   const ideas = board.cards.filter((view) => view.label === "proposed").length;
   const messageTitle = `${voice.possessiveStart} message`;
-  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} active={active?.start} preview={setPreview} pin={pin} ai={ai.state} hints={hints} onIgnore={(id) => setIgnored((all) => [...all, id])} />;
+  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} active={active?.start} preview={setPreview} pin={pin} ai={ai.state} onRetryAi={onRetryAi} retryAt={ai.state === "limited" ? ai.retryAt : undefined} hints={hints} onIgnore={(id) => setIgnored((all) => [...all, id])} />;
   const { notice } = state;
   useEffect(() => {
     setNoticeLeaving(false);
@@ -585,6 +590,11 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
         </div>
       </header>
 
+      <nav className="br-tools" aria-label="Agreement tools">
+        {tabs.map(t=><button key={t} onClick={()=>{save();setTab(t);setSheet("agreement");}}>{t}{t==="History"&&state.signedOff?" · "+state.signedOff.version:""}</button>)}
+        {state.projectId?<span role="status">{storageError?"Save failed":board.changedSinceSignOff.length?"New decision needed":state.signedOff?.response?.approved?"v"+state.signedOff.version+" approved":"Saved locally"}</span>:
+          <button title="Keep this brief and its edits in this browser" onClick={()=>{save();dispatch({type:"saveProject",id:crypto.randomUUID()});}}>Save locally</button>}
+      </nav>
       <div className={`message-row narrow-only${board.waiting ? " message-row-waiting" : ""}`}>
         <p>{board.waiting ? `${plural(board.waiting, "sentence")} ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : "Every sentence is sorted."}{hints.length > 0 && ` AI would check ${plural(hints.length, "card")}.`}</p>
         <button type="button" className={`button small ${board.waiting || hints.length ? "soft" : "ghost"}`} onClick={() => setSheet("message")}>{board.waiting || hints.length ? "Review" : "View"}</button>
@@ -622,7 +632,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
           <p className="visually-hidden" role="status">{spoken}</p>
           {state.signedOff && board.changedSinceSignOff.length > 0 && (
             <div className="notice notice-plain" role="status">
-              <p>{plural(board.changedSinceSignOff.length, "change")} since v{state.signedOff.version} sign-off — needs a fresh client decision.</p>
+              <p>{plural(board.changedSinceSignOff.length, "change")} since v{state.signedOff.version} — needs a fresh client decision.</p>
               <button type="button" className="button soft small" onClick={() => dispatch({ type: "lockVersion" })}>Lock v{(state.versions?.length ?? 0) + 1}</button>
             </div>
           )}
@@ -911,6 +921,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
           </Sheet>
         );
       })()}
+      {sheet === "agreement" && <Agreement state={state} board={board} dispatch={dispatch} tab={tab} change={setTab} close={()=>setSheet(null)} error={storageError} draft={outgoing} write={setOutgoing}/>}
       {sheet === "copy" && (
         <Sheet title={narrow ? "Copy" : `Copy for your quote or for ${voice.inline}`} kind="menu" onClose={() => setSheet(null)}>
           <div className="options">
@@ -951,7 +962,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
                 setSheet(null);
               }}
             >
-              {state.signedOff ? `Lock v${(state.versions?.length ?? 0) + 1}` : "Lock v1 sign-off"}
+              {state.signedOff ? `Lock v${(state.versions?.length ?? 0) + 1}` : "Lock v1"}
             </button>
             <button
               type="button"
@@ -964,6 +975,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onNew }: Props) {
               Print / PDF
             </button>
           </div>
+          <p className="br-note">Locking saves the project in this browser. Use Client review to request approval.</p>
           <button type="button" className="button ghost narrow-only" onClick={() => setSheet(null)}>Cancel</button>
         </Sheet>
       )}

@@ -2,7 +2,7 @@ import { reviewWithAi } from "../../../lib/aiServer";
 
 export const maxDuration = 25;
 
-const reply = (body: object, status: number) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const reply = (body: object, status: number, retryAfter?: number) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...(retryAfter ? { "Retry-After": String(retryAfter) } : {}) } });
 
 export async function POST(request: Request) {
   const none = { points: [] };
@@ -18,6 +18,6 @@ export async function POST(request: Request) {
     return reply(none, 400);
   }
   const visitor = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
-  const { status, ...answer } = await reviewWithAi(input, visitor);
-  return reply(answer, status);
+  const { status, retryAfter, ...answer } = await reviewWithAi(input, visitor);
+  return reply(answer, status, retryAfter);
 }
