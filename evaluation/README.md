@@ -167,3 +167,25 @@ Of the 20 changed promises caught, 16 got the stronger "Needs review" warning an
 - The cases were written on the build side, with knowledge of the rules, and labelled once. They have not been checked by an independent reviewer.
 - The 20 held-back requests and 10 held-back pairs are not in this repository. They were held back from the public project, not from the person who wrote them.
 - All messages are fictional. This says nothing yet about how real clients write.
+
+
+## Synthetic transfer test · 27 December 2026
+
+The source and expected columns are in [transfer.eval.ts](transfer.eval.ts). Run `npm run evaluate`. We wrote the checks before the first run and reused them after fixes. Each chat tests one fact with a supporting quotation in the expected column. Each quote pair tests a specific warning on the changed text and counts false alarms on the original. These are synthetic regression checks. They do not establish accuracy on real client conversations.
+
+| Measure | First run | After fixes on the same inputs |
+| --- | --- | --- |
+| Chat facts found | 6/12 | 12/12 |
+| Changed promises detected | 5/6 | 6/6 |
+| Safe drafts without warnings | 6/6 | 6/6 |
+
+| Missed case | Change |
+| --- | --- |
+| 1 · Polite instruction to avoid printing | Recognize the negative instruction after the object. |
+| 2 and 4 · Clips and photos from the sender | Interpret “meri taraf se” for specific assets and preserve the original span. |
+| 5 · Printing in Hindi script | Normalize the printing term before reading the exclusion. |
+| 7 · A conditional colour palette | Ask a branding question and leave it out of agreed work. |
+| 9 · Orders deferred for now | Preserve the time limit in the exclusion. |
+| Pair 3 · Blog included | Match login at word boundaries so the end of “blog” and the start of “included” cannot merge. |
+
+Separate tests in tests/agreement.test.ts cover 16 tricky external drafts, four safe counterparts and additional price, responsibility, version and file-validation cases. The two-device browser scenario is e2e/agreement.spec.ts. Live results for this revision are unverified without a provider key.
