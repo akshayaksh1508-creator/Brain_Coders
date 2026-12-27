@@ -77,7 +77,9 @@ describe("what AI noticed", () => {
     const twice = notice([point(), point()], notice([point()]));
     expect(aiCards(twice)).toHaveLength(1);
     const many = Array.from({ length: 8 }, (_, n) => `Gate number ${n + 1} squeaks badly at night.`);
-    expect(aiCards(notice(many.map((quote) => point({ quote })), newBoard(many.join(" "))))).toHaveLength(5);
+    expect(aiCards(notice(many.map((quote) => point({ quote })), newBoard(many.join(" "))))).toHaveLength(1);
+    const distinct = many.map((quote, i) => point({ quote, question: "Should gate " + (i + 1) + " be repaired?" }));
+    expect(aiCards(notice(distinct, newBoard(many.join(" "))))).toHaveLength(5);
     expect(aiCards(boardReducer(notice([point()]), { type: "undoLast" })!)).toHaveLength(0);
   });
   it("does not push the rules' own questions out of the list", () => {
@@ -141,6 +143,7 @@ describe("the endpoint", () => {
   });
   it.each([
     ["its limit is reached", () => new Response("", { status: 429 })],
+    ["it truncates valid-looking output", () => Response.json({ choices: [{ finish_reason: "length", message: { content: JSON.stringify({points: []}) } }] })],
     ["it is overloaded", () => new Response("", { status: 503 })],
     ["it rejects the request", () => new Response("", { status: 400 })],
     ["it does not answer in JSON", says("Sure!")],
