@@ -67,14 +67,14 @@ async function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
-function summary(board: BoardView, short: boolean): string {
-  const cards = plural(board.cards.length, "card");
+/** Only what isn't already on screen: the columns show their own counts, and the message shows its unused sentences. */
+function summary(board: BoardView, messageShown: boolean): string {
   const review = board.cards.filter((view) => view.finding).length;
-  if (review) return `${cards}. ${review} ${review === 1 ? "needs" : "need"} review.`;
+  if (review) return `${plural(review, "card")} ${review === 1 ? "needs" : "need"} review.`;
   const ideas = board.cards.filter((view) => view.label === "proposed").length;
-  if (ideas) return `${cards}. ${ideas} ${ideas === 1 ? "is your idea" : "are your ideas"}.`;
-  if (board.waiting) return `${cards}. ${short ? board.waiting : plural(board.waiting, "sentence")} not used yet.`;
-  return `${cards}. Every sentence is sorted.`;
+  if (ideas) return `${plural(ideas, "card")} ${ideas === 1 ? "is your idea" : "are your ideas"}.`;
+  if (messageShown) return "";
+  return board.waiting ? `${plural(board.waiting, "sentence")} not used yet.` : "Every sentence is sorted.";
 }
 
 interface Props {
@@ -507,11 +507,11 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
     if (first) requestAnimationFrame(() => document.getElementById(`tile-${first.card.id}`)?.scrollIntoView({ block: narrow ? "center" : "nearest" }));
   };
 
-  const groups: { key: Column; name: string; about: string; empty: string }[] = [
-    { key: "confirmed", name: "Confirmed", about: `${voice.subject} asked for it.`, empty: "Nothing is settled yet. Start with the questions." },
-    { key: "provides", name: voice.provides, about: "Assets supplied by the client.", empty: `${voice.subject} hasn’t offered to supply anything.` },
-    { key: "ask", name: voice.ask, about: "Settle these before you quote.", empty: "No open questions. Review the confirmed items before quoting." },
-    { key: "excluded", name: "Not included", about: `${voice.subject} ruled it out.`, empty: "Nothing has been ruled out." },
+  const groups: { key: Column; name: string; empty: string }[] = [
+    { key: "confirmed", name: "Confirmed", empty: "Nothing is settled yet. Start with the questions." },
+    { key: "provides", name: voice.provides, empty: `${voice.subject} hasn’t offered to supply anything.` },
+    { key: "ask", name: voice.ask, empty: "No open questions. Review the confirmed items before quoting." },
+    { key: "excluded", name: "Not included", empty: "Nothing has been ruled out." },
   ];
 
   const columns = order.map((key) => groups.find((group) => group.key === key)!);
@@ -547,7 +547,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
         {renaming === null ? (
           <div className="project">
             <h1 ref={heading} tabIndex={-1}><button type="button" onClick={() => setRenaming(state.client ?? "")} title="Change the client’s name">{voice.project}</button></h1>
-            <p className="project-sub">{draft ? `${plural(board.cards.length, "card")}. Editing 1.` : summary(board, narrow)}</p>
+            {(draft || summary(board, narrow || !collapsed)) && <p className="project-sub">{draft ? "Editing 1 card." : summary(board, narrow || !collapsed)}</p>}
           </div>
         ) : (
           <form
@@ -621,7 +621,6 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
         {!narrow && (
           <aside id="source" className="message" inert={collapsed} aria-label={messageTitle}>
             <h2>{messageTitle}</h2>
-            <p className="hint">Hover over underlined words to trace them. Click to keep the connection.</p>
             {list}
           </aside>
         )}
@@ -695,7 +694,6 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
                 }}
               >
                 <h2 id={`title-${column.key}`}><i className={`dot dot-${column.key}`} />{column.name}<span className="count-pill">{board.columns[column.key].length}</span></h2>
-                <p className="hint">{column.about}</p>
                 {board.columns[column.key].length ? (
                   <ul className="cards">
                     {board.columns[column.key].map((view) => (

@@ -53,6 +53,26 @@ export function MessageThreads({ source, board }: { source: SourceLink; board: B
       }));
     };
 
+    // The first card stays in view through a resize, unless someone has scrolled away from it.
+    let following = true;
+    const place = () => {
+      const area = main.getBoundingClientRect();
+      const card = targets[0]?.tile.getBoundingClientRect();
+      return card && { card, area, centred: card.top + card.height / 2 - area.top - area.height * .54 };
+    };
+    const settled = () => {
+      const now = place();
+      following = !!now && now.card.bottom > now.area.top + 84 && now.card.top < now.area.bottom - 48;
+    };
+    // A resize moves the cards, so a scroll that is still running would end in the wrong place. This replaces it.
+    const resized = () => {
+      const now = place();
+      if (following && now && (now.card.top < now.area.top + 60 || now.card.bottom > now.area.bottom)) {
+        main.scrollBy({ top: now.centred, behavior: "instant" });
+      }
+      schedule();
+    };
+
     // Some boards run below the fold. Only follow a deliberate hover, once,
     // and leave the message in place so the pointer stays on the same words.
     const reveal = window.setTimeout(() => {
@@ -60,13 +80,11 @@ export function MessageThreads({ source, board }: { source: SourceLink; board: B
         words.scrollIntoView({ block: "nearest" });
         return;
       }
-      const area = main.getBoundingClientRect();
-      const first = targets[0]?.tile;
-      if (!first) return;
-      const rect = first.getBoundingClientRect();
-      if (rect.bottom < area.top + 84 || rect.top > area.bottom - 48) {
+      const now = place();
+      if (!now) return;
+      if (now.card.bottom < now.area.top + 84 || now.card.top > now.area.bottom - 48) {
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        main.scrollBy({ top: rect.top + rect.height / 2 - area.top - area.height * .54, behavior: reduce ? "instant" : "smooth" });
+        main.scrollBy({ top: now.centred, behavior: reduce ? "instant" : "smooth" });
       }
     }, 180);
 
@@ -79,14 +97,16 @@ export function MessageThreads({ source, board }: { source: SourceLink; board: B
       if (node) observer.observe(node);
     }
     document.addEventListener("scroll", schedule, true);
-    window.addEventListener("resize", schedule);
+    main.addEventListener("scrollend", settled);
+    window.addEventListener("resize", resized);
     measure();
     return () => {
       cancelAnimationFrame(frame);
       window.clearTimeout(reveal);
       observer.disconnect();
       document.removeEventListener("scroll", schedule, true);
-      window.removeEventListener("resize", schedule);
+      main.removeEventListener("scrollend", settled);
+      window.removeEventListener("resize", resized);
     };
   }, [source, board]);
 

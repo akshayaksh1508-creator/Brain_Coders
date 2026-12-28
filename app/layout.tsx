@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Turn a client’s message into a brief that never promises more than they asked for.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#1b1b1d" }], interactiveWidget: "resizes-content" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fafcfe" }, { media: "(prefers-color-scheme: dark)", color: "#19202b" }], interactiveWidget: "resizes-content" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

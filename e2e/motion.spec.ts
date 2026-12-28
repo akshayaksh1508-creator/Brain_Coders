@@ -44,7 +44,8 @@ for (const [name, end] of [["key", (page: Page) => page.keyboard.press("Tab")], 
   test(`a ${name} ends the drop at once`, async ({ page }) => {
     await page.clock.install({ time: 0 });
     await page.goto("/");
-    await page.getByRole("button", { name: /Skip intro/ }).click();
+    // On a slow load the intro may have finished by itself already.
+    await page.getByRole("button", { name: /Skip intro/ }).click({ timeout: 5000 }).catch(() => {});
     await expect(page.getByTestId("keynote-intro")).toHaveCount(0);
     // Timers stand still from here, so only the person can end it.
     await page.clock.pauseAt(600_000);
@@ -96,13 +97,24 @@ test("each example flips by itself once, when first picked, and never again", as
   // Four full flips and four waits: close to the usual limit when the computer is busy.
   test.slow();
   await record(page);
-  // Watch from the first moment: on a busy computer the flip can be over before the page has finished loading.
+  // The page itself notes the first flip: on a busy computer it can be over before the test gets to look.
+  await page.addInitScript(() => {
+    const seen = { flips: 0 };
+    Object.assign(window, { seen });
+    let was = false;
+    new MutationObserver(() => {
+      const is = Boolean(document.querySelector(".art-flipped"));
+      if (is && !was) seen.flips++;
+      was = is;
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+  });
+  const flips = () => page.evaluate(() => (window as unknown as { seen: { flips: number } }).seen.flips);
   await page.goto("/", { waitUntil: "commit" });
   const flipped = page.locator(".art-flipped");
   const letters = async (row: string) => (await page.locator(`${row} .flip-tile`).allTextContents()).join("");
   // Not scrollIntoViewIfNeeded: it waits for the page to settle, and the flip can be over by then.
   await page.locator(".art-foot button").evaluate((node) => node.scrollIntoView({ block: "nearest" }));
-  await expect(flipped).toHaveCount(1);
+  await expect.poll(flips).toBe(1);
   await expect(flipped).toHaveCount(0);
   for (const [name, from, to, caption] of [
     ["Bakery", "MIGHT", "WILL", "The client wrote “might”. “Will” is an edit."],

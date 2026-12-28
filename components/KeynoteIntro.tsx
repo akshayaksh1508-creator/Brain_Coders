@@ -244,10 +244,10 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
         fg.addColorStop(0.51, "#e15e05");
         fg.addColorStop(1, "#c44b02");
       } else {
-        fg.addColorStop(0, "#383029");
-        fg.addColorStop(0.46, "#1e1915");
-        fg.addColorStop(0.51, "#0f0b09");
-        fg.addColorStop(1, "#2a231d");
+        fg.addColorStop(0, "#3c4657");
+        fg.addColorStop(0.46, "#232b38");
+        fg.addColorStop(0.51, "#121823");
+        fg.addColorStop(1, "#2c3543");
       }
       ctx.fillStyle = fg;
       rr(ctx, -w / 2, -h / 2, w, h, r);
@@ -261,7 +261,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       // Subtle glossy top-flap specular catch
       if (isTop) {
         const gloss = ctx.createLinearGradient(0, -h / 2, 0, -2);
-        gloss.addColorStop(0, isOrange ? "rgba(255,244,228,0.28)" : "rgba(255,250,242,0.16)");
+        gloss.addColorStop(0, isOrange ? "rgba(255,244,228,0.28)" : "rgba(236,243,255,0.16)");
         gloss.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = gloss;
         rr(ctx, -w / 2 + 2, -h / 2 + 2, w - 4, h / 2 - 4, r * 0.85);
@@ -269,7 +269,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       }
 
       // Precision chamfer bevel rim
-      ctx.strokeStyle = isOrange ? "rgba(255,238,218,0.4)" : "rgba(255,246,235,0.16)";
+      ctx.strokeStyle = isOrange ? "rgba(255,238,218,0.4)" : "rgba(226,236,252,0.18)";
       ctx.lineWidth = 1.5;
       rr(ctx, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, r * 0.94);
       ctx.stroke();
@@ -280,12 +280,12 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       ctx.textBaseline = "middle";
       ctx.fillStyle = isOrange ? "rgba(80,28,0,0.32)" : "rgba(0,0,0,0.48)";
       ctx.fillText(char, 0, h * 0.025 + 2);
-      ctx.fillStyle = isOrange ? "#241000" : "#fcfaf5";
+      ctx.fillStyle = isOrange ? "#241000" : "#f7f9fd";
       ctx.fillText(char, 0, h * 0.025);
 
       // Cosine lighting as flap swings through studio key light
       if (shadeMult < 1) {
-        ctx.fillStyle = `rgba(12,8,5,${(1 - shadeMult) * 0.72})`;
+        ctx.fillStyle = `rgba(6,10,17,${(1 - shadeMult) * 0.72})`;
         ctx.fillRect(-w / 2, -h / 2, w, h);
       } else if (shadeMult > 1) {
         ctx.fillStyle = `rgba(255,246,232,${(shadeMult - 1) * 0.44})`;
@@ -337,30 +337,30 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
 
       const r = w * 0.128;
 
-      // Multi-layer espresso-tinted ambient occlusion shadows (never muddy pure black!)
+      // Multi-layer slate-tinted ambient occlusion shadows (never muddy pure black!)
       if (shadowA > 0.01) {
-        ctx.fillStyle = `rgba(26,18,12,${shadowA * 0.10})`;
+        ctx.fillStyle = `rgba(16,23,36,${shadowA * 0.10})`;
         rr(ctx, -w / 2 + 6, -h / 2 + 30, w, h, r * 1.25);
         ctx.fill();
-        ctx.fillStyle = `rgba(26,18,12,${shadowA * 0.16})`;
+        ctx.fillStyle = `rgba(16,23,36,${shadowA * 0.16})`;
         rr(ctx, -w / 2 + 2, -h / 2 + 15, w, h, r * 1.12);
         ctx.fill();
-        ctx.fillStyle = `rgba(26,18,12,${shadowA * 0.24})`;
+        ctx.fillStyle = `rgba(16,23,36,${shadowA * 0.24})`;
         rr(ctx, -w / 2, -h / 2 + 7, w, h, r * 1.04);
         ctx.fill();
       }
 
-      // Machined anodized bronze-espresso outer housing thickness
+      // Machined anodized slate outer housing thickness
       const chG = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
-      chG.addColorStop(0, "#120e0b");
-      chG.addColorStop(0.5, "#423023");
-      chG.addColorStop(1, "#0b0806");
+      chG.addColorStop(0, "#0f141d");
+      chG.addColorStop(0.5, "#364152");
+      chG.addColorStop(1, "#090d14");
       ctx.fillStyle = chG;
       rr(ctx, -w / 2 - 2.5, -h / 2 + 8, w + 5, h + 1, r * 1.08);
       ctx.fill();
 
       // Inner dark mechanical cavity
-      ctx.fillStyle = "#060403";
+      ctx.fillStyle = "#04070c";
       rr(ctx, -w / 2, -h / 2, w, h, r);
       ctx.fill();
 
@@ -408,7 +408,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       // Recessed center hinge seam
       ctx.fillStyle = "rgba(0,0,0,0.88)";
       ctx.fillRect(-w / 2 + 1, -1.6, w - 2, 3.2);
-      ctx.fillStyle = "rgba(255,244,230,0.18)";
+      ctx.fillStyle = "rgba(226,236,252,0.18)";
       ctx.fillRect(-w / 2 + 1, 1.6, w - 2, 0.9);
 
       // Machined corner hex screws
@@ -419,27 +419,27 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
         [-w / 2 + screwOff, h / 2 - screwOff],
         [w / 2 - screwOff, h / 2 - screwOff],
       ].forEach(([sx, sy]) => {
-        ctx.fillStyle = "rgba(255,240,220,0.2)";
+        ctx.fillStyle = "rgba(226,236,252,0.2)";
         ctx.beginPath();
         ctx.arc(sx, sy, 2.3, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "rgba(10,7,5,0.68)";
+        ctx.fillStyle = "rgba(6,10,17,0.68)";
         ctx.beginPath();
         ctx.arc(sx, sy, 1.15, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      // Dual-rivet brushed stainless/bronze hinge pins
+      // Dual-rivet brushed stainless hinge pins
       const pinH = Math.max(16, h * 0.115);
       [-w / 2 + 4.5, w / 2 - 4.5].forEach((hx) => {
         const pg = ctx.createLinearGradient(hx - 3, -pinH / 2, hx + 3, pinH / 2);
-        pg.addColorStop(0, "#8e7d6c");
-        pg.addColorStop(0.42, "#efe0d0");
-        pg.addColorStop(1, "#35281e");
+        pg.addColorStop(0, "#77828f");
+        pg.addColorStop(0.42, "#dfe6ef");
+        pg.addColorStop(1, "#262e3b");
         ctx.fillStyle = pg;
         rr(ctx, hx - 3, -pinH / 2, 6, pinH, 3);
         ctx.fill();
-        ctx.fillStyle = "#1f1712";
+        ctx.fillStyle = "#151b26";
         ctx.beginPath();
         ctx.arc(hx, -pinH * 0.24, 1.2, 0, Math.PI * 2);
         ctx.fill();
@@ -472,27 +472,27 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
     let raf = 0;
 
     const dark = document.documentElement.dataset.theme === "dark";
-    const from = dark ? [18, 18, 20] : [24, 19, 15];
+    const from = dark ? [13, 19, 29] : [19, 26, 38];
     const frame = (now: number) => {
       const dt = Math.min(0.034, Math.max(0, (now - lastNow) / 1000));
       lastNow = now;
       elapsed += dt;
       const t = elapsed;
 
-      // Seamless lighting transition: warm espresso macro studio -> exact #f1ede7 daylight!
+      // Seamless lighting transition: deep slate macro studio -> the page's own stage colour
       const dayP = easeExpoInOut(inv(t, 1.35, 2.75));
       // It ends on the same stage colour as the page behind it, in light or dark.
-      const [r, g, b] = dark ? [22, 22, 24] : [241, 237, 231];
+      const [r, g, b] = dark ? [17, 23, 34] : [232, 235, 240];
       ctx.fillStyle = `rgb(${Math.round(lerp(from[0], r, dayP))},${Math.round(lerp(from[1], g, dayP))},${Math.round(lerp(from[2], b, dayP))})`;
       ctx.fillRect(0, 0, vw, vh);
 
       const cxCenter = vw / 2;
       const cyCenter = vh / 2;
 
-      // Warm cream studio key light behind drums
+      // Cool studio key light behind drums
       const keyG = ctx.createRadialGradient(cxCenter, cyCenter, 30, cxCenter, cyCenter, Math.max(vw, vh) * 0.54);
-      keyG.addColorStop(0, `rgba(255,249,238,${lerp(0.24, dark ? 0.1 : 0.58, dayP)})`);
-      keyG.addColorStop(0.48, `rgba(251,148,60,${lerp(0.11, 0.035, dayP)})`);
+      keyG.addColorStop(0, `rgba(243,248,255,${lerp(0.24, dark ? 0.1 : 0.58, dayP)})`);
+      keyG.addColorStop(0.48, `rgba(122,150,196,${lerp(0.11, 0.035, dayP)})`);
       keyG.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = keyG;
       ctx.fillRect(0, 0, vw, vh);
@@ -501,13 +501,13 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       if (dayP < 0.98) {
         const vg = ctx.createRadialGradient(cxCenter, cyCenter, Math.min(vw, vh) * 0.22, cxCenter, cyCenter, Math.max(vw, vh) * 0.65);
         vg.addColorStop(0, "rgba(0,0,0,0)");
-        vg.addColorStop(1, `rgba(${dark ? "0,0,0" : "10,7,5"},${(1 - dayP) * 0.66})`);
+        vg.addColorStop(1, `rgba(${dark ? "0,0,0" : "6,10,17"},${(1 - dayP) * 0.66})`);
         ctx.fillStyle = vg;
         ctx.fillRect(0, 0, vw, vh);
       } else {
         const floorVig = ctx.createRadialGradient(cxCenter, cyCenter, Math.min(vw, vh) * 0.28, cxCenter, cyCenter, Math.max(vw, vh) * 0.65);
         floorVig.addColorStop(0, "rgba(0,0,0,0)");
-        floorVig.addColorStop(1, dark ? "rgba(0,0,0,0.24)" : "rgba(176,156,134,0.16)");
+        floorVig.addColorStop(1, dark ? "rgba(0,0,0,0.24)" : "rgba(122,136,162,0.16)");
         ctx.fillStyle = floorVig;
         ctx.fillRect(0, 0, vw, vh);
       }
@@ -581,7 +581,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("B", badgeX, badgeY + 1);
-        ctx.fillStyle = dark ? "#ffa45c" : "#a63c06";
+        ctx.fillStyle = dark ? "#eef4fd" : "#1c1d1f";
         ctx.font = `800 16.5px ${FONT}`;
         ctx.textAlign = "left";
         ctx.fillText("BriefReady", badgeX + 20, badgeY + 0.5);
@@ -591,13 +591,13 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       // Full exact editorial line: "We" [W][I][L][L] "take deposits later." / "An assumption became a promise."
       const weSize = Math.round(clamp(tileW * 0.3, 24, 38));
       const postSize = Math.round(clamp(tileW * 0.32, 26, 40));
-      drawMaskedText("We", groupLeft, topY - 22, `800 ${weSize}px ${FONT}`, dark ? "#f4f4f5" : "#1a1512", easeOutQuint(inv(t, 1.92, 2.48)), "left", 24);
+      drawMaskedText("We", groupLeft, topY - 22, `800 ${weSize}px ${FONT}`, dark ? "#eef4fd" : "#1c1d1f", easeOutQuint(inv(t, 1.92, 2.48)), "left", 24);
       drawMaskedText(
         "take deposits later.",
         groupLeft,
         botY + postSize + 18,
         `800 ${postSize}px ${FONT}`,
-        dark ? "#f4f4f5" : "#1a1512",
+        dark ? "#eef4fd" : "#1c1d1f",
         easeOutQuint(inv(t, 2.04, 2.62)),
         "left",
         26,
@@ -607,7 +607,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
         groupLeft,
         botY + postSize + 50,
         `800 ${Math.round(clamp(tileW * 0.14, 14, 18))}px ${FONT}`,
-        dark ? "#ffa45c" : "#a63c06",
+        dark ? "#f5ab71" : "#9f4312",
         easeOutQuint(inv(t, 2.2, 2.78)),
         "left",
         18,
@@ -616,7 +616,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       // Soft optical veil fade at very start (replaces jerky ctx.filter blur for locked 60fps!)
       const openVeil = 1 - easeOutCubic(inv(t, 0, 0.58));
       if (openVeil > 0.01) {
-        ctx.fillStyle = `rgba(18,13,10,${openVeil * 0.55})`;
+        ctx.fillStyle = `rgba(10,15,24,${openVeil * 0.55})`;
         ctx.fillRect(0, 0, vw, vh);
       }
 

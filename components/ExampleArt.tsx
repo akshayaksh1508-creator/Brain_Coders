@@ -96,7 +96,11 @@ export function ExampleArt({ sample, busy, picked }: Props) {
           played = true;
           seen.disconnect();
           const returnAt = signature ? FLIP_AT + SIGNATURE_TURN_MS + SIGNATURE_HOLD_MS : UNFLIP_AT;
-          timers.current = [window.setTimeout(() => setOut(true), FLIP_AT), window.setTimeout(() => setOut(false), returnAt)];
+          // The way back starts counting once the word has turned, so a slow computer can't run both at once and show neither.
+          timers.current = [window.setTimeout(() => {
+            setOut(true);
+            timers.current = [window.setTimeout(() => setOut(false), returnAt - FLIP_AT)];
+          }, FLIP_AT)];
         },
         { threshold: 0.6 },
       );

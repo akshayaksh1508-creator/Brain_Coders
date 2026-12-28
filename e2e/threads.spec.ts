@@ -52,6 +52,25 @@ test("hover finds offscreen cards, click pins the thread and Escape clears it", 
   await expect(page.locator(".threads, [data-traced]")).toHaveCount(0);
 });
 
+for (const travelled of [1, 150, 300]) {
+  test(`resizing the window ${travelled}px into a scroll keeps the card and its line`, async ({ page, isMobile }) => {
+    test.skip(isMobile, "Both panels must be visible");
+    await page.setViewportSize({ width: 1080, height: 680 });
+    await photograph(page);
+    const phrase = page.locator(".bubble [data-source]").filter({ hasText: "assistant" });
+    await phrase.hover();
+    await page.waitForFunction((least) => document.querySelector(".board")!.scrollTop >= least, travelled, { polling: "raf" });
+    await phrase.click();
+    // The words rewrap, so a pointer left here could land on another phrase.
+    await page.mouse.move(0, 0);
+    await page.setViewportSize({ width: 1366, height: 820 });
+    // Long enough for the scroll that was under way to have finished.
+    await page.waitForTimeout(900);
+    await expect(page.locator(".thread-provides circle")).toHaveCount(1);
+    await expect(page.locator(".card[data-traced]")).toBeInViewport({ ratio: 0.99 });
+  });
+}
+
 test("keyboard and touch can follow a phrase without motion", async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await photograph(page);

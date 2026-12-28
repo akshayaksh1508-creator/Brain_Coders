@@ -22,24 +22,24 @@ const VAGUE_OBJECT = /\b(?:something|stuff|things|the usual|usual|the standard|s
 const WEBSITE = /\b(?:web ?site|site|web ?page|online presence|web presence)\b/i;
 
 const REQUEST =
-  /(?<=^(?:we|i)(?:'(?:re|m|ve))? .+ )and (?:also )?(?:need|want|require|would (?:like|love))\s+|(?:^|[,;!.]\s*)(?:(?:and|also|just|so|really) )*(?:needs?|wants?|require|looking for|would (?:like|love)|after|must[- ]haves?)\s*:?\s+|\b(?:we|i|they|the client)(?:(?:'d| would) (?:also |really |just )*(?:like|love|want|prefer)|(?:'ll| will)? ?(?:(?:also|really|definitely|just|only|still|basically|mainly|obviously|actually|now|do) )*(?:need|want|require|are after|am after|are looking for|am looking for|must have|have to have|(?:must|should) be able to|expect (?:the (?:web ?)?site|it) to)|'(?:re|m) (?:after|looking for|looking to (?:have|get|build)))\s*:?\s+/i;
+  /(?<=^(?:(?:we|i)(?:'(?:re|m|ve))?|[a-z]{3,}ing) .+ )and (?:also )?(?:need|want|require|would (?:like|love))\s+|(?:^|[,;!.]\s*)(?:(?:and|also|just|so|really) )*(?:needs?|wants?|require|looking for|would (?:like|love)|after|must[- ]haves?)\s*:?\s+|\b(?:we|i|they|the client)(?:(?:'d| would) (?:also |really |just )*(?:like|love|want|prefer)|(?:'ll| will)? ?(?:(?:also|really|definitely|just|only|still|basically|mainly|obviously|actually|now|do) )*(?:need|want|require|are after|am after|are looking for|am looking for|must have|have to have|(?:must|should) be able to|expect (?:the (?:web ?)?site|it) to)|'(?:re|m) (?:after|looking for|looking to (?:have|get|build)))\s*:?\s+|^(?:(?:and|also|so|but) )*(?:our|the|my) (?:[\w'-]+ )?(?:school|college|society|clinic|hospital|company|business|firm|office|shop|store|club|academy|studio|ngo|trust|foundation|association|committee|church|temple|hotel|restaurant|cafe|bakery|gym|salon|startup|brand|team) (?:wants|would (?:like|love)|is looking for)\s*:?\s+/i;
 const SITE_MUST =
   /^(?:(?:and|also|but|so|then) )*(?:it|this|(?:the |our |my )?(?:new )?(?:site|website|app|web ?page))(?:'ll| will)? (?:(?:also|really|just) )?(?:must|should|needs? to|need|needs|has to|have to|will need to|will need)\s+|^(?:must|should|needs to|has to)\s+(?:also )?/i;
-const BUILD_VERB = "build|make|add|create|design|include|set up|put(?: in)?|write(?! back)|develop|show|integrate|connect|link|display|redo|redesign|replace|move|migrate|translate|install|provide|give us|use|keep";
+const BUILD_VERB = "build|make|add|create|design|include|set up|put(?: in)?|write(?! back)|develop|show|integrate|connect|link|display|redo|redesign|replace|move|migrate|translate|install|provide|give us|use|keep|repair|rebuild|refresh|improve|fix(?! (?:up )?(?:(?:a|the|an|some) )?(?:time|date|day|call|meeting|appointment|price|budget)\\b)|update(?! (?:us|me|you|him|her|them|on|about)\\b)";
 const IMPERATIVE = new RegExp(`^(?:(?:and|also|then|just|so) )*(?:please |kindly |pls |plz )*(?:also )?(?:${BUILD_VERB})\\s*:?\\s+`, "i");
 const ASK_YOU = new RegExp(
   `\\b(?:(?:can|could|would|will) (?:you|u)|we(?:'d)? (?:need|want|like) you to|you(?:'ll| will)? (?:need to|should|must|have to)|you will|you'll)\\s+(?:please |also |just )*(?=(?:${BUILD_VERB}|take|shoot|sort|handle|do)\\b)`,
   "i",
 );
-const KEEPS_VERB = /^(?:write|design|redo|redesign|replace|move|migrate|translate|connect|link|integrate|show|display|use|keep|take|shoot|handle|install)\b/i;
+const KEEPS_VERB = /^(?:write|design|redo|redesign|repair|rebuild|refresh|improve|fix|update|replace|move|migrate|translate|connect|link|integrate|show|display|use|keep|take|shoot|handle|install)\b/i;
 const OTHERS_MUST = /^(.{2,60}?)\s+(must|should|needs? to|has to|have to|needs?|requires?|will need to|(?:is|are) (?:needed|required|essential|important|a must|necessary))\b/i;
 const SUPPLY =
   /^(?:(?:and|also|but|then|so) )*(?:(?:i|we|he|she|they|my (?:\w+ ){1,2}?|our (?:\w+ ){1,2}?|[A-Z]\w+ ))\s?(?:'ll|will|can|could|might|may|(?:'re|are|'m|am) (?:going to|happy to)|have to|has to)\s+(?:(?:also|then|be able to|probably|just) )*(?:be )?(send|sending|gather|compile|provide|providing|supply|supplying|give|share|write|handle|take care of|upload|bring|shoot|email|forward|whatsapp|arrange|organi[sz]e|buy|purchase|register|sort out|sort|do|pay for|prepare|collect|pass on|drop off|choose|pick)\s+(?:you |over |across |on )*(.+)$/i;
-const SUPPLIED_BY_US = /^(.+?) (?:will be|is being|are being|is|are) (?:provided|supplied|sent|written|handled|done|taken|made|designed|drawn|prepared) by (?:us|me|our \w+|my \w+)\b/i;
+const SUPPLIED_BY_US = /^(.+?) (?:will be|is being|are being|is|are) (?:provided|supplied|sent|shared|given|uploaded|emailed|written|handled|done|taken|made|designed|drawn|prepared) by (?:us|me|our \w+|my \w+)\b/i;
 const MATERIAL =
   /\b(?:logo|photos?|photographs?|pictures?|pics?|images?|videos?|text|copy|content|wording|domain|hosting|brand(?:ing)?|menu|prices|price list|colou?rs|fonts?|artwork|brochures?|descriptions?|testimonials|reviews|bios?|profiles?|icons?|illustrations?|drawings?|captions?|lists?|reports?|pdfs?|files?|documents?|leaflets?|flyers?|itinerar(?:y|ies)|catalogues?|details|tips|articles?|recipes?|case stud(?:y|ies)|translations?|spreadsheets?|information|write-?ups?|docs?|slides?|music|audio|recordings?|scripts?|footage|clips?|storyboards?|voice[- ]?overs?|narration|subtitles?)\b/i;
 const HELPER =
-  "(?:(?:my|our|the) (?:\\w+ )?(?:daughter|son|wife|husband|partner|nephew|niece|brother|sister|cousin|friend|colleague|mother|father|mum|mom|dad|supplier|designer|photographer|writer|copywriter|illustrator|assistant|manager|secretary|director|principal|owner|printer|editor|volunteer|intern|agency)|someone (?:from|on|in|at) (?:our|my|the) \\w+|one of (?:us|our \\w+))";
+  "(?:(?:my|our|the) (?:\\w+ )?(?:daughter|son|wife|husband|partner|nephew|niece|brother|sister|cousin|friend|colleague|mother|father|mum|mom|dad|supplier|designer|photographer|writer|copywriter|illustrator|assistant|manager|secretary|director|principal|owner|printer|editor|volunteer|intern|agency|associate|employee|teacher|accountant|lawyer|coach|chef|trainer|team)|someone (?:from|on|in|at) (?:our|my|the) \\w+|one of (?:us|our \\w+))";
 const LEAD_IN = "^(?:(?:and|also|but|then|so) )*";
 /** "My sister is drawing the icons", "Our printer sends the artwork", "The report will come from us". The first group is what they supply. */
 const HELPER_SUPPLIES: RegExp[] = [
@@ -150,7 +150,7 @@ const OPINION = /\b(?:i|we) (?:think|guess|suppose)\b/i;
 /** "Launch TBC" is about the launch, not about whatever came before. */
 const ABOUT_ITSELF = /^(?:(?:the|our|my) )?(?:launch|budget|costs?|price|time|start|version|stage)\b(?! (?:permitting|allowing|2|two|3|three)\b)/i;
 
-const REASON_AFTER = new RegExp(`\\s*(?:,|\\bas\\b|\\bbecause\\b|\\bsince\\b)\\s*(?:(?:the|our|all) )?(?:${PEOPLE}|we|i|they|it|it's|that|that's|this|nobody|no one|everyone)\\b.*$`, "i");
+const REASON_AFTER = new RegExp(`\\s*(?:,|\\bas\\b|\\bbecause\\b|\\bsince\\b)\\s*(?:(?:the|our|all) )?(?:${PEOPLE}|we|i|they|it|it's|that|that's|this|nobody|no one|everyone)\\b.*$|\\s*,\\s*(?:our|my|the|his|her) (?:[\\w'-]+ ){1,2}(?:hates?|dislikes?|said|says?|don't|doesn't|prefers?|thinks?|never|always|finds?)\\b.*$`, "i");
 const NOT_CONTENT = /\b(?:payments?|bookings?|orders?|delivery|deliveries|enquir(?:y|ies)|calls?)\b/i;
 const UNNAMED = /^(?:them|it|those|these|that|this)\b|^(?:both|all|everything|more|some|one|you|us)$/i;
 const BUSINESS_AIM = /^(?:our |the |main )*(?:aim|goal|purpose|objective|target|background)s?\s*(?::|\bis\b)/i;
@@ -178,6 +178,7 @@ const OTHER_VOICE = /\b(?:friend|nephew|niece|cousin|brother|sister|partner|(?:a
 
 const NEVER_SPLIT = /\b(front and centre|front and center|terms and conditions|before and after|click and collect|food and drink|black and white|q and a|pick and mix|privacy and cookies|name and address|date and time)\b/gi;
 const LANGUAGE = "(?:english|hindi|tamil|telugu|kannada|malayalam|marathi|bengali|gujarati|punjabi|urdu|arabic|french|spanish|german|italian|portuguese|dutch|polish|welsh|irish|chinese|mandarin|japanese|korean|russian|turkish|greek)";
+const ONE_LANGUAGE = new RegExp(`^(?:(?:and|but|so|also|please|${CORRECTS})[\\s,:.!-]+)*(?:(?:make|keep|do) (?:it|this|the (?:site|website)) )?(?:(?:only|just) (?:in )?${LANGUAGE}|(?:in )?${LANGUAGE} (?:only|alone))(?: (?:please|for now|instead|is (?:fine|enough|ok(?:ay)?)))*[\\s.!]*$`, "i");
 const LANGUAGES = new RegExp(`\\b${LANGUAGE}(?:(?:, (?:and )?| and | & )${LANGUAGE})+\\b`, "gi");
 const JOINER = /\S\s+(?:with|for|showing|about|where|that|to|like|of|so|which|between|from|by|without|per|in|on)\b/i;
 const OPENS_WITH_DOUBT = /^(?:(?:and|also|but|or) )*(?:(?:we|i)(?:'re| are|'m| am) (?:also )?(?:considering|thinking (?:of|about)|toying with)|maybe|perhaps|possibly|probably|potentially|could|can|should|might|would)\b/i;
@@ -431,7 +432,7 @@ function itemsFrom(rawObject: string): Items {
       continue;
     }
     const pageLike = allPages || (PAGE_NOUN.test(title) && !JOINER.test(title) && !KEEPS_VERB.test(title) && !EDITS.test(title) && !/\bcan\b/i.test(title));
-    titles.push(upperFirst(pageLike && !/\bpages?$/i.test(title) ? `${title} page` : title));
+    titles.push(upperFirst(pageLike && !/\bpages?\b/i.test(title) ? `${title} page` : title));
     if (part.includes("?")) doubtful.push(titles[titles.length - 1]);
   }
   return { titles, style, doubtful };
@@ -447,13 +448,17 @@ function subjectOf(text: string): string {
   let core = text.trim().replace(/^(?:(?:things|points|still) )?(?:to (?:be )?)?(?:confirm(?:ed)?|decided?|discuss(?:ed)?|open(?: questions?)?|ideas?|wish ?list|tb[cd])\s*:\s*/i, "").replace(/(?:\s+(?:tho|though|lol|haha|btw))*[\s.!?]+$|(?:\s+(?:tho|though|lol|haha|btw))+$/i, "").replace(/^.*\b(?:said|says|told(?: us| me| them)?|suggest\w*|propos\w*|thinks?|recommend\w*)\s+(?:that )?/i, "");
   core = core.replace(/^.*\bdecided\b(?: yet)?(?: (?:whether|if|on|about))*(?: (?:to|we (?:need|want|should)) )?/i, "").replace(/^(?:(?:maybe|perhaps|and|also|but) )*(?:could|can|should|might|would) (?:the |our |my )?(?:(?:web ?)?site|page|app) (?:also )?(?:be|have|work|include|support|show) /i, "");
   core = core.replace(/^(?:customers?|visitors?|people|users?|patients?|members?|guests?|staff) (?:should|must|could|might|can|to) (?:be able to )?/i, "");
-  for (let i = 0; i < 3; i++) core = core.replace(HEDGE_TAIL, "");
+  for (let i = 0; i < 3; i++) core = core.replace(HEDGE_TAIL, "").replace(/(?<![\s,])[\s,]+(?:(?:also|too|as well)[\s,]+)?(?:but|though|although)[\s,]*$/i, "");
   const lead = HEDGE_LEAD.exec(core);
   if (lead && lead[0].length < core.length) core = core.slice(lead[0].length);
   core = core.replace(/^((?:the |our |my )?(?:\w+ ){1,2})be (?=in\b|on\b|available\b)/i, "$1");
   // "if budget allows, add a blog": the thing is after the condition.
   const condition = /^[^,]*\b(?:allows?|permits?|possible|time|works? out)\b,?\s*(?:then |please )?(?:add |include |have |we'd like |we could (?:add|have) )?(.+)$/i.exec(core);
   if (condition) core = condition[1];
+  // "an app but that's probably next year", "an Instagram feed would be cute but not essential"
+  core = core.replace(/(?<=\S)[\s,]+(?:but (?:that|it)(?:'s| is| can| could| may| might)\b.*|(?:would|might|could) be (?:cute|nice|good|great|cool|lovely|fun|handy|useful|helpful)\b.*)$/i, "");
+  // "a sign-up form, if that is easy to do": the condition is not a second thing.
+  core = core.replace(/(?<=\S),\s*(?:if|when|once|as long as|provided)\b[^,]*$/i, "");
   return tidy(core);
 }
 
@@ -483,6 +488,7 @@ function excludedTitles(text: string): string[] | null {
     /\b(?:need|want|like) to (?:get rid of|remove|drop|avoid|skip|exclude|leave out|scrap|ditch|stop|lose)\s+(?:the |any |a |an )?(.+)$/i.exec(text) ??
     /\b(?:need|want|have) (?:no|zero)\s+(.+)$/i.exec(text) ??
     /^(.+?) (?:is|are|will be|must be|should be|to be) (?:explicitly )?(?:excluded|out of scope)(?: from (?:this |the )?(?:project|scope|quote|contract))?[.!]*$/i.exec(text) ??
+    /^(.+?) (?:should|must|can) ?(?:not|n't) be (?:on|in|part of|included|added|shown|possible|available|there)\b/i.exec(text) ??
     /^(.+?) (?:is not|isn't|are not|aren't|not) (?:needed|required|necessary|wanted|included|allowed|permitted)\b/i.exec(text) ??
     /\b(?:don't|do not) (?:need|want) (to .+)$/i.exec(text);
   // "We don't want it to be slow" stays whole.
@@ -692,6 +698,11 @@ class Reader {
       this.add({ title: "Mobile-friendly layout", home: "confirmed", reading: "confirmed", evidence, rank: 0 });
       return;
     }
+    // "Actually, make it only English" is about the languages asked for earlier, wherever they were.
+    if (ONE_LANGUAGE.test(text)) {
+      const languages = this.drafts.find((draft) => draft.home === "confirmed" && new RegExp(LANGUAGES.source, "i").test(draft.title));
+      if (languages) return this.doubt(languages, evidence, undefined, "Changed later on");
+    }
     const whole = text;
     const change = CORRECTION.exec(text)?.[0].length ?? 0;
     if (change && change < text.length) {
@@ -755,6 +766,11 @@ class Reader {
       // "Maybe £600." after a budget and "maybe 20 March" after a date give a second figure.
       const figure = hedge ? text.replace(hedge, " ").trim() : "";
       if ((onlySum(figure) || (onlyDate(figure) && this.drafts.some((draft) => draft.topic === "deadline"))) && this.correct(figure, text, evidence, clause)) return;
+      // "10k." by itself is what they have to spend.
+      if (!hedge && !change && !budgetIn(text) && !text.includes("?") && /^\W{0,2}\d/.test(text) && onlySum(text) && new RegExp(MONEY, "i").test(text) && !this.drafts.some((draft) => draft.topic === "budget")) {
+        const sum = budgetIn(`budget ${text}`);
+        if (sum?.hasAmount) return this.budget(sum, evidence, null);
+      }
       const doubt = this.doubtOnly(text, hedge);
       if (doubt) return this.putOff(text, doubt, evidence, clause) ? undefined : "unread";
     }
@@ -899,7 +915,8 @@ class Reader {
     if (object === null) return /\b(?:we're|we are|i'm|i am|we run|i run|i own|we own|our (?:business|company|studio|shop)|we sell|we make|we offer|we've|my name|based in|located)\b/i.test(text) ? "background" : "unread";
 
     if (GOAL.test(object)) return "background";
-    const asksMe = ASK_YOU.test(text);
+    // "Can you update the menu and add a gallery?" asks for both.
+    const asksMe = ASK_YOU.test(text) || Boolean(IMPERATIVE.test(text) && clause.previous && ASK_YOU.test(plain(slice(this.message, clause.previous))));
     // "A blog?" is a question, not a request. "Can you add a blog?" is one.
     if (!asksMe && /(?:^|[^?])\?[\s)]*$/.test(text)) return this.open(rest, evidence, "?");
 
@@ -953,6 +970,9 @@ class Reader {
     const object = this.rawObject(text, scope, clause);
     // "We want it simple, with a gallery" is about the look, and then the gallery.
     const it = object && /^(?:it|this|everything)\s*,?\s+(.+)$/i.exec(object.trim())?.[1];
+    // "We need it rebuilt with a gallery" asks for the gallery.
+    const rebuilt = it && /^(?:(?:re)?(?:built|done|made|designed|developed|created))\s+(with (?!(?:you|me|us|him|her|them|care|love)\b).+)$/i.exec(it)?.[1];
+    if (rebuilt) return rebuilt;
     if (it && (lookThen(it) || styleOnly(it) || /^with(?! (?:you|me|us|him|her|them)\b)/i.test(it))) return it;
     // "need it in 3 weeks" is about the site itself, not a piece of work.
     return object && (/^(?:it|this|that|them)\b(?! to\b)/i.test(object.trim()) || POINTS_BACK.test(object.trim())) ? null : object;
@@ -1018,7 +1038,7 @@ class Reader {
     if (!subject || !contentTokens(subject).length || onlyDoubt(subject)) return "unread" as const;
     const later = LATER.test(text) || LATER.test(hedge);
     for (const item of listItems(subject.replace(/\s+\bor\b\s+/gi, ", "))) {
-      const name = tidy(item);
+      const name = tidy(item.replace(/^\s*(?:and )?(?:needs?|wants?)\s+(?=\S)/i, ""));
       if (!name) continue;
       this.add({ title: `${upperFirst(name)}, maybe${later ? " later" : ""}`, home: "ask", reading: "unclear", evidence, rank: RANK.feature, hedge, question: openQuestion(name) });
     }
@@ -1088,6 +1108,9 @@ const AUDIENCE = /\b(?:staff|admins?|team|customers?|visitors?|members?|guests?|
 const keyOf = (card: Pick<Draft, "title">) =>
   contentTokens(card.title.replace(/, maybe(?: later)?$/, "").replace(AUDIENCE, " ")).filter((word) => !/^(?:launch|now|later|first|start|simple|basic)$/.test(word)).sort();
 
+/** What a title says about the thing it names: "with 20 products", "for 3 flavours". */
+const DETAILS = /(?<=\S)\s+(?:with|for|of|to|that|which|where|showing|so|from|by|in|on)\b.*$/i;
+
 function sameThing(a: Draft, b: Draft): boolean {
   const [first, second] = [keyOf(a), keyOf(b)];
   if (!first.length || !second.length) return false;
@@ -1102,6 +1125,12 @@ function sameThing(a: Draft, b: Draft): boolean {
     if (/\b(?:might|may|could)\b/i.test(tentative.title) && sure.every((word) => doubt.includes(word)) && sure.includes(contentTokens(tentative.title)[0])) return true;
   }
   const loose = (a.reading === "exclusion") !== (b.reading === "exclusion");
+  if (loose) {
+    // "Scrap the store" is about "Online store with 20 products". What follows "with" only describes it.
+    const [no, yes] = a.reading === "exclusion" ? [a, b] : [b, a];
+    const [ruledOut, asked] = [keyOf(no), keyOf({ title: yes.title.replace(DETAILS, "") })];
+    if (asked.length && ruledOut.every((word) => asked.includes(word)) && asked.length - ruledOut.length < 2) return true;
+  }
   return small.every((word) => large.includes(word)) && (small.length === large.length || (loose && large.length - small.length < 2));
 }
 

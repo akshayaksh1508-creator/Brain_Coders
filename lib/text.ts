@@ -172,7 +172,7 @@ const EMPTY_WORDS = new Set(
   ("a an the and but or so also then though although while plus we i it that this they them you is are be was will would can could " +
     "may might maybe perhaps possibly probably potentially eventually ideally hopefully later soon now yet still just only not no never " +
     "don't isn't doesn't won't can't if possible at for in on of to launch first start future urgent essential please really too either " +
-    "wait come after day point some hi hello hey thanks sure need needed want do one ok okay tho lol u me yes yeah actually sorry ").split(" "),
+    "wait come after day point some hi hello hey thanks sure need needed want do one ok okay tho lol u me yes yeah actually sorry easy easier doable feasible affordable difficult hard expensive ").split(" "),
 );
 
 const namesNothing = (text: string) =>

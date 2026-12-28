@@ -1,76 +1,85 @@
-/* Dark mode is soft black with neutral greys. Lighter layers sit in front, and orange is kept for what matters. */
-:root { color-scheme: light; --bar: #d3ccc5; --bar-near: #a89e94; }
+/* Dark mode is deep blue slate. Lighter layers sit in front, and orange is kept for what matters. */
+:root { color-scheme: light; --bar: #c5cbd5; --bar-near: #929baa; }
 /* Only on screen. A printed page always uses the light colours. */
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bar: #3a3a3f;
-    --bar-near: #6b6b73;
-    --brand-hover: #ff9343;
-    --brand-ink: #ffa45c;
-    --soft: #2b2b2e;
-    --soft-hover: #37373b;
-    --faint: #242426;
-    --line-brand: #8a5327;
+    --bar: #414a58;
+    --bar-near: #747e8d;
+    --brand-hover: #ffa159;
+    --brand-ink: #f5ab71;
+    --soft: #3d4654;
+    --soft-hover: #4a5465;
+    --faint: #343c4a;
+    --line-brand: #5a6576;
 
-    --page: #111113;
-    --card: #1b1b1d;
-    --bubble: #27272a;
-    --sunk: #151517;
-    --line: #333337;
-    --ink: #f4f4f5;
-    --body: #d8d8dc;
-    --muted: #a8a8b0;
+    --brand: #fa852f;
+    --on-brand: #241104;
+    --word-side: #9d4613;
+    --surface: #19202b;
+    --well: #101621;
+    --tile-top: #fc964d;
+    --cast: rgb(3 7 14 / 50%);
+    --page: #19202b;
+    --card: #2d3441;
+    --bubble: #2d3441;
+    --sunk: #121924;
+    --line: #414a58;
+    --ink: #eef4fd;
+    --body: #d3dbe8;
+    --muted: #afb8c7;
 
-    --confirmed: #86e0a5;
-    --confirmed-tint: #14301e;
-    --unclear: #f3d16a;
-    --unclear-tint: #33290c;
-    --missing: #a6c8ff;
-    --missing-tint: #182944;
-    --excluded: #cbd0d8;
-    --excluded-tint: #2d2e33;
-    --review: #ffaaa5;
-    --review-tint: #371a1c;
-    --idea: #7bdfd0;
-    --idea-tint: #10312d;
-    --job: #d6b9f8;
-    --job-tint: #2c2141;
+    --confirmed: #a1dbaf;
+    --confirmed-tint: #344839;
+    --unclear: #e3c78a;
+    --unclear-tint: #4c4125;
+    --missing: #a3cffe;
+    --missing-tint: #344455;
+    --excluded: #c2cbdb;
+    --excluded-tint: #3f4756;
+    --review: #feb5af;
+    --review-tint: #4b3639;
+    --idea: #85ddd7;
+    --idea-tint: #2c4946;
+    --job: #d3befa;
+    --job-tint: #453e53;
 
-    --col-confirmed: #35c46c;
-    --col-provides: #ab84e0;
-    --col-ask: #e3b325;
-    --col-excluded: #929aa7;
+    --col-confirmed: #65c281;
+    --col-provides: #b298e3;
+    --col-ask: #e7bf57;
+    --col-excluded: #8799b7;
 
-    --stage: #161618;
+    --stage: #111722;
     --word-face: #f7741a;
 
-    --control-line: #717178;
-    --mark: #5f3614;
-    --check: #24200f;
-    --check-line: #6e5c1c;
-    --review-chip: #4d2223;
-    --asked: #14301e;
-    --approved: #15231a;
-    --wash-confirmed: #15231a;
-    --wash-provides: #211c2c;
-    --wash-ask: #242013;
-    --wash-excluded: #222327;
-    --edge-gap: #111113e6;
-    --slab: #323236;
-    --slab-top: #202023;
-    --lift: rgb(0 0 0 / 46%);
-    --sheen: linear-gradient(145deg, #ffffff0a, transparent 50%);
-    --card-edge: 0 1px #2c2c30, 0 2px #232326, 0 3px #060607, 0 8px 14px -5px #000000a6;
+    --control-line: #747e8d;
+    --mark: #694626;
+    --check: #3f3a2d;
+    --check-line: #7d6d3d;
+    --review-chip: #5b3d3d;
+    --asked: #344839;
+    --approved: #2c3f3b;
+    --wash-confirmed: #2c3f3b;
+    --wash-provides: #393a54;
+    --wash-ask: #434036;
+    --wash-excluded: #384150;
+    --edge-gap: #111722e6;
+    --slab: #3c4451;
+    --slab-top: #1f2734;
+    --lift: rgb(3 7 14 / 54%);
+    --sheen: none;
+    --card-edge: 0 1px 2px #03070e66;
     --will-top: #ffffff;
-    --will: #e8e8ea;
-    --will-side: #85858c;
-    --will-ink: #1a1a1c;
-    --booth: radial-gradient(ellipse at 50% 42%, #27272a 4%, #161618 55%, #0c0c0d 110%);
+    --will: #e4e9f1;
+    --will-side: #808a9a;
+    --will-ink: #19202b;
+    --booth: radial-gradient(ellipse at 50% 42%, #242c3a 4%, #111722 55%, #0a0f18 110%);
   }
+  /* The browser's own dark tick box is brown-grey, so the empty one takes the card's slate. */
+  :root[data-theme="dark"] .ai-choice input:not(:checked) { appearance: none; margin: 0; border: 1.5px solid var(--control-line); border-radius: 3px; background: var(--card); }
   :root[data-theme="dark"] :is(.card-back, .qflight-chip) { box-shadow: 0 10px 26px var(--lift); }
-  :root[data-theme="dark"] .sheet::backdrop { background: rgb(0 0 0 / 58%); }
-  @media (min-width: 900px) { :root[data-theme="dark"] .sheet-menu::backdrop { background: rgb(0 0 0 / 24%); } }
+  :root[data-theme="dark"] .sheet::backdrop { background: rgb(3 7 14 / 62%); }
+  @media (min-width: 900px) { :root[data-theme="dark"] .sheet-menu::backdrop { background: rgb(3 7 14 / 28%); } }
 }
 
 /* Switch */

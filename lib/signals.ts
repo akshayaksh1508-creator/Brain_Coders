@@ -61,13 +61,18 @@ export const VAGUE =
   /\b(?:modern|simple|clean|nice|nice-looking|good|good-looking|great|cool|sleek|beautiful|pretty|attractive|professional|premium|elegant|minimal(?:ist)?|fresh|classy|stylish|unique|catchy|eye-catching|trendy|high[- ]quality|quality|user[- ]friendly|easy to use|easy to navigate|fast|basic|proper|amazing|awesome|luxur(?:y|ious)|friendly|warm|fun|bold|decent|calm|quiet|serious|co[sz]y|playful|colou?rful|trustworthy|polished|airy|bright|slick|inviting|welcoming|chic|rustic|vibrant|timeless|understated|fancy|tidy|uncluttered|energetic|youthful)\b/gi;
 
 const EXACT_DATE = `\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:${MONTHS})\\b(?:\\.?,? \\d{4})?|(?:${MONTHS})\\.? \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}`;
+/** May the month. "We may add it" is the other one. */
+const MAY_MONTH =
+  "(?:(?<=\\b(?:in|by|before|until|till|of|early|mid|late|this|next|for|from|since|on|during|around|about|end|is|date|deadline|launch|live|due|ready|or|and|to)[ -])|(?<=[:;,(/-] ?)|(?<=^\\s*))" +
+  "may\\b(?: \\d{4}\\b|(?=[\\s.,;:!?)]*$|[.,;:!?)]|\\s+(?:or|and|please|if|at|is|would|works|latest|so|for|with|because|but|when|next|this)\\b))";
 const LOOSE_DATE = [
   "\\d{1,2}[/.]\\d{1,2}(?:[/.]\\d{2,4})?",
   `(?:the )?(?:end|start|beginning|middle) of (?:the |next |this )?(?:${MONTHS}|month|week|year|summer|quarter)`,
   `(?:early|mid|late)[- ](?:${MONTHS})`,
   `(?:next|this) (?:week|month|year|summer|winter|spring|quarter|weekend|${WEEKDAYS})`,
   "(?:about |around |roughly )?(?:\\d+|an?|one|two|three|four|five|six|eight|ten|twelve|a couple of|a few)(?:[- ](?:to[- ])?\\d+)? (?:days?|weeks?|months?)",
-  `(?:${MONTHS})(?: \\d{4})?\\b`,
+  `(?:${MONTHS.replace("|may|", "|")})(?: \\d{4})?\\b`,
+  MAY_MONTH,
   `(?:${WEEKDAYS}|tomorrow|christmas|diwali|eid|easter|holi|onam|pongal|new year(?:'s)?|summer|winter|spring|then)\\b`,
 ].join("|");
 const RUSH = /\b(?:as soon as possible|a\.?s\.?a\.?p\.?|soon(?:er)?|quickly|quick|urgent(?:ly)?|right away|straight away|immediately|in a hurry|no rush|no hurry|speedy)\b/i;
@@ -157,7 +162,7 @@ const LIMIT = new RegExp(
     `\\b(?:need|want|get|have) (?:it|this|everything|the (?:site|website))(?: \\w+)? for (?:under |below |less than |up to |max )?(?:${SUM})`,
     `^(?:(?:no|not) more than|(?:don't|do not|can't|cannot) (?:go|be) (?:over|above|more than)|max(?:imum)?) (?:${SUM})`,
     `^(?:under|below|less than|up to) (?:${SUM})[^\\s]*(?:,? (?:max|total|in total|all in|please|pls|if possible|ideally|tops))*[\\s.!]*$`,
-    `^(?:about |around |up to )?(?:${SUM})[^.\\s]*(?: \\w+)? (?:max(?:imum)?|tops|or less|or under|at most|in total|all in)\\b`,
+    `^(?:about |around |up to )?(?:${SUM})[^.\\s]*(?: \\w+)? (?:max(?:imum)?|tops|or less|or under|at most|(?:in )?total|all in)\\b`,
     `\\b(?:we|i) (?:can|could) (?:go|stretch|manage)(?: up)?(?: to)? (?:${SUM})`,
   ].join("|"),
   "i",

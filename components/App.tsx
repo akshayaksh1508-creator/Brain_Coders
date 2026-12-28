@@ -12,6 +12,12 @@ import { KeynoteIntro } from "./KeynoteIntro";
 import { PasteScreen } from "./PasteScreen";
 import { ThemeToggle } from "./ThemeToggle";
 
+/** The first words of a message, cut between words. */
+const opening = (message: string) => {
+  const line = message.trim().replace(/\s+/g, " ");
+  return line.length <= 60 ? line : `${line.slice(0, 60).replace(/\s+\S*$/, "")}…`;
+};
+
 export function App({ aiReady = false }: { aiReady?: boolean }) {
   const [message, setMessage] = useState("");
   const [projectType, setProjectType] = useState<ProjectType>("website");
@@ -67,8 +73,24 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
       setStorageError(false);
     } catch { setStorageError(true); }
   },[state]);
+  /** The board gets its own place in the browser's history, so Back returns to the message and not to another site. */
+  const showBoard = () => {
+    if (!window.history.state?.briefBoard) window.history.pushState({ briefBoard: true }, "");
+    setScreen("board");
+  };
+  useEffect(() => {
+    const moved = () => {
+      // A jump to a column on a phone also counts as a move, but it stays on the board.
+      if (window.location.hash) return;
+      setArriving(false);
+      setScreen(window.history.state?.briefBoard && state ? "board" : "paste");
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
+  }, [state]);
   const clearHash = () => {
-    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   };
 
   if (screen === "board" && state) {
@@ -97,12 +119,12 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
         <div className="br-review">
           <p>These briefs and their version histories are stored on this browser only. Anyone with access to this browser can read them.</p>
           {saved.map(b=><article key={b.projectId}>
-            <strong>{b.client||b.review.message.slice(0,55)}</strong>
-            <p>{b.projectType} · {b.versions?.length??0} locked versions</p>
+            <strong>{b.client||opening(b.review.message)}</strong>
+            <p>{b.projectType} · {b.versions?.length??0} locked {b.versions?.length===1?"version":"versions"}</p>
             <button className="button primary small" onClick={()=>{
               setLibrary(false);setArriving(false);setAi({state:"off"});setUseAi(false);
               setMessage(b.review.message);setProjectType(b.projectType??"website");
-              dispatch({type:"openProject",board:b});setScreen("board");
+              dispatch({type:"openProject",board:b});showBoard();
             }}>Open project</button>
             <button className="button ghost small" onClick={()=>{
               if(!window.confirm("Remove this saved project and its local version history?"))return;
@@ -123,7 +145,7 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
         {saved.length>0&&<button className="button ghost small br-library" onClick={()=>setLibrary(true)}>Saved ({saved.length})</button>}
         {state && (
           <span className="actions always">
-            <button type="button" className="button soft" onClick={() => { setArriving(false); setScreen("board"); }}>Back to your board</button>
+            <button type="button" className="button soft" onClick={() => { setArriving(false); showBoard(); }}>Back to your board</button>
           </span>
         )}
         <ThemeToggle />
@@ -142,7 +164,7 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
           if (fresh) dispatch({ type: "sort", message, projectType });
           if (fresh || (useAi && ai.state !== "done" && ai.state !== "reading")) void readWithAi();
           setArriving(fresh);
-          setScreen("board");
+          showBoard();
           window.scrollTo(0, 0);
         }}
       />

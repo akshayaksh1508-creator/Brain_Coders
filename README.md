@@ -32,6 +32,18 @@ Start a new brief and paste this:
 4. Open **Client review** and download the client's page. It opens in any browser with no account. The client answers, approves and sends back a small file.
 5. Import that file. You see a preview before anything changes. Approval stays on v1, and a new version needs a new answer.
 
+## What we added after Round 2
+
+We named three improvements at Round 2. All three are in the app.
+
+| We said | What it does now | Try it |
+| --- | --- | --- |
+| Reopen a project and compare versions | Locking a version saves the project in the browser. **History** shows the old and new wording side by side with the client's sentence under both. A saved project can be removed with all its versions. | Lock v1, edit a card, close the tab, come back, then **Saved**, **Open project** and **History**. |
+| Check a separate quote against the locked brief | Flags work that was added, left out or given to the wrong person, and opens the card behind each warning. We promised 12 planted mistakes and tested 46. | The quote above. |
+| Review missed requirements one at a time | Each AI suggestion sits beside the client's words with **Add to questions** and **Dismiss**. A quote that isn't in the message is dropped, and the board works without AI. | Tick **Also ask AI**, then sort "We need a menu page and a contact form. My cousin keeps calling us because nobody can find where to park. No blog." |
+
+We also added a client approval page, Hinglish and Hindi, better reply matching, quick answers on missing cards, dark mode, and Back and Forward between the message and the board.
+
 ## Run it
 
 You need Node.js 20.9 or newer.
@@ -100,6 +112,7 @@ npm run evaluate    # sample requests and edits, scored, including messy Hinglis
 - Website, branding and video requests in English, Hinglish or Hindi, up to 4,000 characters.
 - Hinglish and Hindi are the newest part. On 12 chats the rules had never met, they found 62% of settled facts, up from 30%, and 1 of 36 settled cards was wrong. After fixing those misses they find 74% of the same chats. A model wrote the chats, so real ones may go worse. [See every miss](evaluation/README.md#messy-chats-hinglish-and-hindi-25-december-2026).
 - It reads with written rules. They found 67% of settled facts in our first evaluation and 95% after we fixed the mistakes it showed, on the same messages. A separate check on ten new messages found about 77%, with about 10 of 60 settled items wrong. We have fixed some of those causes since. Long, chatty messages are still the weak spot. Most of what it misses lands under "Not used yet", where you can ask about it. A card can still be settled wrongly, so read the board before you quote.
+- On 29 December we wrote ten new messages and their expected answers before running them. It placed 45 of 55 facts (82%) and settled none wrongly. After two fixes it places 49. The rest stay under "Not used yet".
 - A question chosen for one feature may need rewording. Every question can be edited.
 - An edit that rephrases a line with new words can get a "Check this" warning even when the meaning is the same.
 - One active board per tab. Saved projects persist in browser storage on the same origin and profile. Local files can have different storage behavior across browsers. Clearing site data removes them. Simultaneous edits from different tabs are unsupported. A storage error is shown if saving fails.
@@ -109,15 +122,17 @@ npm run evaluate    # sample requests and edits, scored, including messy Hinglis
 
 ## Verification
 
-Results on 28 December 2026:
+Results on 28 and 29 December 2026:
 
 | Check | Result |
 | --- | --- |
+| Clean copy | `npm install`, `npm test`, `npm run build` and `npm run demo` all work from a fresh folder |
 | Types and production build | Passed |
-| Unit tests | 1,261 passed in 29 files |
-| Browser tests, desktop and phone | 150 in the full run, including the 12 AI tests: 137 passed, 11 were skipped and 2 failed. Both failures were one reply animation test that missed a short animation, on desktop and on phone. Run alone, it passed 6 times out of 6. |
+| Unit tests | 1,290 passed in 30 files |
+| Browser tests, desktop and phone | 166 in the full set, including the 12 AI tests: 151 passed and none failed. The other 15 were skipped, mostly because they only apply to one screen size. |
 | Light and dark mode | Text on the main screens has at least 4.5:1 contrast in both |
 | 20 more project briefs | 40 of 40 runs completed on desktop and phone |
+| Quote check | 46 of 46 seeded mistakes flagged, and no false alarms on 24 clean quotes. We fixed the rules using these quotes, so expect a lower score on new ones. They are in `tests/agreement.test.ts` and `tests/outgoing.test.ts`. |
 | Quote check, offline copy | Five warnings on the risky quote, none on the matching one |
 | AI on Groq | No failures on 14 sample chats and no change to any checklist |
 

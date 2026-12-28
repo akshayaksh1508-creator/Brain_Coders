@@ -38,7 +38,7 @@ function History({state,board}:{state:Board;board:BoardView}) {
       </select></label>)}</div>
     {list[from].project!==name&&<div className="br-compare"><div className="br-before">{list[from].project}</div><div className="br-after">{name}</div></div>}
     {JSON.stringify(list[from].background)!==JSON.stringify(context)&&<div className="br-compare"><div className="br-before">{contextText(list[from].background)||"No background"}</div><div className="br-after">{contextText(context)||"No background"}</div></div>}
-    <p role="status">{diff.length ? diff.length+" changed cards":"No card changes."}</p>
+    <p role="status">{diff.length ? diff.length+(diff.length===1?" changed card":" changed cards"):"No card changes."}</p>
     {diff.map(({a,b,id})=><div className="br-compare" key={id}>
       <div className="br-before"><ItemText item={a}/></div><div className="br-after"><ItemText item={b}/></div>
     </div>)}

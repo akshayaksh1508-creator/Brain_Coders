@@ -93,7 +93,7 @@ test("a printed board is always light", async ({ page }) => {
   await page.locator(".paste-sort").click();
   await expect(page.locator(".column")).toHaveCount(4);
   await page.emulateMedia({ media: "print" });
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ink").trim())).toBe("#1a1512");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ink").trim())).toBe("#1c1d1f");
 });
 
 test("the help sits in the empty box, and the box fits its words", async ({ page }) => {

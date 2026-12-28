@@ -16,7 +16,7 @@
 }
 .press-backdrop::before {
   content: ""; position: absolute; inset: 0;
-  background: radial-gradient(#8e684524 .8px, transparent 1px) 50% 50% / 18px 18px;
+  background: radial-gradient(#5c6e8c2b .8px, transparent 1px) 50% 50% / 18px 18px;
   mask-image: radial-gradient(ellipse at center, transparent 15%, #000 88%);
 }
 .press-machine {
@@ -28,9 +28,9 @@
 }
 .press-machine::before, .press-machine::after {
   content: ""; position: absolute; left: 0; right: 0; height: 26%; bottom: -13%;
-  border-radius: 50%; background: #5b2e0a44; filter: blur(3.3cqw);
+  border-radius: 50%; background: #1c263842; filter: blur(3.3cqw);
 }
-.press-machine::after { inset: auto 8% -4%; height: 12%; background: #441e0b73; filter: blur(1.5cqw); z-index: -1; }
+.press-machine::after { inset: auto 8% -4%; height: 12%; background: #141b2875; filter: blur(1.5cqw); z-index: -1; }
 .press-body {
   position: absolute; inset: 0; border-radius: 6cqw 6cqw 4cqw 4cqw;
   background:
@@ -55,8 +55,8 @@
 }
 .press-paper {
   position: absolute; left: 4%; width: 92%; height: 50cqw; bottom: .6cqw; padding: 3.4cqw;
-  background: linear-gradient(105deg, #fffefb, white 42%, #f8f7f4);
-  border: 1px solid #c8baad; border-radius: 1.1cqw 1.1cqw 0 0; overflow: hidden;
+  background: linear-gradient(105deg, #fdfeff, white 42%, #f3f5f9);
+  border: 1px solid #c3c9d3; border-radius: 1.1cqw 1.1cqw 0 0; overflow: hidden;
   box-shadow: .5cqw 1.2cqw 1.7cqw #59260630;
   transform-origin: bottom; animation: press-feed 1350ms both;
 }
@@ -69,7 +69,7 @@
   font-size: 2.05cqw; line-height: 1.2; letter-spacing: .11em; text-transform: uppercase; font-weight: 900;
 }
 .press-letterhead i { flex: 1; height: 1px; background: #efcfb8; }
-.press-text { color: #322d27; font-size: 2.55cqw; font-weight: 500; line-height: 1.52; overflow-wrap: anywhere; white-space: pre-line; }
+.press-text { color: #2b2f36; font-size: 2.55cqw; font-weight: 500; line-height: 1.52; overflow-wrap: anywhere; white-space: pre-line; }
 .ink-confirmed { --ink-line: #87daa5; }
 .ink-provides { --ink-line: #c7a2ec; }
 .ink-ask { --ink-line: #ffd568; }
@@ -138,7 +138,7 @@
   bottom: max(16px, env(safe-area-inset-bottom)); right: 18px; padding: 9px 15px;
   background: var(--card); color: var(--body); border: 1px solid var(--control-line); border-radius: 100px;
   font: 600 13px/20px "Public Sans Variable", sans-serif; cursor: pointer;
-  box-shadow: 0 2px 6px #3f250b0a;
+  box-shadow: 0 2px 6px #1c263814;
   animation: press-reveal 160ms ease var(--leave) forwards;
 }
 .press-skip:hover { color: var(--brand-ink); border-color: var(--brand); }
@@ -180,8 +180,13 @@
   .board-dropping > :is(.context-card, .notice) {
     animation: press-label 310ms ease-out calc(var(--leave) + 80ms) both;
   }
-  .board-dropping .column > :is(h2, .hint, .empty) { animation: press-label 360ms ease-out 1480ms both; }
+  .board-dropping .column > :is(h2, .empty) { animation: press-label 360ms ease-out 1480ms both; }
   @keyframes press-label { from { opacity: 0; } }
+  /* The wells come in with the board, not over the printer. */
+  @media (min-width: 1240px) {
+    .board-dropping .column { animation: well-in 360ms ease-out 1420ms backwards; }
+    @keyframes well-in { from { background-color: transparent; } }
+  }
   .column-confirmed { --edge: var(--col-confirmed); }
   .column-provides { --edge: var(--col-provides); }
   .column-ask { --edge: var(--col-ask); }
@@ -196,7 +201,7 @@
     content: ""; position: absolute; inset: -1px; border-radius: 14px; pointer-events: none;
   }
   .board-dropping [data-drop]::before { background: var(--edge); transform: translateZ(-8px); }
-  .board-dropping [data-drop]::after { background: #1a1512; }
+  .board-dropping [data-drop]::after { background: #10151d; }
 
   /* Fading or clipping a card would flatten it. It waits as a speck, then slides out from behind the lid. */
   @keyframes fall {

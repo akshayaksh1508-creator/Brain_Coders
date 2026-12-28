@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 95;
-  background: #14100d;
+  background: #131a26;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -26,7 +26,7 @@
   display: block;
 }
 
-[data-theme="dark"] .keynote-intro { background: #121214; }
+[data-theme="dark"] .keynote-intro { background: #0d131d; }
 
 .keynote-controls {
   position: fixed;
@@ -52,9 +52,9 @@
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #f8f5f0;
-  background: rgba(26, 21, 18, 0.74);
-  border: 1px solid rgba(255, 244, 230, 0.2);
+  color: #f4f7fc;
+  background: rgba(25, 32, 43, 0.78);
+  border: 1px solid rgba(226, 236, 252, 0.22);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   cursor: pointer;
@@ -62,7 +62,7 @@
 }
 
 .keynote-pill:hover {
-  background: rgba(38, 30, 24, 0.9);
+  background: rgba(45, 52, 65, 0.92);
   border-color: rgba(251, 124, 28, 0.58);
 }
 

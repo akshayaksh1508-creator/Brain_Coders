@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type Dispatch } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { interpretReply } from "@/lib/answers";
 import type { Action, Board, BoardView, CardView } from "@/lib/board";
 import { choiceTopicFor } from "@/lib/choices";
@@ -127,6 +127,16 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
   const editing = draft?.id === card.id;
   const flippable = view.card.reading === "missing" && view.column === "ask" && !editing && !view.finding && Boolean(onQuickResolve);
   const isFlipped = flippable && flipped && !resolving;
+  // The two sides differ in height. The card takes the height of the side that shows, and eases between them.
+  const flipper = useRef<HTMLDivElement>(null);
+  const heightBefore = useRef(0);
+  const holdHeight = () => { heightBefore.current = flipper.current?.offsetHeight ?? 0; };
+  useLayoutEffect(() => {
+    const [box, before] = [flipper.current, heightBefore.current];
+    heightBefore.current = 0;
+    if (!box || !before || box.offsetHeight === before || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    box.animate([{ height: `${before}px` }, { height: `${box.offsetHeight}px` }], { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  }, [isFlipped]);
   useEffect(() => {
     if (!isFlipped) return;
     const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 180);
@@ -140,6 +150,8 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
   const quickPreview = useMemo(() => (flippable && trimmedQuick ? interpretReply(trimmedQuick, view, board.voice) : null), [flippable, trimmedQuick, view, board.voice]);
   const blocked = state.blocked?.cardId === card.id ? state.blocked : null;
   const line = copyLine(view, board);
+  // The column already says whose job these are.
+  const tagged = Boolean(view.tag) && !(view.column === "provides" && view.tag?.tone === "job");
   // Nothing to choose once the client has ruled it out or is bringing it themselves.
   const choiceTopic = view.column === "ask" || view.column === "confirmed" ? choiceTopicFor(card) : null;
   const places: [Column, string][] = [["confirmed", "Confirmed"], ["provides", board.voice.provides], ["ask", board.voice.ask], ["excluded", "Not included"]];
@@ -147,9 +159,11 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
   const openFlip = () => {
     if (!flippable || resolving) return;
     setOpen(false);
+    holdHeight();
     setFlipped(true);
   };
   const closeFlip = () => {
+    holdHeight();
     setFlipped(false);
     requestAnimationFrame(() => tileRef.current?.querySelector<HTMLElement>(".question-flip")?.focus({ preventScroll: true }));
   };
@@ -164,6 +178,7 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
       onQuickResolve(card.id, trimmedQuick, quickPreview.column, null);
       return;
     }
+    holdHeight();
     setResolving({ title: quickPreview.title, column: quickPreview.column });
     setFlipped(false);
     window.clearTimeout(resolveTimer.current);
@@ -175,9 +190,9 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
   };
 
   const buttonLabel = !quickPreview
-    ? "Confirm & move to Confirmed →"
+    ? "Move to Confirmed →"
     : quickPreview.column === "confirmed"
-      ? "Confirm & move to Confirmed →"
+      ? "Move to Confirmed →"
       : quickPreview.column === "provides"
         ? `Move to ${board.voice.provides} →`
         : quickPreview.column === "excluded"
@@ -193,12 +208,11 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
         {faceTone === "confirmed" ? "✓ Confirmed" : faceTone === "provides" ? board.voice.job : faceTone === "excluded" ? "Not included" : "Note saved"}
       </span>
       <h3>{resolving.title}</h3>
-      <p className="resolved-sub">Resolved directly from card back</p>
     </div>
   ) : (
     <>
       <div className="card-top">
-        {view.tag || editing ? <Tag view={view} /> : <h3>{view.title}</h3>}
+        {tagged || editing ? <Tag view={view} /> : <h3>{view.title}</h3>}
         {!editing && (
           <span className="card-tools">
             <button type="button" className="link" onClick={() => onEdit(view)} aria-label={`Edit ${view.title}`} title="Edit card">
@@ -216,9 +230,8 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
         <EditFields view={view} board={board} draft={draft} setDraft={setDraft} onSave={onSave} onCancel={() => setDraft(null)} />
       ) : (
         <>
-          {view.tag && <h3>{view.title}</h3>}
+          {tagged && <h3>{view.title}</h3>}
           <Quotes view={view} board={board} onShow={card.evidence.length ? () => onShowQuote(view) : undefined} />
-          {resolvedFromBack && !view.finding && <p className="resolved-sub">Resolved directly from card back</p>}
           {view.finding && <p className="warning">{view.finding.reason}</p>}
           {view.finding && <WaysOut view={view} board={board} dispatch={dispatch} />}
           {view.asked && <p className="asked">Asked in question {view.number}. Still off the checklist.</p>}
@@ -327,13 +340,13 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
       onDragEnd={() => setDragging(null)}
     >
       {flippable && preset ? (
-        <div className="card-flipper">
+        <div className="card-flipper" ref={flipper}>
           <div className="card-face card-front" inert={isFlipped}>
             {frontContent}
           </div>
           <form className="card-face card-back" inert={!isFlipped} onSubmit={submitQuick}>
             <div className="quick-head">
-              <label htmlFor={quickInputId} className="quick-eyebrow">Quick answer · {view.title}</label>
+              <label htmlFor={quickInputId} className="quick-eyebrow">{view.title}</label>
               <button type="button" className="quick-close" aria-label="Cancel and flip back" onClick={closeFlip}>
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M4 4l8 8M12 4l-8 8" />

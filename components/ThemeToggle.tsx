@@ -9,7 +9,7 @@ const isDark = () => document.documentElement.dataset.theme === "dark";
 
 function apply(dark: boolean) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", dark ? "#1b1b1d" : "#ffffff"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", dark ? "#19202b" : "#fafcfe"));
   listeners.forEach((listener) => listener());
 }
 

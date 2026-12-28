@@ -25,14 +25,14 @@ test("missing card flips in place and resolves straight into Confirmed", async (
   const chip = launchCard.getByRole("button", { name: /^\d{2} [A-Z][a-z]{2}$/ });
   const chipText = (await chip.innerText()).trim();
   await chip.click();
-  const submit = launchCard.getByRole("button", { name: "Confirm & move to Confirmed →" });
+  const submit = launchCard.getByRole("button", { name: "Move to Confirmed →" });
   await expect(submit).toBeEnabled();
   await submit.click();
 
-  // Card lands in Confirmed with resolved note
+  // The card lands in Confirmed and stands out as just answered
   const moved = card(page, new RegExp(`^Live by ${chipText}`));
   await expect(page.locator("#column-confirmed").locator(moved)).toBeVisible();
-  await expect(moved).toContainText("Resolved directly from card back");
+  await expect(moved).toHaveClass(/card-from-back/);
   await expect(page.locator("#column-ask li.card")).toHaveCount(askBefore - 1);
   await expect(page.locator("#column-confirmed li.card")).toHaveCount(confirmedBefore + 1);
 });
@@ -81,6 +81,18 @@ test("Copy questions animates chips into the button and shows the ready-to-paste
 });
 
 test("Paste replies shoots silk threads to matched Ask cards before routing them", async ({ page }) => {
+  // The threads show for a moment, so the page itself notes the most it saw. A busy computer can't miss them.
+  await page.addInitScript(() => {
+    const seen = { all: 0, excluded: 0, confirmed: 0, flying: 0 };
+    Object.assign(window, { seen });
+    const most = (key: keyof typeof seen, part: string) => { seen[key] = Math.max(seen[key], document.querySelectorAll(part).length); };
+    new MutationObserver(() => {
+      most("all", ".rthreads-layer .rthread");
+      most("excluded", ".rthread-excluded");
+      most("confirmed", ".rthread-confirmed");
+      most("flying", ".cflight-layer .cflight-card");
+    }).observe(document, { subtree: true, childList: true });
+  });
   await page.goto("/");
   await page.getByLabel("Client’s message").fill(PHOTOGRAPHER);
   await page.getByRole("button", { name: "Sort into a board" }).click();
@@ -94,13 +106,12 @@ test("Paste replies shoots silk threads to matched Ask cards before routing them
 
   await expect(sheet).toHaveCount(0);
   // Silk threads connect from Paste replies to all 4 matched Ask cards
-  await expect(page.locator(".rthreads-layer .rthread")).toHaveCount(4);
-  await expect(page.locator(".rthread-excluded")).toHaveCount(1);
-  await expect(page.locator(".rthread-confirmed")).toHaveCount(3);
+  const seen = () => page.evaluate(() => (window as unknown as { seen: Record<string, number> }).seen);
+  await expect.poll(seen).toMatchObject({ all: 4, excluded: 1, confirmed: 3 });
 
   // After threads land, floating card clones soar over the board into their target columns
-  await expect(page.locator(".cflight-layer .cflight-card").first()).toBeVisible({ timeout: 4000 });
-  await expect(page.locator("#column-ask li.card")).toHaveCount(0, { timeout: 4000 });
+  await expect.poll(async () => (await seen()).flying).toBeGreaterThan(0);
+  await expect(page.locator("#column-ask li.card")).toHaveCount(0);
   await expect(page.locator(".rthreads-layer")).toHaveCount(0, { timeout: 4000 });
   await expect(page.locator(".cflight-layer")).toHaveCount(0, { timeout: 4000 });
   await expect(page.locator("#column-excluded").locator(card(page, /blog/i))).toBeVisible({ timeout: 4000 });
