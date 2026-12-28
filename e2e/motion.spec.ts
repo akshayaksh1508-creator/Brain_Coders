@@ -96,10 +96,12 @@ test("each example flips by itself once, when first picked, and never again", as
   // Four full flips and four waits: close to the usual limit when the computer is busy.
   test.slow();
   await record(page);
-  await page.goto("/");
+  // Watch from the first moment: on a busy computer the flip can be over before the page has finished loading.
+  await page.goto("/", { waitUntil: "commit" });
   const flipped = page.locator(".art-flipped");
   const letters = async (row: string) => (await page.locator(`${row} .flip-tile`).allTextContents()).join("");
-  await page.locator(".art-foot button").scrollIntoViewIfNeeded();
+  // Not scrollIntoViewIfNeeded: it waits for the page to settle, and the flip can be over by then.
+  await page.locator(".art-foot button").evaluate((node) => node.scrollIntoView({ block: "nearest" }));
   await expect(flipped).toHaveCount(1);
   await expect(flipped).toHaveCount(0);
   for (const [name, from, to, caption] of [
@@ -127,8 +129,8 @@ test("each example flips by itself once, when first picked, and never again", as
 });
 
 test("switching examples mid-flip cancels it", async ({ page }) => {
-  await page.goto("/");
-  await page.locator(".art-foot button").scrollIntoViewIfNeeded();
+  await page.goto("/", { waitUntil: "commit" });
+  await page.locator(".art-foot button").evaluate((node) => node.scrollIntoView({ block: "nearest" }));
   await expect(page.locator(".art-flipped")).toHaveCount(1);
   await page.getByRole("button", { name: "Bakery" }).click();
   // The new example starts at rest, showing the client's words.

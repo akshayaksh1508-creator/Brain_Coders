@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type Dispatch } from "react";
-import type { AiDoubt, AiState } from "@/lib/ai";
+import { useEffect, useRef, useState, type Dispatch } from "react";
+import type { AiState } from "@/lib/ai";
 import type { Action, BoardView, CardView, SentenceView } from "@/lib/board";
 import { trace, type Piece } from "@/lib/trace";
 import type { Column, Span, UnusedReason } from "@/lib/types";
@@ -20,6 +20,17 @@ const names = (board: BoardView): Record<Column, string> => ({ confirmed: "Confi
 const cardName = (card: CardView) =>
   card.title + (card.finding ? " (needs review)" : card.label === "proposed" ? " (your idea)" : card.asked ? ` (asked in question ${card.number})` : "");
 
+/** Something AI noticed, waiting for the user to accept or dismiss. */
+export interface Suggestion {
+  id: string;
+  quote: string;
+  why: string;
+  question: string;
+  /** The settled card it doubts. Empty when it is a sentence the rules left unused. */
+  settled?: string;
+  accept: Action;
+}
+
 interface Props {
   board: BoardView;
   message: string;
@@ -35,8 +46,7 @@ interface Props {
   ai: AiState["state"];
   retryAt?: number;
   onRetryAi?: () => void;
-  hints: AiDoubt[];
-  onIgnore: (id: string) => void;
+  hints: Suggestion[];
 }
 
 /** The words of one piece, with the part under the cue wrapped. Keyed by position, so a new pick draws the line again. */
@@ -47,7 +57,7 @@ function withCue(text: string, at: number, cue: Span | null) {
 }
 
 /** The untouched message. Underlines show where each part went and the picked words are marked. */
-function Original({ board, message, marks, cue, active, preview, pin }: Omit<Props, "onPick" | "picked" | "dispatch" | "ai" | "hints" | "onIgnore">) {
+function Original({ board, message, marks, cue, active, preview, pin }: Omit<Props, "onPick" | "picked" | "dispatch" | "ai" | "hints">) {
   const place: Record<NonNullable<Piece["went"]>, string> = { ...names(board), unused: "Not used yet" };
   let at = 0;
   return (
@@ -103,8 +113,34 @@ function RetryReview({ retryAt, retry }: { retryAt?: number; retry: () => void }
   </button>;
 }
 
-export function MessageList({ board, message, marks, cue, dispatch, onPick, picked, active, preview, pin, ai, hints, onIgnore, retryAt, onRetryAi }: Props) {
-  const noticed = board.cards.filter((view) => view.card.origin === "ai").length;
+/** One suggestion at a time, beside the client's words. Accepting one opens a question. It never settles anything. */
+function AiReview({ hints, dispatch }: { hints: Suggestion[]; dispatch: Dispatch<Action> }) {
+  const [hint] = hints;
+  const title = useRef<HTMLParagraphElement>(null);
+  const answered = useRef(false);
+  // The buttons that were pressed belong to the last suggestion, so the keyboard moves on to the next one.
+  useEffect(() => {
+    if (answered.current) title.current?.focus({ preventScroll: true });
+  }, [hint.id]);
+  const answer = (action: Action) => () => {
+    answered.current = true;
+    dispatch(action);
+  };
+  return (
+    <section key={hint.id} className="ai-hint" aria-label="AI suggestion">
+      <p className="ai-title" ref={title} tabIndex={-1}>{hint.settled ? "AI would check this first" : "AI noticed this"}{" "}{hints.length > 1 && <span className="ai-left">{hints.length - 1} more after this</span>}</p>
+      <blockquote className="quote">“{hint.quote}”</blockquote>
+      <p>{hint.settled && `“${hint.settled}” is settled on the board. `}{hint.why}</p>
+      <p className="ai-question">{hint.question}</p>
+      <div className="row">
+        <button type="button" className="button soft small" onClick={answer(hint.accept)}>{hint.settled ? "Ask this" : "Add to questions"}</button>
+        <button type="button" className="button ghost small" onClick={answer({ type: "dismissAi", id: hint.id })}>{hint.settled ? "It’s fine as it is" : "Dismiss"}</button>
+      </div>
+    </section>
+  );
+}
+
+export function MessageList({ board, message, marks, cue, dispatch, onPick, picked, active, preview, pin, ai, hints, retryAt, onRetryAi }: Props) {
   const place = names(board);
   const sorted = board.sentences.filter((view) => view.cards.length > 0);
   const polite = board.sentences.flatMap((view) => view.unused.filter((entry) => entry.reason === "courtesy"));
@@ -118,21 +154,11 @@ export function MessageList({ board, message, marks, cue, dispatch, onPick, pick
           {ai === "reading" && "AI is reading a copy with contact details hidden…"}
           {ai === "limited" && "AI is at its request limit. Your board still works."}
           {ai === "failed" && "AI didn’t answer this time. The board uses our own rules, as usual."}
-          {ai === "done" && (noticed ? `AI added ${noticed} ${noticed === 1 ? "question" : "questions"} to the board. It can’t confirm anything.` : hints.length ? "AI would check something before you quote." : "AI has nothing more to add.")}
+          {ai === "done" && (hints.length ? `AI has ${hints.length} ${hints.length === 1 ? "suggestion" : "suggestions"}. Nothing is added unless you accept it.` : "AI has nothing more to suggest.")}
         </p>
       )}
       {onRetryAi && (ai === "failed" || ai === "limited") && <RetryReview retry={onRetryAi} retryAt={retryAt} />}
-      {hints.map((hint) => (
-        <section key={hint.id} className="ai-hint" aria-label="AI suggestion">
-          <p className="ai-title">AI would check this first</p>
-          <p>“{board.cards.find((view) => view.card.id === hint.target)?.title}” is settled on the board. {hint.why}</p>
-          <p className="ai-question">{hint.question}</p>
-          <div className="row">
-            <button type="button" className="button soft small" onClick={() => dispatch({ type: "doubt", id: hint.target, question: hint.question })}>Ask this</button>
-            <button type="button" className="button ghost small" onClick={() => onIgnore(hint.id)}>It’s fine as it is</button>
-          </div>
-        </section>
-      ))}
+      {hints.length > 0 && <AiReview hints={hints} dispatch={dispatch} />}
       {board.sentences.map((view) => (
         <div key={view.sentence.id} className="loose">
           {view.context.map((entry) => (

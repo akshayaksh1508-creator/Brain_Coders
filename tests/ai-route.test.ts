@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { POST } from "../app/api/ai/route";
-import { askAi } from "../lib/ai";
+import { askAi, missedBy } from "../lib/ai";
 import { forget, MODELS } from "../lib/aiServer";
 import { boardReducer, newBoard, viewBoard } from "../lib/board";
 import { boardToMarkdown } from "../lib/copy";
@@ -40,7 +40,7 @@ it("recovers through the alternate model and keeps contact details local", async
   expect(points).toEqual([point]);
   if (!Array.isArray(points)) throw new Error("Missing review");
   const original = newBoard(message);
-  const updated = viewBoard(boardReducer(original, {type:"aiNoticed",points})!);
+  const updated = viewBoard(missedBy(points, viewBoard(original)).reduce((board, {clause}) => boardReducer(board, {type:"acceptAi",points,clauseId:clause.id})!, original));
   expect(updated.checklist).toEqual(viewBoard(original).checklist);
   expect(updated.columns.ask.some(c => c.question === point.question)).toBe(true);
   expect(boardToMarkdown(updated)).toContain("info@example.org");

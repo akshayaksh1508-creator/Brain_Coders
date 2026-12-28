@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { askAi, type AiState } from "@/lib/ai";
 import { projects, saveProject } from "@/lib/agreement";
 import { Sheet } from "./Sheet";
 import { boardReducer, type Board } from "@/lib/board";
+import { keepTab, readTab } from "@/lib/tab";
 import type { ProjectType } from "@/lib/templates";
 import { BoardScreen } from "./BoardScreen";
 import { KeynoteIntro } from "./KeynoteIntro";
 import { PasteScreen } from "./PasteScreen";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function App({ aiReady = false }: { aiReady?: boolean }) {
   const [message, setMessage] = useState("");
@@ -23,7 +25,27 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
   const asking = useRef<AbortController | null>(null);
   useEffect(() => () => asking.current?.abort(), []);
 
-  /** The board is already on screen. AI only adds advice when it answers. */
+  const [restored, setRestored] = useState(false);
+  useLayoutEffect(() => {
+    setRestored(true);
+    const work = readTab();
+    const early = document.querySelector<HTMLTextAreaElement>(".paste textarea")?.value;
+    // Something new was typed while the page loaded, so that wins over the last visit.
+    if (!work || (early && early !== work.message)) return;
+    setMessage(work.message);
+    setProjectType(work.projectType);
+    setUseAi(aiReady && work.useAi);
+    setAi(aiReady ? work.ai : { state: "off" });
+    if (work.board) {
+      dispatch({ type: "openProject", board: work.board });
+      setScreen(work.screen);
+    }
+  }, [aiReady]);
+  useEffect(() => {
+    if (restored) keepTab({ message, projectType, screen, board: state, useAi, ai });
+  }, [restored, message, projectType, screen, state, useAi, ai]);
+
+  /** The board is already on screen. AI only offers suggestions when it answers. */
   const readWithAi = async (source = message, project = projectType) => {
     asking.current?.abort();
     if (!aiReady || !useAi) return setAi({ state: "off" });
@@ -32,7 +54,6 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
     const points = await askAi(source, project, current.signal);
     if (current.signal.aborted) return;
     if (points && !Array.isArray(points)) return setAi({ state: "limited", retryAt: points.retryAt });
-    if (points) dispatch({ type: "aiNoticed", points });
     setAi(points ? { state: "done", points } : { state: "failed" });
   };
 
@@ -70,7 +91,7 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
   }
 
   return (
-    <div className={`app intro-${introState}`}>
+    <div className={`app app-paste intro-${introState}`}>
       <KeynoteIntro onRevealStart={() => setIntroState("revealed")} />
       {library&&<Sheet title="Saved projects" onClose={()=>setLibrary(false)} action={<button className="button ghost small" onClick={()=>setLibrary(false)}>Done</button>}>
         <div className="br-review">
@@ -105,6 +126,7 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
             <button type="button" className="button soft" onClick={() => { setArriving(false); setScreen("board"); }}>Back to your board</button>
           </span>
         )}
+        <ThemeToggle />
       </header>
       <PasteScreen
         message={message}

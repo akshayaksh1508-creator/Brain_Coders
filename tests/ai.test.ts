@@ -11,7 +11,9 @@ const CALLS = "People keep calling to ask our timings.";
 const point = (more: Partial<AiPoint> = {}): AiPoint => ({ quote: CALLS, topic: "feature", clear: false, why: "This hints at opening hours.", question: "Should the site show your timings?", ...more });
 const missed = (points: AiPoint[], board: Board = newBoard(MESSAGE)) => missedBy(points, viewBoard(board));
 const doubts = (points: AiPoint[], board: Board = newBoard(MESSAGE)) => doubtsAbout(points, viewBoard(board));
-const notice = (points: AiPoint[], board: Board = newBoard(MESSAGE)) => boardReducer(board, { type: "aiNoticed", points })!;
+/** The user accepts every suggestion, one after another. */
+const notice = (points: AiPoint[], board: Board = newBoard(MESSAGE)) =>
+  missed(points, board).reduce((next, { clause }) => boardReducer(next, { type: "acceptAi", points, clauseId: clause.id })!, board);
 const aiCards = (board: Board) => viewBoard(board).cards.filter((view) => view.card.origin === "ai");
 const checklist = (board: Board | null) => viewBoard(board!).checklist.map((view) => view.title);
 
@@ -41,6 +43,19 @@ describe("masking", () => {
 });
 
 describe("what AI noticed", () => {
+  it("waits for the user, one suggestion at a time", () => {
+    const board = newBoard("Hmm, the gate squeaks badly at night. Hmm, the old lamp flickers.");
+    const points = [point({ quote: "Hmm, the gate squeaks badly at night." }), point({ quote: "Hmm, the old lamp flickers.", question: "Should the lamp be shown?" })];
+    const [first, second] = missed(points, board);
+    expect(aiCards(board)).toHaveLength(0);
+    const accepted = boardReducer(board, { type: "acceptAi", points, clauseId: second.clause.id })!;
+    expect(aiCards(accepted).map((view) => view.question)).toEqual(["Should the lamp be shown?"]);
+    expect(missed(points, accepted).map((item) => item.clause.id)).toEqual([first.clause.id]);
+    const dismissed = boardReducer(accepted, { type: "dismissAi", id: first.clause.id })!;
+    expect(dismissed.dismissed).toEqual([first.clause.id]);
+    expect(viewBoard(dismissed).cards.map((view) => view.card.id)).toEqual(viewBoard(accepted).cards.map((view) => view.card.id));
+    expect(boardReducer(accepted, { type: "acceptAi", points, clauseId: "made-up" })).toBe(accepted);
+  });
   it("goes on the board as an open question with the client's exact words", () => {
     const board = notice([point()]);
     const [card] = aiCards(board);

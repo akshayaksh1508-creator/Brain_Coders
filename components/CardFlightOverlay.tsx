@@ -18,10 +18,10 @@ export interface FlyingCardData {
 }
 
 const COLUMN_COLOR: Record<Column, { border: string; glow: string; bg: string }> = {
-  confirmed: { border: "#16a34a", glow: "rgb(22 163 74 / 26%)", bg: "#f0fdf4" },
-  provides: { border: "#8b5fbf", glow: "rgb(139 95 191 / 26%)", bg: "#f5f3ff" },
-  excluded: { border: "#6b7280", glow: "rgb(107 114 128 / 24%)", bg: "#f3f4f6" },
-  ask: { border: "#d4a106", glow: "rgb(212 161 6 / 26%)", bg: "#fffbeb" },
+  confirmed: { border: "var(--col-confirmed)", glow: "rgb(22 163 74 / 26%)", bg: "var(--wash-confirmed)" },
+  provides: { border: "var(--col-provides)", glow: "rgb(139 95 191 / 26%)", bg: "var(--wash-provides)" },
+  excluded: { border: "var(--col-excluded)", glow: "rgb(107 114 128 / 24%)", bg: "var(--wash-excluded)" },
+  ask: { border: "var(--col-ask)", glow: "rgb(212 161 6 / 26%)", bg: "var(--wash-ask)" },
 };
 
 function easeInOutCubic(t: number): number {

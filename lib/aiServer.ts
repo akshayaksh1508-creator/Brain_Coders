@@ -42,8 +42,10 @@ Return JSON: {"points":[{"quote","topic","clear","why","question"}]}
 - quote: one full sentence copied exactly from the message, in its original language. Never translate, shorten or correct it.
 - topic: one of ${TOPICS.join(", ")}. "scope" means pages or the size of the job. "signoff" means what must work before it counts as finished.
 - clear: true only if the client plainly asked for it and left nothing open. Words of doubt in any language, such as "might", "maybe", "shayad" or "sochenge", mean false. A need you inferred is always false. A budget with no currency is false.
-- why: when clear is false, up to 15 plain English words on what is open. Otherwise "".
+- why: when clear is false, one plain English sentence of up to 15 words on what is open, starting with a capital letter and ending with a full stop. Otherwise "".
 - question: when clear is false, one short polite question in English that the client can answer. Otherwise "".
+
+Go through the message one sentence at a time. A sentence about something customers keep asking, getting wrong or complaining about always needs a point, even when it does not ask for anything.
 
 For a recurring customer problem, ask about one practical decision that could address it. For example, silent viewing may warrant captions. Do not duplicate an existing request, ask a generic question about an unspecified project, or suggest something explicitly excluded. For competing requirements quote the ambiguity and ask which version to use.
 

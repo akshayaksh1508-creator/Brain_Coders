@@ -1,5 +1,6 @@
 import {createRoot} from "react-dom/client";
 import {App} from "./components/App";
+import {THEME_SCRIPT} from "./lib/theme";
 import "@fontsource-variable/public-sans/wght.css";
 import "./app/globals.css";
 import "./app/printer.css";
@@ -7,4 +8,6 @@ import "./app/threads.css";
 import "./app/features.css";
 import "./app/intro.css";
 import "./app/agreement.css";
+import "./app/theme.css";
+new Function(THEME_SCRIPT)();
 createRoot(document.getElementById("root")).render(<App/>);

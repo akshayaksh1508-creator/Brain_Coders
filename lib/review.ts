@@ -143,8 +143,8 @@ const NOT_CONTENT = /\b(?:payments?|bookings?|orders?|delivery|deliveries|enquir
 const UNNAMED = /^(?:them|it|those|these|that|this)\b|^(?:both|all|everything|more|some|one|you|us)$/i;
 const BUSINESS_AIM = /^(?:our |the |main )*(?:aim|goal|purpose|objective|target|background)s?\s*(?::|\bis\b)/i;
 const SIGNPOST = /^(?:first(?:ly)?|second(?:ly)?|third(?:ly)?|finally|lastly|next|by the way|btw|(?:so )?basically|one more thing|oh and)\s*[,:]\s*(?=\S)/i;
-/** "Guests book through Airbnb" is how things work now. */
-const HABIT = new RegExp(`^(?:(?:the|our|most|all) )?(?:${PEOPLE}) (?:book|order|pay|buy|reserve|register|donate)\\b(?!.*\\b(?:online|site|website)\\b)|^(?:that|this|it|they|these|those)\\b`, "i");
+/** "Guests book through Airbnb" and "Guests always order the wrong size" are how things work now. */
+const HABIT = new RegExp(`^(?:(?:the|our|most|all) )?(?:${PEOPLE}) (?:book|order|pay|buy|reserve|register|donate)\\b(?!.*\\b(?:online|site|website)\\b)|^(?:(?:the|our|most|all|many|some) )?(?:${PEOPLE}|staff|team) (?:(?:always|often|usually|sometimes|regularly|frequently|mostly|generally|typically|normally|constantly|never|keep) )+(?!(?:need|want|require|should|must|can|will)\\b)|^(?:(?:the|our) )?(?:${PEOPLE}|staff|team) (?!(?:need|want|require|should|must|can|will)\\b).*\\bevery (?:day|morning|evening|night|week|month)\\b|^(?:that|this|it|they|these|those)\\b`, "i");
 /** "The website should answer that first" names nothing by itself. */
 const POINTS_BACK = new RegExp(`^(?:to )?(?!be\\b)[a-z]+ (?:it|this|that)(?=[\\s.!]*$| (?:first|again|too|as well|instead|now|soon|please|with (?:you|someone))\\b)|^(?:for )?(?:${PEOPLE}|them) to feel\\b`, "i");
 const NOTHING_TO_EXCLUDE = /^too \w+$|^(?:anything|much|a lot|loads|too much)(?: (?:too|very|that|super|overly|else|more|extra|special))*(?: (?:fancy|complicated|complex|crazy|flashy|big|major|elaborate|technical|heavy|special))?$|^(?:money|time|idea|clue|problem|worries|rush|hurry|sorry|thanks|thank you|please|need|way|one|doubt)\b|\b(?:it|this|that) again\b|^(?:it|this|that|later|more|less|longer|over|exceptions?)$/i;

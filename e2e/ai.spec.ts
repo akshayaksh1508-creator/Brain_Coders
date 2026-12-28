@@ -31,7 +31,7 @@ test("AI is off until it is chosen, and nothing is sent without it", async ({ pa
   expect(sent).toEqual([]);
 });
 
-test("what AI noticed becomes an open question, and a doubt waits for the user", async ({ page, isMobile }) => {
+test("each AI suggestion waits for the user, one at a time", async ({ page, isMobile }) => {
   let body = "";
   await page.route("**/api/ai", (route) => {
     body = route.request().postData() ?? "";
@@ -40,19 +40,28 @@ test("what AI noticed becomes an open question, and a doubt waits for the user",
   await page.getByLabel(OPTION).check();
   await expect(page.getByRole("region", { name: "Copy that will be sent" })).toContainText("[phone]");
   await page.getByRole("button", { name: "Sort into a board" }).click();
-  const card = page.locator("#column-ask").getByText("Should the site show your timings?");
-  await expect(card).toBeVisible();
-  await expect(page.locator("#column-ask")).toContainText("AI noticed this.");
-  await expect(page.locator("#column-confirmed")).not.toContainText("timings");
-  expect(body).not.toContain("98765");
   if (isMobile) {
-    await expect(page.locator(".message-row")).toContainText("AI would check 1 card.");
+    await expect(page.locator(".message-row")).toContainText("AI has 2 suggestions.");
     await page.locator(".message-row").getByRole("button").click();
   }
-  await expect(page.locator(".ai-status:visible")).toContainText("AI added 1 question to the board.");
-  await page.getByRole("button", { name: "It’s fine as it is" }).click();
-  await expect(page.locator(".ai-hint:visible")).toHaveCount(0);
-  if (isMobile) await page.keyboard.press("Escape");
+  await expect(page.locator(".ai-status:visible")).toContainText("AI has 2 suggestions. Nothing is added unless you accept it.");
+  const hint = page.locator(".ai-hint:visible");
+  await expect(hint).toHaveCount(1);
+  await expect(hint).toContainText("People keep calling to ask our timings.");
+  await expect(page.locator("#column-ask")).not.toContainText("timings");
+  expect(body).not.toContain("98765");
+  await hint.getByRole("button", { name: "Add to questions" }).click();
+  await expect(page.locator("#column-ask")).toContainText("Should the site show your timings?");
+  await expect(page.locator("#column-ask")).toContainText("AI noticed this.");
+  await expect(page.locator("#column-confirmed")).not.toContainText("timings");
+  await expect(hint).toContainText("What should the form ask for?");
+  await expect(hint.locator(".ai-title")).toBeFocused();
+  await hint.getByRole("button", { name: "It’s fine as it is" }).click();
+  await expect(hint).toHaveCount(0);
+  await expect(page.locator(".ai-status:visible")).toContainText("AI has nothing more to suggest.");
+  await page.reload();
+  await expect(page.locator("#column-ask")).toContainText("Should the site show your timings?");
+  await expect(page.locator(".ai-hint")).toHaveCount(0);
   await expect(page.locator("#column-confirmed")).toContainText(/contact form/i);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
@@ -74,7 +83,7 @@ test("a temporary outage recovers without resubmitting the brief", async ({page,
   await page.getByLabel(OPTION).check();
   await page.getByRole("button", {name:"Sort into a board"}).click();
   if (isMobile) await page.locator(".message-row").getByRole("button").click();
-  await expect(page.locator(".ai-status:visible")).toContainText("AI added 1 question");
+  await expect(page.locator(".ai-status:visible")).toContainText("AI has 2 suggestions");
   expect(attempts).toBe(2);
 });
 
@@ -103,7 +112,7 @@ test("retry reviews only the original masked brief and keeps the board", async (
   await page.getByRole("button",{ name:"Sort into a board" }).click();
   if (isMobile) await page.locator(".message-row").getByRole("button").click();
   await page.getByRole("button",{name:"Retry AI review"}).click();
-  await expect(page.locator(".ai-status:visible")).toContainText("AI added 1 question");
+  await expect(page.locator(".ai-status:visible")).toContainText("AI has 2 suggestions");
   expect(requests).toHaveLength(3);
   expect(new Set(requests).size).toBe(1);
   expect(requests[2]).toContain("[phone]");

@@ -471,6 +471,8 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
     let lastNow = performance.now();
     let raf = 0;
 
+    const dark = document.documentElement.dataset.theme === "dark";
+    const from = dark ? [18, 18, 20] : [24, 19, 15];
     const frame = (now: number) => {
       const dt = Math.min(0.034, Math.max(0, (now - lastNow) / 1000));
       lastNow = now;
@@ -479,7 +481,9 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
 
       // Seamless lighting transition: warm espresso macro studio -> exact #f1ede7 daylight!
       const dayP = easeExpoInOut(inv(t, 1.35, 2.75));
-      ctx.fillStyle = `rgb(${Math.round(lerp(24, 241, dayP))},${Math.round(lerp(19, 237, dayP))},${Math.round(lerp(15, 231, dayP))})`;
+      // It ends on the same stage colour as the page behind it, in light or dark.
+      const [r, g, b] = dark ? [22, 22, 24] : [241, 237, 231];
+      ctx.fillStyle = `rgb(${Math.round(lerp(from[0], r, dayP))},${Math.round(lerp(from[1], g, dayP))},${Math.round(lerp(from[2], b, dayP))})`;
       ctx.fillRect(0, 0, vw, vh);
 
       const cxCenter = vw / 2;
@@ -487,7 +491,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
 
       // Warm cream studio key light behind drums
       const keyG = ctx.createRadialGradient(cxCenter, cyCenter, 30, cxCenter, cyCenter, Math.max(vw, vh) * 0.54);
-      keyG.addColorStop(0, `rgba(255,249,238,${lerp(0.24, 0.58, dayP)})`);
+      keyG.addColorStop(0, `rgba(255,249,238,${lerp(0.24, dark ? 0.1 : 0.58, dayP)})`);
       keyG.addColorStop(0.48, `rgba(251,148,60,${lerp(0.11, 0.035, dayP)})`);
       keyG.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = keyG;
@@ -497,13 +501,13 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       if (dayP < 0.98) {
         const vg = ctx.createRadialGradient(cxCenter, cyCenter, Math.min(vw, vh) * 0.22, cxCenter, cyCenter, Math.max(vw, vh) * 0.65);
         vg.addColorStop(0, "rgba(0,0,0,0)");
-        vg.addColorStop(1, `rgba(10,7,5,${(1 - dayP) * 0.66})`);
+        vg.addColorStop(1, `rgba(${dark ? "0,0,0" : "10,7,5"},${(1 - dayP) * 0.66})`);
         ctx.fillStyle = vg;
         ctx.fillRect(0, 0, vw, vh);
       } else {
         const floorVig = ctx.createRadialGradient(cxCenter, cyCenter, Math.min(vw, vh) * 0.28, cxCenter, cyCenter, Math.max(vw, vh) * 0.65);
         floorVig.addColorStop(0, "rgba(0,0,0,0)");
-        floorVig.addColorStop(1, "rgba(176,156,134,0.16)");
+        floorVig.addColorStop(1, dark ? "rgba(0,0,0,0.24)" : "rgba(176,156,134,0.16)");
         ctx.fillStyle = floorVig;
         ctx.fillRect(0, 0, vw, vh);
       }
@@ -577,7 +581,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("B", badgeX, badgeY + 1);
-        ctx.fillStyle = "#a63c06";
+        ctx.fillStyle = dark ? "#ffa45c" : "#a63c06";
         ctx.font = `800 16.5px ${FONT}`;
         ctx.textAlign = "left";
         ctx.fillText("BriefReady", badgeX + 20, badgeY + 0.5);
@@ -587,13 +591,13 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
       // Full exact editorial line: "We" [W][I][L][L] "take deposits later." / "An assumption became a promise."
       const weSize = Math.round(clamp(tileW * 0.3, 24, 38));
       const postSize = Math.round(clamp(tileW * 0.32, 26, 40));
-      drawMaskedText("We", groupLeft, topY - 22, `800 ${weSize}px ${FONT}`, "#1a1512", easeOutQuint(inv(t, 1.92, 2.48)), "left", 24);
+      drawMaskedText("We", groupLeft, topY - 22, `800 ${weSize}px ${FONT}`, dark ? "#f4f4f5" : "#1a1512", easeOutQuint(inv(t, 1.92, 2.48)), "left", 24);
       drawMaskedText(
         "take deposits later.",
         groupLeft,
         botY + postSize + 18,
         `800 ${postSize}px ${FONT}`,
-        "#1a1512",
+        dark ? "#f4f4f5" : "#1a1512",
         easeOutQuint(inv(t, 2.04, 2.62)),
         "left",
         26,
@@ -603,7 +607,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
         groupLeft,
         botY + postSize + 50,
         `800 ${Math.round(clamp(tileW * 0.14, 14, 18))}px ${FONT}`,
-        "#a63c06",
+        dark ? "#ffa45c" : "#a63c06",
         easeOutQuint(inv(t, 2.2, 2.78)),
         "left",
         18,

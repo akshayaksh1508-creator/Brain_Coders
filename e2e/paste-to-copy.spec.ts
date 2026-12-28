@@ -197,6 +197,49 @@ test("a blocked clipboard is never called copied", async ({ page }) => {
   await expect(page.getByLabel("Text to copy")).toHaveValue(/^Hi Kiln team/);
 });
 
+test("a double-click opens a panel once and presses nothing inside it", async ({ page }) => {
+  await sort(page, KILN);
+  const panel = page.getByRole("dialog");
+  for (const [button, title] of [["Copy", /^Copy/], ["Paste replies", "Paste Kiln’s replies"]] as const) {
+    await page.getByRole("button", { name: button, exact: true }).dblclick();
+    await expect(panel.getByRole("heading", { name: title })).toBeVisible();
+    // A real click outside still closes it.
+    await page.mouse.click(4, 4);
+    await expect(panel, button).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "See options" }).first().dblclick();
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[aria-pressed="true"]')).toHaveCount(0);
+});
+
+test("a double-click on Copy questions copies them once", async ({ page }) => {
+  await sort(page, KILN);
+  await expect(page.locator(".board-dropping")).toHaveCount(0);
+  await page.getByRole("button", { name: "Copy questions", exact: true }).dblclick();
+  await expect(page.locator(".qcopy-popover")).toContainText("Ready to paste to your client");
+  expect(await clipboard(page)).toMatch(/^Hi Kiln team/);
+});
+
+test("a message pasted before the page has loaded is kept, even if Sort is pressed too soon", async ({ page }) => {
+  let load = () => {};
+  const loading = new Promise<void>((resolve) => { load = resolve; });
+  await page.route("**/*.js*", async (route) => {
+    await loading;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const box = page.getByLabel("Client’s message");
+  await box.fill(KILN);
+  await page.getByRole("button", { name: "Sort into a board" }).click();
+  await expect(box).toHaveValue(KILN);
+  load();
+  // The opening animation starts once the page is ready.
+  await page.getByRole("button", { name: /Skip intro/ }).click();
+  await expect(box).toHaveValue(KILN);
+  await page.getByRole("button", { name: "Sort into a board" }).click();
+  await expect(card(page, "Gallery page")).toBeVisible();
+});
+
 test("empty and overlong messages are explained and kept", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Sort into a board" }).click();
@@ -205,8 +248,10 @@ test("empty and overlong messages are explained and kept", async ({ page }) => {
   const long = "We need a menu. ".repeat(260);
   await page.getByLabel("Client’s message").fill(long);
   await page.getByRole("button", { name: "Sort into a board" }).click();
-  await expect(page.getByText("characters too long")).toBeVisible();
+  await expect(page.getByText("That’s 160 characters too long.")).toBeVisible();
   await expect(page.getByLabel("Client’s message")).toHaveValue(long);
+  await page.getByLabel("Client’s message").fill(long.slice(0, 4001));
+  await expect(page.getByText("That’s 1 character too long.")).toBeVisible();
 });
 
 test("the whole path works from the keyboard", async ({ page }) => {
@@ -244,4 +289,23 @@ test("nothing is sent anywhere and nothing scrolls sideways", async ({ page, bas
     expect(wide, `too wide at ${width}px`).toEqual([]);
   }
   expect(outside).toEqual([]);
+});
+
+test("a refresh keeps an unsaved message and board", async ({ page, context, baseURL }) => {
+  await page.goto("/");
+  await page.getByLabel("Client’s message").fill(KILN);
+  await page.reload();
+  await expect(page.getByLabel("Client’s message")).toHaveValue(KILN);
+  await page.getByRole("button", { name: "Sort into a board" }).click();
+  await expect(page.locator(".board-dropping")).toHaveCount(0, { timeout: 15_000 });
+  await edit(page, "Gallery page", "Photo gallery page");
+  const before = await page.locator("li.card").allInnerTexts();
+  await page.reload();
+  await expect(page.locator("li.card")).toHaveCount(before.length);
+  expect(await page.locator("li.card").allInnerTexts()).toEqual(before);
+  await expect(page.locator(".press-stage, .board-dropping")).toHaveCount(0);
+  // Another tab starts empty.
+  const other = await context.newPage();
+  await other.goto(baseURL!);
+  await expect(other.getByLabel("Client’s message")).toHaveValue("");
 });

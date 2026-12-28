@@ -49,6 +49,7 @@ test("lock, audit, exchange an offline response, compare versions and reopen",as
   expect(await sheet.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
   await click("Done");
   await page.reload();
+  await click("New brief");
   await click("Saved (1)");
   await click("Open project");
   await click("History · 2");

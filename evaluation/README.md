@@ -125,6 +125,14 @@ Each model was run once on the 14 blind chats, with the rules as they stood at t
 | With `gpt-oss-120b` | 29 of 38 | 9 | 0 of 14 | **0** |
 | With `qwen3.8-27b` | 32 of 38 | 9 | 2 of 14 | **0** |
 
+We ran it again on 28 December 2026 with the current rules and the two models the app uses now. The rules have been improved on these chats since, so this is not a blind score. It counts every suggestion as accepted. In the app the user accepts or dismisses each one.
+
+| | Facts on the board | Questions suggested | Chats that failed | Changes to the checklist |
+| --- | --- | --- | --- | --- |
+| Rules alone | 34 of 38 | | | |
+| With `gpt-oss-120b` | 37 of 38 | 10 | 0 of 14 | **0** |
+| With `gpt-oss-20b` | 35 of 38 | 5 | 0 of 14 | **0** |
+
 Some questions were useful, such as "Which month is the 5th?". Others were generic, such as asking how many pages are needed. The two failures fall back to the other model in the app.
 
 To repeat it, set `GROQ_API_KEY` and `EVAL_AI=1`, then run `npm run evaluate`. It uses the free daily allowance and takes about two minutes.

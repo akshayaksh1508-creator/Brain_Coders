@@ -15,6 +15,7 @@ interface Props {
 export function Sheet({ title, kind = "dialog", copied, onClose, action, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  const pressed = useRef(false);
 
   // Closing before the dialog leaves the page lets the browser return focus to the button that opened it.
   useLayoutEffect(() => {
@@ -31,6 +32,13 @@ export function Sheet({ title, kind = "dialog", copied, onClose, action, childre
       onCancel={(event) => {
         event.preventDefault();
         onClose();
+      }}
+      onClickCapture={(event) => {
+        // The second half of a double-click on the button that opened this lands in here. It isn't meant for anything here.
+        if (event.detail > 1 && !pressed.current) {
+          event.preventDefault();
+          event.stopPropagation();
+        } else pressed.current = true;
       }}
       onClick={(event) => event.target === event.currentTarget && onClose()}
     >

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
-import { doubtsAbout, type AiState } from "@/lib/ai";
+import { doubtsAbout, missedBy, type AiState } from "@/lib/ai";
 import { interpretReply } from "@/lib/answers";
 import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
 import { Agreement, tabs, type Tab } from "./Agreement";
@@ -15,7 +15,8 @@ import { CardTile, EditFields, Tag, WaysOut, type Draft } from "./CardTile";
 import { buildQuestionFlights, CopiedQuestionsPopover, QuestionFlightOverlay, type FlyingChipData } from "./CopyQuestionsOverlay";
 import { CardFlightOverlay, type FlyingCardData } from "./CardFlightOverlay";
 import { buildReplyThreads, ReplyThreadsOverlay, type ReplyThreadData } from "./ReplyThreadsOverlay";
-import { MessageList } from "./MessagePanel";
+import { ThemeToggle } from "./ThemeToggle";
+import { MessageList, type Suggestion } from "./MessagePanel";
 import { MessageThreads, type SourceLink } from "./MessageThreads";
 import { Sheet, Tick } from "./Sheet";
 import { useBoardDrop } from "./useBoardDrop";
@@ -90,8 +91,17 @@ interface Props {
 export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, storageError }: Props) {
   const board = useMemo(() => viewBoard(state), [state]);
   const { voice } = board;
-  const [ignored, setIgnored] = useState<string[]>([]);
-  const hints = useMemo(() => (ai.state === "done" ? doubtsAbout(ai.points, board).filter((hint) => !ignored.includes(hint.id)) : []), [ai, board, ignored]);
+  const hints = useMemo((): Suggestion[] => {
+    if (ai.state !== "done") return [];
+    const missed = missedBy(ai.points, board).map(({ clause, why, question }): Suggestion => ({
+      id: clause.id, quote: state.review.message.slice(clause.start, clause.end), why, question, accept: { type: "acceptAi", points: ai.points, clauseId: clause.id },
+    }));
+    const doubts = doubtsAbout(ai.points, board).flatMap(({ id, target, why, question }): Suggestion[] => {
+      const card = board.cards.find((view) => view.card.id === target);
+      return card ? [{ id, quote: card.quotes[0], settled: card.title, why, question, accept: { type: "doubt", id: target, question } }] : [];
+    });
+    return [...missed, ...doubts].filter((item) => !state.dismissed?.includes(item.id));
+  }, [ai, board, state.review.message, state.dismissed]);
   const narrow = useMedia(NARROW);
   const order = useMedia(COMPACT) ? COMPACT_ORDER : WIDE_ORDER;
   const [current, setCurrent] = useCurrentGroup(order, narrow);
@@ -233,7 +243,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
   // The button that opened the board is gone, so the keyboard and screen readers carry on from its name.
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const written = [...board.cards].sort((a, b) => (a.card.evidence[0]?.start ?? Infinity) - (b.card.evidence[0]?.start ?? Infinity));
-  const { board: main, dropping, stage, finish } = useBoardDrop(arriving, written.map((view) => view.card.id));
+  const { board: main, dropping, stage, finish } = useBoardDrop(arriving, narrow, written.map((view) => view.card.id));
 
   const canTrace = !narrow && !collapsed && !dropping && !dragging && !sheet && !draft && !checking && !result;
   const active = canTrace ? preview ?? focus?.source : undefined;
@@ -512,7 +522,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
   const flagged = board.cards.filter((view) => view.finding).length;
   const ideas = board.cards.filter((view) => view.label === "proposed").length;
   const messageTitle = `${voice.possessiveStart} message`;
-  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} active={active?.start} preview={setPreview} pin={pin} ai={ai.state} onRetryAi={onRetryAi} retryAt={ai.state === "limited" ? ai.retryAt : undefined} hints={hints} onIgnore={(id) => setIgnored((all) => [...all, id])} />;
+  const list = <MessageList board={board} message={state.review.message} marks={marks} cue={cue} dispatch={dispatch} onPick={pick} picked={focus?.sentence ?? null} active={active?.start} preview={setPreview} pin={pin} ai={ai.state} onRetryAi={onRetryAi} retryAt={ai.state === "limited" ? ai.retryAt : undefined} hints={hints} />;
   const { notice } = state;
   useEffect(() => {
     setNoticeLeaving(false);
@@ -588,6 +598,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
           </button>
         </div>
+        <ThemeToggle />
       </header>
 
       <nav className="br-tools" aria-label="Agreement tools">
@@ -596,7 +607,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
           <button title="Keep this brief and its edits in this browser" onClick={()=>{save();dispatch({type:"saveProject",id:crypto.randomUUID()});}}>Save locally</button>}
       </nav>
       <div className={`message-row narrow-only${board.waiting ? " message-row-waiting" : ""}`}>
-        <p>{board.waiting ? `${plural(board.waiting, "sentence")} ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : "Every sentence is sorted."}{hints.length > 0 && ` AI would check ${plural(hints.length, "card")}.`}</p>
+        <p>{board.waiting ? `${plural(board.waiting, "sentence")} ${board.waiting === 1 ? "isn’t" : "aren’t"} used yet.` : "Every sentence is sorted."}{hints.length > 0 && ` AI has ${plural(hints.length, "suggestion")}.`}</p>
         <button type="button" className={`button small ${board.waiting || hints.length ? "soft" : "ghost"}`} onClick={() => setSheet("message")}>{board.waiting || hints.length ? "Review" : "View"}</button>
       </div>
       <nav className="jump narrow-only" aria-label="Jump to a group">
@@ -663,6 +674,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
             </section>
           )}
           <div className="columns">
+            {dropping && !narrow && Array.from({ length: 5 }, (_, index) => <span key={index} className="slab" aria-hidden="true" />)}
             {columns.map((column) => (
               <section
                 key={column.key}

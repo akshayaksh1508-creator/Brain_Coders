@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { mask } from "@/lib/mask";
 import { MESSAGE_LIMIT } from "@/lib/review";
 import { SAMPLES } from "@/lib/samples";
@@ -26,9 +26,15 @@ export function PasteScreen({ message, onChange, projectType, onProjectType, aiR
   const field = useRef<HTMLTextAreaElement>(null);
   const [fieldId, hintId, errorId] = [useId(), useId(), useId()];
   const over = message.length - MESSAGE_LIMIT;
-  const error = over > 0 ? `That’s ${over.toLocaleString("en-IN")} characters too long. Trim it to ${MESSAGE_LIMIT.toLocaleString("en-IN")} and nothing will be cut off.` : tried && !message.trim() ? "Paste what your client sent you, even if it’s one line." : "";
+  const error = over > 0 ? `That’s ${over.toLocaleString("en-IN")} ${over === 1 ? "character" : "characters"} too long. Trim it to ${MESSAGE_LIMIT.toLocaleString("en-IN")} and nothing will be cut off.` : tried && !message.trim() ? "Paste what your client sent you, even if it’s one line." : "";
   const sample = SAMPLES[example];
   const own = message.trim() !== "" && !SAMPLES.some((entry) => entry.text === message);
+
+  // Words pasted while the page was still loading are in the box already, so take them over before a redraw wipes them.
+  useLayoutEffect(() => {
+    const early = field.current?.value;
+    if (early && early !== message) onChange(early);
+  }, []);
 
   const sort = () => {
     setTried(true);
@@ -46,8 +52,10 @@ export function PasteScreen({ message, onChange, projectType, onProjectType, aiR
 
   return (
     <main className="paste">
+      {/* As a dialog form, pressing Sort while the page is still loading can't reload it and lose the message. */}
       <form
         className="paste-form"
+        method="dialog"
         onSubmit={(event) => {
           event.preventDefault();
           sort();

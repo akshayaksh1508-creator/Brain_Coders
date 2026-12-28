@@ -26,6 +26,8 @@
   display: block;
 }
 
+[data-theme="dark"] .keynote-intro { background: #121214; }
+
 .keynote-controls {
   position: fixed;
   top: max(18px, env(safe-area-inset-top));

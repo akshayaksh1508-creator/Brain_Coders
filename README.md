@@ -6,10 +6,6 @@ The point is to hand a brief to a teammate without accidentally promising extra 
 
 Built by Brain Coders for CodeWarriors India 2026.
 
-## Judge the complete workflow
-
-Follow [the three-minute demonstration](JUDGING.md) for the external quote check, offline client handoff and version comparison. The bundled demo opens in Chrome without a server. Rebuild it with `npm run demo` after installing dependencies. The generated file is `out/BriefReady-Demo.html`. Live AI requires the Next.js application.
-
 ## Try it in a minute
 
 1. Paste any website request, or pick one of the made-up examples.
@@ -19,6 +15,22 @@ Follow [the three-minute demonstration](JUDGING.md) for the external quote check
 5. Choose **Copy**, then **Everything**. Paste it anywhere and look at the label on that line.
 
 Then try to make the brief promise more than the client asked for.
+
+## Check a quote and get approval
+
+Start a new brief, choose Website and paste this:
+
+> We need a gallery and a contact form. We might add online ordering later. I will send the photos. No blog.
+
+1. Choose **Sort into a board**, open **Check draft** and choose **Lock v1**.
+2. Paste this quote and choose **Check against v1**.
+
+   > We will shoot photos. Gallery. We include checkout. Online ordering is included.
+
+   It warns that the photos changed hands, the contact form and the blog exclusion are missing, ordering was never confirmed and checkout was added.
+3. Try a quote that matches: "Gallery and contact form. You supply the photos. No blog. Maybe online ordering later." It gives no warnings.
+4. Open **Client review** and download the client's page. It opens in any browser with no account. The client answers, approves and sends back a small file.
+5. Import that file. You see a preview before anything changes. Approval stays on v1, and a new version needs a new answer.
 
 ## Run it
 
@@ -31,6 +43,8 @@ npm run dev
 
 Open http://localhost:3000. There are no accounts. To deploy, import the repository into Vercel and keep the defaults.
 
+**Offline copy.** `npm run demo` makes `out/BriefReady-Demo.html`, one file that opens in Chrome with no server. It has no AI.
+
 **Optional AI.** Set `GROQ_API_KEY` in Vercel's environment variables, or in a private `.env` file on your own computer, then build again. Without it the AI option is hidden and everything else works.
 
 ## Rules it keeps
@@ -40,8 +54,9 @@ Open http://localhost:3000. There are no accounts. To deploy, import the reposit
 - A flagged edit stays off the checklist until it is undone, asked about or kept as your own idea. Nothing in the app can approve work for the client.
 - The checklist holds only confirmed work for the freelancer. Background, dates, budgets, the client's own jobs and exclusions never appear on it.
 - Each line of a brief or checklist starts with its label, so it still makes sense when it is forwarded alone. Questions copy as a friendly message with no labels.
-- An unsaved brief stays in the tab. **Save locally** and **Lock** store the full board, original text, responses and versions in this browser. Use Saved to reopen or remove a project. AI starts off. It sends a copy to Groq with email addresses, links and phone numbers hidden, and shows that copy first. Names and business details can remain.
-- AI can only ask. If the rules left a sentence unused, AI can put it in **Ask** as an open question, marked as AI and quoting the client. It can also doubt a settled card, which moves only if the user agrees. It has no way to confirm anything or add to the checklist, and one undo removes everything it added.
+- Light and dark mode. It follows the device until you choose, and every colour keeps its meaning. Printed pages and client files stay light.
+- An unsaved brief stays in its tab and is still there after a refresh. The browser drops it when the tab closes. **Save locally** and **Lock** store the full board, original text, responses and versions in this browser. Use Saved to reopen or remove a project. AI starts off. It sends a copy to Groq with email addresses, links and phone numbers hidden, and shows that copy first. Names and business details can remain.
+- AI can only suggest. If the rules left a sentence unused, it can suggest a question about it. It can also doubt a settled card. Suggestions appear one at a time beside the client’s words, and nothing reaches the board until the user accepts one. An accepted suggestion becomes an open question in **Ask**, marked as AI. It has no way to confirm anything or add to the checklist, and Undo takes it back.
 
 ## How it works
 
@@ -53,10 +68,11 @@ Open http://localhost:3000. There are no accounts. To deploy, import the reposit
 | Sort | `lib/review.ts` | Turns clauses into cards, merges repeats, spots contradictions, lists missing decisions and ranks up to seven questions. |
 | Check | `lib/check.ts` | Compares an edit or a move with the client's words, never with an earlier edit. |
 | Board | `lib/board.ts` | Holds the original, the cards and your changes. One function derives everything on screen. |
-| Ask AI | `lib/ai.ts`, `lib/aiServer.ts` | Optional. Keeps only points that quote the message word for word, then lets the rules decide which become questions. Tries `gpt-oss-120b`, then `gpt-oss-20b`. If both fail, the board carries on without them. |
-| Draft check | lib/outgoing.ts | Compares a pasted external quote to a chosen frozen version. Compares obligations, exclusions, tentative items, responsibilities, service terms and prices. |
+| Ask AI | `lib/ai.ts`, `lib/aiServer.ts` | Optional. Keeps only points that quote the message word for word, then lets the rules decide which to suggest. Tries `gpt-oss-120b`, then `gpt-oss-20b`. If both fail, the board carries on without them. |
+| Draft check | lib/outgoing.ts | Compares a pasted external quote to a chosen frozen version. Compares obligations, exclusions, tentative items, responsibilities, service terms, prices and dates. Reads what is listed under headings such as “Not included” and “To decide”. |
 | Sign-off | lib/agreement.ts, lib/clientSnapshot.ts | Generates a standalone HTML client view. Validates a returned decision against the latest unchanged version. No client account or remote database. |
 | Versions | components/Agreement.tsx | Compares old and new cards, source quotations, project name and background. Client approval and a local lock are separate states. |
+| Refresh | `lib/tab.ts` | Keeps the message, board and AI suggestions for this tab, so a refresh changes nothing. |
 | Trace | `lib/trace.ts` | Underlines each part of the original message in the colour of the column it went to. |
 | Copy | `lib/copy.ts` | Builds every copy format from that same view, so the preview and the clipboard match. |
 
@@ -93,6 +109,20 @@ npm run evaluate    # sample requests and edits, scored, including messy Hinglis
 
 ## Verification
 
+Results on 28 December 2026:
+
+| Check | Result |
+| --- | --- |
+| Types and production build | Passed |
+| Unit tests | 1,232 passed in 27 files |
+| Browser tests, desktop and phone | 148 in the full run: 125 passed, 23 were skipped and none failed. The 12 AI tests need their own build and passed separately on an earlier build the same day. |
+| Light and dark mode | Text on the main screens has at least 4.5:1 contrast in both |
+| 20 more project briefs | 40 of 40 runs completed on desktop and phone |
+| Quote check, offline copy | Five warnings on the risky quote, none on the matching one |
+| AI on Groq | No failures on 14 sample chats and no change to any checklist |
+
+These counts describe this build and these examples only. The automated AI tests use simulated replies. Live replies were also checked by hand with fictional messages. No independent client study has been done.
+
 Run the local tests above. For the mocked AI browser suite use a separate test build with GROQ_API_KEY set to a placeholder and E2E_AI set to 1. Restore the production build afterwards. The browser tests use installed Chrome and a Pixel 7 viewport. The optional provider evaluation requires a real key. Never include it in a demo or source archive.
 
 ## Roadmap
@@ -106,6 +136,6 @@ Run the local tests above. For the mocked AI browser suite use a separate test b
 
 ## Built with
 
-Claude Code helped write and test the optional AI feature, the Hinglish and Hindi reading, and the messy chat evaluation. The models run on Groq.
+The optional AI models run on Groq.
 
 Next.js, React and TypeScript. Tested with Vitest and Playwright. The typeface is Public Sans, from Fontsource, under the SIL Open Font License. All example messages are fictional.

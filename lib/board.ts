@@ -59,6 +59,8 @@ export interface Board {
    * settles this wording, not one that was edited afterwards.
    */
   sent?: { id: string; wording?: string }[];
+  /** AI suggestions the user turned down: a clause id for a missed sentence, a card id for a doubt. */
+  dismissed?: string[];
   blocked: { cardId: string; reason: string; idea?: boolean } | null;
   notice: Notice | null;
   before: Board | null;
@@ -78,8 +80,9 @@ export type Action =
   | { type: "addContext"; clauseId: string }
   | { type: "removeContext"; clauseId: string }
   | { type: "askAbout"; clauseId: string; question?: string }
-  /** Puts what AI noticed on the board as open questions. It has no way to settle a card. */
-  | { type: "aiNoticed"; points: AiPoint[] }
+  /** Puts one thing AI noticed on the board as an open question. The user picks it, and it can't settle a card. */
+  | { type: "acceptAi"; points: AiPoint[]; clauseId: string }
+  | { type: "dismissAi"; id: string }
   /** Moves a settled card back to the questions with wording the user chose to accept. */
   | { type: "doubt"; id: string; question: string }
   | { type: "rename"; name: string }
@@ -389,22 +392,23 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
         before: { ...board, before: null },
       };
     }
-    case "aiNoticed": {
-      let next = settle(board);
-      const noticed = missedBy(action.points, viewBoard(board));
-      for (const { clause, topic, why, question } of noticed) {
-        next = addCard(next, {
-          topic, home: "ask", reading: "unclear", title: upperFirst(slice(board.review.message, clause).replace(/[\s.!]+$/, "")), evidence: [{ start: clause.start, end: clause.end }],
-          note: `AI noticed this. ${why}`, question, rank: 5.5, deliverable: false, origin: "ai",
-        }).board;
-      }
-      if (!noticed.length) return board;
+    case "acceptAi": {
+      const found = missedBy(action.points, viewBoard(board)).find((item) => item.clause.id === action.clauseId);
+      if (!found) return board;
+      const { clause, topic, why, question } = found;
+      const title = upperFirst(slice(board.review.message, clause).replace(/[\s.!]+$/, ""));
+      const made = addCard(settle(board), {
+        topic, home: "ask", reading: "unclear", title, evidence: [{ start: clause.start, end: clause.end }],
+        note: `AI noticed this. ${why}`, question, rank: 5.5, deliverable: false, origin: "ai",
+      });
       return {
-        ...next,
+        ...made.board,
         before: { ...board, before: null },
-        notice: { tone: "plain", undo: true, text: `AI added ${noticed.length} ${noticed.length === 1 ? "question" : "questions"} from ${noticed.length === 1 ? "a sentence" : "sentences"} the rules couldn’t use. Nothing was confirmed.` },
+        notice: { tone: "plain", cardId: made.id, undo: true, text: `Added “${title}” to your questions. Nothing was confirmed.` },
       };
     }
+    case "dismissAi":
+      return { ...settle(board), dismissed: [...(board.dismissed ?? []).filter((id) => id !== action.id), action.id] };
     case "doubt": {
       const moved = boardReducer(board, { type: "move", id: action.id, to: "ask" });
       return moved?.changes[action.id]?.toAsk && !board.changes[action.id]?.toAsk ? patch(moved, action.id, { question: action.question }) : moved;

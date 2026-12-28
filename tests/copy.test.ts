@@ -22,4 +22,10 @@ describe("copy TBC and markdown export", () => {
     expect(md).toContain("## To be confirmed");
     expect(md).toContain("## Questions for Kiln");
   });
+
+  it("names the project by its type", () => {
+    for (const type of ["website", "branding", "video"] as const) {
+      expect(boardToMarkdown(viewBoard(newBoard(MESSAGES.kiln, type))).split("\n")[0]).toBe(`# Kiln ${type}`);
+    }
+  });
 });

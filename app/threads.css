@@ -24,15 +24,15 @@
   fill: none;
   stroke-linecap: round;
 }
-.thread-edge { stroke: rgb(255 255 255 / 85%); stroke-width: 4.5; }
+.thread-edge { stroke: var(--edge-gap); stroke-width: 4.5; }
 .thread-ink { stroke: var(--thread); stroke-width: 2; }
-.threads circle { fill: var(--thread); stroke: white; stroke-width: 1.5; }
+.threads circle { fill: var(--thread); stroke: var(--card); stroke-width: 1.5; }
 
 @media screen and (min-width: 900px) {
   .threads:has(path) ~ .board .card:not([data-traced], :focus-within, :hover) { opacity: .34; }
   .threads ~ .board .cards > .card[data-traced] {
     border-color: var(--thread);
-    box-shadow: 0 0 0 .5px var(--thread), 0 12px 24px -10px rgb(55 42 25 / 23%);
+    box-shadow: 0 0 0 .5px var(--thread), 0 12px 24px -10px var(--lift);
     transform-origin: left center;
   }
 }

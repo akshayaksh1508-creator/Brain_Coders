@@ -96,3 +96,9 @@ describe("mixed-language clauses and inferred work", () => {
     expect(v.columns.ask.some(c=>/music/i.test(c.title))).toBe(true);
   });
 });
+
+it.each(["Guests always order the wrong size of thali.", "Customers often book the wrong slot.", "Our staff create the menu every morning."])("does not turn how things work now into a task: %s", (sentence) => {
+  const view = viewBoard(newBoard(`We need a gallery. ${sentence}`));
+  expect(view.checklist.map((card) => card.title)).toEqual(["Gallery page"]);
+  expect(view.sentences[1].unused).toHaveLength(1);
+});

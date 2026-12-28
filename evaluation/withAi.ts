@@ -1,4 +1,4 @@
-import type { AiPoint } from "../lib/ai";
+import { missedBy, type AiPoint } from "../lib/ai";
 import { forget, MODELS, reviewWithAi } from "../lib/aiServer";
 import { boardReducer, newBoard, viewBoard, type Board } from "../lib/board";
 import type { ProjectType } from "../lib/templates";
@@ -41,7 +41,9 @@ export async function scoreWithAi(): Promise<string[]> {
       }
       if (!points) failed++;
       const before = newBoard(item.text, item.type);
-      const after = points ? boardReducer(before, { type: "aiNoticed", points })! : before;
+      const given = points;
+      // Scored as if the user accepted every suggestion.
+      const after = given ? missedBy(given, viewBoard(before)).reduce((board, { clause }) => boardReducer(board, { type: "acceptAi", points: given, clauseId: clause.id })!, before) : before;
       const ai = viewBoard(after).cards.filter((view) => view.card.origin === "ai");
       added += ai.length;
       cards.push(...ai.map((view) => `    ${item.id}: “${view.title}” → ${view.question}`));

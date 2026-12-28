@@ -99,7 +99,7 @@ function ReplyThread({ thread, fading }: { thread: ReplyThreadData; fading: bool
         className="rthread-bead"
         r="3.8"
         opacity="0"
-        style={{ fill: "#fff", stroke: "var(--thread)", strokeWidth: 2.2 }}
+        style={{ fill: "var(--card)", stroke: "var(--thread)", strokeWidth: 2.2 }}
       >
         <animateMotion
           path={d}

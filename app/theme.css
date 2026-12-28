@@ -1,0 +1,126 @@
+/* Dark mode is soft black with neutral greys. Lighter layers sit in front, and orange is kept for what matters. */
+:root { color-scheme: light; --bar: #d3ccc5; --bar-near: #a89e94; }
+/* Only on screen. A printed page always uses the light colours. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bar: #3a3a3f;
+    --bar-near: #6b6b73;
+    --brand-hover: #ff9343;
+    --brand-ink: #ffa45c;
+    --soft: #2b2b2e;
+    --soft-hover: #37373b;
+    --faint: #242426;
+    --line-brand: #8a5327;
+
+    --page: #111113;
+    --card: #1b1b1d;
+    --bubble: #27272a;
+    --sunk: #151517;
+    --line: #333337;
+    --ink: #f4f4f5;
+    --body: #d8d8dc;
+    --muted: #a8a8b0;
+
+    --confirmed: #86e0a5;
+    --confirmed-tint: #14301e;
+    --unclear: #f3d16a;
+    --unclear-tint: #33290c;
+    --missing: #a6c8ff;
+    --missing-tint: #182944;
+    --excluded: #cbd0d8;
+    --excluded-tint: #2d2e33;
+    --review: #ffaaa5;
+    --review-tint: #371a1c;
+    --idea: #7bdfd0;
+    --idea-tint: #10312d;
+    --job: #d6b9f8;
+    --job-tint: #2c2141;
+
+    --col-confirmed: #35c46c;
+    --col-provides: #ab84e0;
+    --col-ask: #e3b325;
+    --col-excluded: #929aa7;
+
+    --stage: #161618;
+    --word-face: #f7741a;
+
+    --control-line: #717178;
+    --mark: #5f3614;
+    --check: #24200f;
+    --check-line: #6e5c1c;
+    --review-chip: #4d2223;
+    --asked: #14301e;
+    --approved: #15231a;
+    --wash-confirmed: #15231a;
+    --wash-provides: #211c2c;
+    --wash-ask: #242013;
+    --wash-excluded: #222327;
+    --edge-gap: #111113e6;
+    --slab: #323236;
+    --slab-top: #202023;
+    --lift: rgb(0 0 0 / 46%);
+    --sheen: linear-gradient(145deg, #ffffff0a, transparent 50%);
+    --card-edge: 0 1px #2c2c30, 0 2px #232326, 0 3px #060607, 0 8px 14px -5px #000000a6;
+    --will-top: #ffffff;
+    --will: #e8e8ea;
+    --will-side: #85858c;
+    --will-ink: #1a1a1c;
+    --booth: radial-gradient(ellipse at 50% 42%, #27272a 4%, #161618 55%, #0c0c0d 110%);
+  }
+  :root[data-theme="dark"] :is(.card-back, .qflight-chip) { box-shadow: 0 10px 26px var(--lift); }
+  :root[data-theme="dark"] .sheet::backdrop { background: rgb(0 0 0 / 58%); }
+  @media (min-width: 900px) { :root[data-theme="dark"] .sheet-menu::backdrop { background: rgb(0 0 0 / 24%); } }
+}
+
+/* Switch */
+.theme-toggle { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--body); }
+.topbar > .theme-toggle { margin-left: auto; }
+.topbar > .br-library { margin-left: auto; }
+.topbar > :is(.br-library, .actions) ~ .theme-toggle { margin-left: 0; }
+.topbar > .br-library ~ .actions { margin-left: 0; }
+.theme-bite { transform: translate(12px, -10px); }
+.theme-disc { transform-origin: 50% 50%; transform: scale(.62); }
+.theme-rays { transform-origin: 50% 50%; }
+[data-theme="dark"] .theme-bite { transform: none; }
+[data-theme="dark"] .theme-disc { transform: none; }
+[data-theme="dark"] .theme-rays { opacity: 0; transform: rotate(-60deg) scale(.5); }
+@media (hover: hover) { .theme-toggle:hover { background: var(--bubble); color: var(--brand-ink); } }
+@media (max-width: 899px) { .theme-toggle { width: 44px; height: 44px; margin-right: -8px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-toggle { transition: background-color 150ms, color 150ms, scale 120ms; }
+  .ai-copy, .paste-form .error, .example-own { animation: panel-in 210ms ease-out; }
+  .theme-toggle:active { scale: .92; }
+  .theme-bite, .theme-disc { transition: transform 420ms cubic-bezier(.22, 1, .36, 1); }
+  .theme-rays { transition: transform 420ms cubic-bezier(.22, 1, .36, 1), opacity 200ms; }
+  /* While the colours open out, nothing else fades on its own, so the page changes as one picture. */
+  :root[data-theming] :is(body, body *):not(.theme-toggle, .theme-toggle *) { transition: none !important; }
+  :root[data-theming]::view-transition-old(root) { animation: none; }
+  :root[data-theming]::view-transition-new(root) { mix-blend-mode: normal; animation: theme-open 480ms cubic-bezier(.4, 0, .15, 1) both; }
+  @keyframes theme-open {
+    from { clip-path: circle(0 at var(--theme-x) var(--theme-y)); }
+    to { clip-path: circle(150vmax at var(--theme-x) var(--theme-y)); }
+  }
+}
+
+@media (max-width: 899px) { .topbar:has(.actions) > .theme-toggle { margin-right: 0; } }
+
+/* Scrollbar: a slim pill with no track. It darkens when the pointer enters the area and turns orange in the hand. */
+@property --thumb { syntax: "<color>"; inherits: true; initial-value: transparent; }
+html, .message, .board, .sheet, .preview, .reply-preview, .ai-masked, .paste-form, textarea { --thumb: var(--bar); }
+:is(.message, .board, .sheet, .preview, .reply-preview, .ai-masked, .paste-form, textarea):hover { --thumb: var(--bar-near); }
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-track { margin-block: 8px; }
+::-webkit-scrollbar-thumb { min-height: 56px; border: 4px solid transparent; border-radius: 7px; background: var(--thumb) padding-box; }
+::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: var(--brand); }
+::-webkit-scrollbar-thumb:active { border-width: 3px; background-color: var(--brand-hover); }
+/* A sheet has round corners, so its pill stops short of them. */
+.sheet::-webkit-scrollbar-track { margin-block: 20px; }
+textarea::-webkit-scrollbar { width: 12px; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--bar) transparent; } }
+@media (prefers-reduced-motion: no-preference) {
+  .board, .sheet, .preview, .reply-preview, .ai-masked, .paste-form, textarea { transition: --thumb 220ms ease; }
+  .message { transition: --thumb 220ms ease, margin-left 240ms ease, visibility 240ms, opacity 160ms; }
+}

@@ -5,27 +5,27 @@
 .br-tools>:last-child{margin-left:auto;color:var(--confirmed);font-weight:600}
 .br-tabs{background:var(--sunk);padding:4px;border-radius:12px;position:sticky;top:0;z-index:2}
 .br-tabs button{flex:1}
-.br-tabs [aria-pressed=true]{background:white;box-shadow:0 1px 4px #332c271c;color:var(--brand-ink)}
+.br-tabs [aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px #332c271c;color:var(--brand-ink)}
 .br-review{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;line-height:1.5;color:var(--body);overflow-wrap:anywhere}
 .br-review p,.br-note{font-size:15px;color:var(--muted);margin:4px 0}
 .br-review h3{font-size:19px;margin:4px 0 0}
 .br-review .button{justify-self:start}
 .br-review label,.br-review strong{display:block;font-weight:650}
-.br-review textarea,.br-review input,.br-review select{display:block;width:100%;max-width:100%;font:inherit;font-weight:400;font-size:16px;padding:11px;border:1px solid #bdb5af;border-radius:10px;margin-top:6px;background:white;color:var(--ink);resize:vertical}
+.br-review textarea,.br-review input,.br-review select{display:block;width:100%;max-width:100%;font:inherit;font-weight:400;font-size:16px;padding:11px;border:1px solid var(--control-line);border-radius:10px;margin-top:6px;background:var(--card);color:var(--ink);resize:vertical}
 .br-review article,.br-review details{padding:14px;border:1px solid var(--line);border-radius:14px}
-.br-review details{margin-top:8px;background:white}
+.br-review details{margin-top:8px;background:var(--card)}
 .br-review summary{font-size:15px;font-weight:650;cursor:pointer}
-.br-review .br-issue{background:#fff8f1;border-color:#efcfad}
-.br-review small{color:#8a360b;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
-.br-review blockquote{padding-left:10px;border-left:2px solid #dbbfa9;color:var(--muted);margin:8px 0;font-size:15px}
-.br-review [role=alert]{color:#a12c12}
+.br-review .br-issue{background:var(--faint);border-color:var(--line-brand)}
+.br-review small{color:var(--brand-ink);font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.br-review blockquote{padding-left:10px;border-left:2px solid var(--line-brand);color:var(--muted);margin:8px 0;font-size:15px}
+.br-review [role=alert]{color:var(--review)}
 .br-bound{display:flex;align-items:center;gap:12px;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px}
 .br-bound .button{flex:none}
 .br-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .br-compare>div{padding:12px;border-radius:12px}
-.br-before{background:#fff0ec;border:1px solid #efc5ba}
-.br-after{background:#e9f7ee;border:1px solid #c1e0c8}
-.br-after small{color:#165e33}
+.br-before{background:var(--review-tint);border:1px solid color-mix(in srgb,var(--review) 30%,transparent)}
+.br-after{background:var(--asked);border:1px solid color-mix(in srgb,var(--confirmed) 30%,transparent)}
+.br-after small{color:var(--confirmed)}
 @media(max-width:760px){
 .br-tools{padding:4px 6px;gap:0;font-size:13px;justify-content:space-around}
 .br-tools button,.br-tabs button{padding:4px 6px;min-height:40px;font-size:13px}
