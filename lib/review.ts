@@ -106,6 +106,12 @@ const A_THING = new RegExp(`${FEATURE.source}|^(?:an?|the|some|just|only|\\d+|tw
 const SAYS_MORE = /\?|\b(?:we|i|you|it|they|is|are|was|were|has|have|had|will|would|can|could|should|must|needs?|wants?|too|also|as well|yes|please|forgot|add|another|more)\b/i;
 /** "Forget the blog" rules it out, the same as "no blog". */
 const DROPS = new RegExp(`^(?:please )?(?:scratch|forget(?: about)?|cancel|never ?mind(?: about)?|lose|bin|ignore)\\s+(?=(?:the|that|my|our|those|a|an|any)\\s.*${FEATURE.source})`, "i");
+/** "Leave the prices page" ends there, so it is left out. "Leave the prices page as it is" keeps it. */
+const LEAVES =
+  /^(?:(?:actually|sorry|no|ok|okay|and|but|so|also|please|just|let's|we can|you can)[\s,]+)*leave (?=(?:the|that|those|our|my) (?:(?!(?:as|to|on|in|up|with|at|for|alone|there|here|open|visible|unchanged|same|like|how|where|is|it|until|till|space|room|blank)\b)[\w'-]+ ?){1,5}(?: (?:for now|then|please|thanks|instead))?[\s.!]*$)/i;
+/** "Don't build the members area until we approve the design": wanted, but not agreed yet. */
+const NOT_UNTIL =
+  /^(?:(?:please|but|and|also|so|actually)[\s,]+)*(?:(?:don't|do not|never) (?:build|start|make|add|do|create|begin|design|develop|publish|launch|include|work on|start on|set up|put up)|hold off(?: on)?|hold|wait (?:on|with))(?: (?:building|making|adding|designing|work on|with))? (.+?),? (?:until|till|unless|before|without) (?=\S)/i;
 /** "Scrap that, people can just call us" cancels what came before, whatever reason follows. */
 const CANCELS =
   /^(?:(?:oh|hmm|and|but|so|or|well|sorry|actually|no|nahi|arre|wait|please|let's|we can|just)\b[\s,]*)*(?:(?:scrap|scratch|cancel|strike|forget(?: about)?|ignore|drop|skip|leave|remove) (?:that|it|this)(?: one| part| idea)?|never ?mind|rehne (?:do|dijiye|dein)|chh?odo|(?:cancel|hata) (?:kar )?do)(?=\s*(?:[,;:.!–—-]|$))/i;
@@ -703,7 +709,18 @@ class Reader {
       if (dropped) this.doubt(dropped, evidence);
       if (dropped && other[2]) return;
     }
-    text = text.replace(DROPS, "drop ");
+    text = text.replace(DROPS, "drop ").replace(LEAVES, "drop ");
+    const held = NOT_UNTIL.exec(text);
+    if (held && contentTokens(held[1]).length && !/^(?:it|that|this|them|anything|any|work)\b/i.test(held[1])) {
+      const words = contentTokens(held[1]);
+      const waiting = this.drafts.filter((draft) => draft.deliverable && keyOf(draft).length > 0 && keyOf(draft).every((word) => words.includes(word)));
+      for (const draft of waiting) this.doubt(draft, evidence, undefined, "Waiting on a condition");
+      if (!waiting.length) {
+        const title = upperFirst(tidy(held[1]));
+        this.add({ title, home: "ask", reading: "unclear", evidence, rank: RANK.conflict, note: "Waiting on a condition", question: `You wrote “${this.exact(clause).replace(/[\s.!]+$/, "")}”. What has to happen before I start on the ${lowerFirst(title.replace(/^(?:the|our|my) /i, ""))}?` });
+      }
+      return;
+    }
     const scope = heading ? `${heading} ${text}` : text;
     const afterThanks = this.signingOff;
     this.signingOff = /^(?:thanks|thank you|many thanks|cheers|regards|(?:best|kind|warm)\b|sincerely)/i.test(text);
