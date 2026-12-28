@@ -96,6 +96,26 @@ test("a printed board is always light", async ({ page }) => {
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ink").trim())).toBe("#1a1512");
 });
 
+test("the help sits in the empty box, and the box fits its words", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const box = page.getByLabel("Client’s message");
+  await expect(box).toHaveAttribute("placeholder", /what’s confirmed[\s\S]*stays in this tab/);
+  const types = page.getByRole("group", { name: "Project type" });
+  await expect(types).toHaveCount(0);
+  const height = async () => Math.round((await page.locator(".composer").boundingBox())!.height);
+  const lines = () => box.evaluate((el) => el.scrollHeight - el.clientHeight);
+  const empty = await height();
+  expect(await lines()).toBe(0);
+  expect(empty).toBeLessThanOrEqual(220);
+  await box.fill("We need a gallery and a contact form. No blog.");
+  await expect(types.getByRole("button")).toHaveText(["Website", "Branding", "Video"]);
+  expect(Math.abs((await height()) - empty)).toBeLessThanOrEqual(26);
+  await box.fill(KILN.repeat(18));
+  expect(await height()).toBeGreaterThan(empty);
+  expect(await lines()).toBeGreaterThan(0);
+});
+
 test("the home page never scrolls on a laptop", async ({ page }, info) => {
   test.skip(info.project.name === "phone");
   await page.emulateMedia({ reducedMotion: "reduce" });

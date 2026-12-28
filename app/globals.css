@@ -121,14 +121,17 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .paste { flex: 1; display: grid; grid-template-columns: minmax(380px, 44%) minmax(0, 1fr); overflow: clip; background: var(--card); }
 .paste-form { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(14px, 4dvh, 36px) clamp(28px, 4vw, 80px); }
 .paste h1 { font-size: clamp(26px, 2.2vw, 36px); line-height: 1.15; font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
-.lede { margin-top: 6px; font-size: 14px; line-height: 21px; color: var(--muted); text-wrap: pretty; }
-.paste-form label, .edit label { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--body); }
-.paste-form label { margin-top: clamp(10px, 2.6dvh, 24px); }
-.paste-form textarea { width: 100%; flex: 0 1 clamp(150px, 32dvh, 340px); min-height: 92px; margin-top: 6px; padding: 12px 14px; font-size: 16px; line-height: 24px; border: 1px solid var(--muted); border-radius: 12px; background: var(--card); resize: none; overscroll-behavior: contain; }
-.paste-form textarea:focus { outline: 2px solid var(--brand); outline-offset: 2px; border-color: var(--brand-ink); }
-.paste-form textarea[aria-invalid="true"] { border-color: var(--review); }
+.edit label { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--body); }
+.composer { width: 100%; flex: 0 1 auto; min-height: min(190px, 34dvh); max-height: clamp(230px, 46dvh, 440px); margin-top: clamp(12px, 2.6dvh, 22px); display: flex; flex-direction: column; overflow: clip; border: 1px solid var(--muted); border-radius: 14px; background: var(--card); }
+.composer:focus-within { border-color: var(--brand-ink); }
+.composer:has(textarea:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.composer-error { border-color: var(--review); }
+.composer-row { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; padding: 6px 8px; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.paste-form textarea { width: 100%; flex: 1 1 auto; field-sizing: content; min-height: 0; padding: 16px 18px; font-size: 17px; line-height: 26px; border: 0; outline: 0; background: none; resize: none; overscroll-behavior: contain; }
 .paste-hint { margin-top: 8px; font-size: 14px; line-height: 20px; color: var(--muted); }
-.template-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.template-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; }
+.template-picks button { min-height: 36px; padding: 0 10px; border-radius: 9px; font-weight: 600; color: var(--body); }
+.template-picks button[aria-pressed="true"] { background: var(--soft); color: var(--brand-ink); font-weight: 700; }
 .paste-sort { width: 100%; min-height: 50px; margin-top: 16px; border-radius: 10px; }
 .count { font-weight: 700; color: var(--body); }
 .error { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--review); }
@@ -337,7 +340,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .app-paste { height: 100dvh; }
   .paste { min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .paste-form { min-height: 0; overflow-y: auto; justify-content: safe center; }
-  .paste-form > :not(textarea) { flex: none; }
+  .paste-form > :not(.composer) { flex: none; }
   .paste-sort { position: sticky; bottom: 0; z-index: 1; }
   .example { min-height: 0; }
   .message, .board { overflow-y: auto; overscroll-behavior: contain; }
@@ -369,8 +372,8 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .paste { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .paste-form { padding: 12px 16px 14px; }
   .paste h1 { font-size: 23px; line-height: 28px; }
-  .paste-form label { margin-top: 12px; }
-  .paste-form textarea { flex: none; height: clamp(100px, 13dvh, 200px); }
+  .composer { flex: none; min-height: 190px; max-height: clamp(216px, 37dvh, 380px); margin-top: 10px; }
+  .template-picks button, .ai-choice { min-height: 44px; }
   .reply-form textarea { max-height: 26dvh; }
   .example { padding: 6px 16px 14px; }
   .example-head { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -514,6 +517,9 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .example-head > p { position: absolute; clip-path: inset(50%); }
   .example-picks { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .example-picks button { flex: none; padding: 4px 5px; letter-spacing: -0.02em; }
+  .composer { min-height: 216px; }
+  .composer-row { padding-inline: 6px; }
+  .template-picks button { padding-inline: 7px; }
   .art-foot { gap: 6px; }
   .art-foot .button { width: 100%; }
   .topbar:not(:has(.actions)) { min-height: 56px; padding-block: 6px; }
@@ -561,7 +567,8 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .board:not(.board-dropping) .cards > .card:not(.card-editing):hover { translate: 0 -2px; }
 }
 
-/* MIGHT / WILL uses four reversible plates and one retracting centre tile.
+/* The client's word turns over on solid plates, and its spare letters sink away.
+   MIGHT and COULD lose the middle letter, so the plates slide together. MAYBE loses its two ends, so nothing slides.
    The projected layout stays anchored to the original five-letter face. */
 .art-signature { --word: min(calc(100cqi / var(--ems)), 36dvh, 300px); perspective: 3200px; perspective-origin: 50% 50%; }
 @media (max-width: 899px) {
@@ -580,7 +587,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   --scale: 1;
   --half-step: calc(50% + 0.02em / var(--letter));
   --slide: 0px;
-  /* Four plates share one turn, with three stagger intervals. */
+  /* The plates share one turn, with up to three stagger intervals. */
   --stagger: calc(var(--turn-time) / 15);
   --beat: calc(var(--i) * var(--stagger));
   visibility: visible;
@@ -604,18 +611,17 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   --rim: #120f0d;
   --shade: rgb(20 12 6 / 32%);
   --turn: -180deg;
-  /* Half a track plus half the gap, measured in the tile's font. */
-  --slide: calc(-1 * var(--half-step));
 }
-.art-signature .flip-to .flip-tile:nth-child(n+3) { --slide: var(--half-step); }
-.art-signature .flip-from .flip-tile:nth-child(n+4) { --beat: calc((var(--i) - 1) * var(--stagger)); }
+/* Half a track plus half the gap, measured in the tile's font. */
+.art-slide .flip-to .flip-tile { --slide: calc(-1 * var(--half-step)); }
+.art-slide .flip-to .flip-tile:nth-child(n+3) { --slide: var(--half-step); }
 .art-signature.art-flipped .flip-from .flip-tile { --turn: 180deg; }
-/* Keep the faces registered during rotation. Slide each pair only after G clears. */
+/* Keep the faces registered during rotation. Slide each pair only after the middle letter clears. */
 .art-signature.art-flipped .flip-to .flip-tile { --turn: 0deg; }
-.art-signature.art-flipped .flip-tile:nth-child(-n+2) { translate: var(--half-step) 0; }
-.art-signature.art-flipped .flip-from .flip-tile:nth-child(n+4),
-.art-signature.art-flipped .flip-to .flip-tile:nth-child(n+3) { translate: calc(-1 * var(--half-step)) 0; }
-.art-signature.art-flipped .flip-from .flip-tile:nth-child(3) {
+.art-slide.art-flipped .flip-tile:nth-child(-n+2) { translate: var(--half-step) 0; }
+.art-slide.art-flipped .flip-from .flip-tile:nth-child(n+4),
+.art-slide.art-flipped .flip-to .flip-tile:nth-child(n+3) { translate: calc(-1 * var(--half-step)) 0; }
+.art-signature.art-flipped .flip-from .flip-spare {
   --turn: 28deg;
   --lift: -0.6em;
   --scale: .72;
@@ -636,12 +642,14 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .art-signature.art-flipped .flip-row .flip-tile {
     transition-delay: var(--beat), 450ms;
   }
-  .art-signature .flip-from .flip-tile:nth-child(3) {
+  .art-signature .flip-from .flip-spare {
     transition: transform 880ms cubic-bezier(.2,.72,.28,1) 630ms, opacity 490ms ease 670ms;
   }
-  .art-signature.art-flipped .flip-from .flip-tile:nth-child(3) {
+  .art-signature.art-flipped .flip-from .flip-spare {
     transition: transform 840ms cubic-bezier(.45,0,.4,1), opacity 400ms ease 240ms;
   }
+  /* A trailing doubt goes while the word is turning, not before. */
+  .art-signature :is(.art-trail, .art-stop) { transition: opacity 300ms ease 640ms; }
   .art-signature .art-verdict { translate: 0 .22em; transition: opacity 150ms, translate 180ms; }
   .art-signature.art-flipped .art-verdict {
     translate: none;

@@ -18,13 +18,15 @@ interface Props {
   onSort: () => void;
 }
 
+const HELP = "Paste an email, chat or call notes here.\n\nYou’ll see what’s confirmed, what the client provides, what to ask and what’s ruled out.\n\nYour message stays in this tab.";
+
 export function PasteScreen({ message, onChange, projectType, onProjectType, aiReady, useAi, onUseAi, onSort }: Props) {
   const [tried, setTried] = useState(false);
   const [example, setExample] = useState(() => Math.max(0, SAMPLES.findIndex((sample) => sample.text === message)));
   const [picked, setPicked] = useState(false);
   const [typing, setTyping] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const [fieldId, hintId, errorId] = [useId(), useId(), useId()];
+  const [fieldId, errorId] = [useId(), useId()];
   const over = message.length - MESSAGE_LIMIT;
   const error = over > 0 ? `That’s ${over.toLocaleString("en-IN")} ${over === 1 ? "character" : "characters"} too long. Trim it to ${MESSAGE_LIMIT.toLocaleString("en-IN")} and nothing will be cut off.` : tried && !message.trim() ? "Paste what your client sent you, even if it’s one line." : "";
   const sample = SAMPLES[example];
@@ -62,54 +64,46 @@ export function PasteScreen({ message, onChange, projectType, onProjectType, aiR
         }}
       >
         <h1>Paste your client’s message</h1>
-        <p className="lede">See what’s confirmed, what the client provides, what to ask and what’s ruled out.</p>
-        <div className="template-picks" role="group" aria-label="Project type">
-          {PROJECT_TYPES.map((type) => (
-            <button
-              key={type.id}
-              type="button"
-              className={`button small ${projectType === type.id ? "primary" : "outline"}`}
-              aria-pressed={projectType === type.id}
-              onClick={() => onProjectType(type.id)}
-            >
-              {type.label}
-            </button>
-          ))}
-        </div>
-        <label htmlFor={fieldId}>Client’s message</label>
-        <textarea
-          id={fieldId}
-          ref={field}
-          autoFocus
-          rows={6}
-          placeholder="Paste an email, chat or call notes here..."
-          aria-keyshortcuts="Control+Enter Meta+Enter"
-          value={message}
-          aria-invalid={Boolean(error)}
-          aria-describedby={`${hintId}${error ? ` ${errorId}` : ""}`}
-          onChange={(event) => {
-            setTyping(true);
-            onChange(event.target.value);
-          }}
-          onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === "Enter" && sort()}
-        />
-        {error && <p className="error" id={errorId} role="alert">{error}</p>}
-        <p className="paste-hint" id={hintId}>
-          {aiReady && useAi ? "Your message stays in this tab. Only the copy below is sent." : "Your message stays in this tab."}
-          {message.length > MESSAGE_LIMIT * 0.75 && <span className="count"> {message.length.toLocaleString("en-IN")} of {MESSAGE_LIMIT.toLocaleString("en-IN")}</span>}
-        </p>
-        {aiReady && (
-          <div className="ai-choice">
-            <label>
-              <input type="checkbox" checked={useAi} onChange={(event) => onUseAi(event.target.checked)} />
-              Also ask AI about anything the rules miss
-            </label>
-            {useAi && (
-              <div className="ai-copy">
-                <p>This copy goes to Groq, which runs the AI models. Take out anything private you can still see.</p>
-                {message.trim() && <p className="ai-masked" tabIndex={0} role="region" aria-label="Copy that will be sent">{mask(message)}</p>}
+        <label className="visually-hidden" htmlFor={fieldId}>Client’s message</label>
+        {/* The help lives in the empty box. Once there is a message, the choices about it take the bottom row. The box fits its words and grows with a longer message. */}
+        <div className={`composer${error ? " composer-error" : ""}`}>
+          <textarea
+            id={fieldId}
+            ref={field}
+            autoFocus
+            placeholder={HELP}
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            value={message}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+            onChange={(event) => {
+              setTyping(true);
+              onChange(event.target.value);
+            }}
+            onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === "Enter" && sort()}
+          />
+          {message.trim() && (
+            <div className="composer-row">
+              <div className="template-picks" role="group" aria-label="Project type">
+                {PROJECT_TYPES.map((type) => (
+                  <button key={type.id} type="button" aria-pressed={projectType === type.id} onClick={() => onProjectType(type.id)}>{type.label}</button>
+                ))}
               </div>
-            )}
+              {aiReady && (
+                <label className="ai-choice">
+                  <input type="checkbox" checked={useAi} onChange={(event) => onUseAi(event.target.checked)} />
+                  Also ask AI
+                </label>
+              )}
+            </div>
+          )}
+        </div>
+        {error && <p className="error" id={errorId} role="alert">{error}</p>}
+        {!error && message.length > MESSAGE_LIMIT * 0.75 && <p className="paste-hint">{message.length.toLocaleString("en-IN")} of {MESSAGE_LIMIT.toLocaleString("en-IN")} characters</p>}
+        {aiReady && useAi && message.trim() && (
+          <div className="ai-copy">
+            <p>Only this copy goes to Groq, which runs the AI. Take out anything private you can still see.</p>
+            <p className="ai-masked" tabIndex={0} role="region" aria-label="Copy that will be sent">{mask(message)}</p>
           </div>
         )}
         <button type="submit" className="button primary paste-sort">

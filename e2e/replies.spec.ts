@@ -154,8 +154,8 @@ test("the downloaded file keeps every label", async ({ page }) => {
 
 test("the project type and the edits are still there after New brief", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Branding", exact: true }).click();
   await page.getByLabel("Client’s message").fill("This is Asha from Lotus Physio. We need a logo and business cards.");
+  await page.getByRole("button", { name: "Branding", exact: true }).click();
   await page.getByRole("button", { name: "Sort into a board" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Lotus Physio branding");
   await page.getByRole("button", { name: "New brief" }).click();

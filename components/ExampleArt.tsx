@@ -11,12 +11,14 @@ const RETURN_AT = 4600;
  * Examples shown as a word flip: the client's words turn into an edit they never wrote, then turn back.
  * Each value is the edit as it would read in the sentence.
  */
-const SWAPS: Record<string, string> = { "Pottery studio": "will", Bakery: "will", "Hair salon": "Add", Photographer: "Please" };
+const SWAPS: Record<string, string> = { "Pottery studio": "will", Bakery: "will", "Hair salon": "Add", Photographer: "will" };
 /** The opening pause and reading time are separate from the turn itself. */
 const FLIP_AT = 400;
 const UNFLIP_AT = 3200;
 const SIGNATURE_TURN_MS = 1800;
 const SIGNATURE_HOLD_MS = 1750;
+/** Letters with no partner in a shorter edit, by the two lengths. They sink away while the others turn over. */
+const SPARES: Record<string, number[]> = { "5-4": [2], "5-3": [0, 4] };
 /** Space between tiles, in ems of the word. */
 const GAP = 0.04;
 
@@ -50,7 +52,8 @@ export function ExampleArt({ sample, busy, picked }: Props) {
   const timers = useRef<number[]>([]);
   const { before, open, after, trail } = sample.line;
   const words = open.join(" ").replace(/,$/, "");
-  const signature = words === "might" && swap === "will";
+  const spares = (swap && open.length === 1 && SPARES[`${open[0].length}-${swap.length}`]) || [];
+  const signature = spares.length > 0;
   const block = open.join("\n");
   const edited = swap ? `${swap[0].toUpperCase()}${swap.slice(1)}` : "";
   const unsupported = `The client wrote “${words}”. “${edited}” is an edit.`;
@@ -176,9 +179,13 @@ export function ExampleArt({ sample, busy, picked }: Props) {
 
   const row = (letters: string[], className: string, line: number) => (
     <span key={`${className}-${line}`} className={`flip-row ${className}`} style={{ "--row": line } as CSSProperties}>
-      {letters.map((letter, index) =>
-        letter === " " ? <span key={index} className="flip-gap" /> : <span key={index} className="flip-tile" style={{ "--i": index + line } as CSSProperties}>{letter}</span>,
-      )}
+      {letters.map((letter, index) => {
+        if (letter === " ") return <span key={index} className="flip-gap" />;
+        // Partners share a turn number, so both sides of a plate move together.
+        const skipped = className === "flip-from" ? spares : [];
+        const turn = index + line - skipped.filter((spare) => spare < index).length;
+        return <span key={index} className={`flip-tile${skipped.includes(index) ? " flip-spare" : ""}`} style={{ "--i": turn } as CSSProperties}>{letter}</span>;
+      })}
     </span>
   );
 
@@ -187,7 +194,7 @@ export function ExampleArt({ sample, busy, picked }: Props) {
       <p className="visually-hidden">In this example the client wrote “{sampleLine(sample)}”</p>
       <div
         ref={stage}
-        className={`art${signature ? " art-signature" : ""}${swap ? " art-flip" : ""}${out ? (swap ? " art-flipped" : " art-out") : ""}${picked ? " art-settle" : entrance ? ` art-${entrance}` : ""}`}
+        className={`art${signature ? " art-signature" : ""}${spares.length === 1 ? " art-slide" : ""}${swap ? " art-flip" : ""}${out ? (swap ? " art-flipped" : " art-out") : ""}${picked ? " art-settle" : entrance ? ` art-${entrance}` : ""}`}
         style={sizes}
         aria-hidden="true"
       >

@@ -92,9 +92,9 @@ test("with reduced motion nothing plays, and the button still explains it", asyn
   await page.getByRole("button", { name: "Photographer" }).click();
   await page.waitForTimeout(1200);
   expect(await lifts(page)).toBe(1); // Switching examples must not trigger another flip.
-  await page.getByRole("button", { name: "Change “If budget allows” to “Please”" }).press("Enter");
-  await expect(page.locator(".art-foot [role=status]")).toHaveText("The client wrote “If budget allows”. “Please” is an edit.");
-  await expect(page.getByRole("button", { name: "Put “If budget allows” back" })).toBeFocused();
+  await page.getByRole("button", { name: "Change “could” to “will”" }).press("Enter");
+  await expect(page.locator(".art-foot [role=status]")).toHaveText("The client wrote “could”. “Will” is an edit.");
+  await expect(page.getByRole("button", { name: "Put “could” back" })).toBeFocused();
   expect(await page.evaluate(() => document.querySelector(".example")!.getAnimations({ subtree: true }).length)).toBe(0);
   await expect(takeOut(page)).toHaveCount(0);
 });
@@ -103,7 +103,7 @@ const EXAMPLES = [
   { name: "Pottery studio", change: "Change “might” to “will”", back: "Put “might” back" },
   { name: "Bakery", change: "Change “might” to “will”", back: "Put “might” back" },
   { name: "Hair salon", change: "Change “Maybe” to “Add”", back: "Put “Maybe” back" },
-  { name: "Photographer", change: "Change “If budget allows” to “Please”", back: "Put “If budget allows” back" },
+  { name: "Photographer", change: "Change “could” to “will”", back: "Put “could” back" },
 ];
 
 test("every example flips by hand without moving the sentence, the slot or the button", async ({ page }) => {
@@ -192,7 +192,7 @@ test("examples fill an empty box but never replace someone’s own message", asy
   await expect(box(page)).toHaveValue(/Crumb & Co/);
   await page.getByRole("button", { name: "Photographer" }).click();
   await expect(box(page)).toHaveValue(/portfolio site/);
-  await expect(page.getByRole("button", { name: "Change “If budget allows” to “Please”" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change “could” to “will”" })).toBeVisible();
 
   await box(page).fill("We need a menu page.");
   await page.getByRole("button", { name: "Hair salon" }).click();

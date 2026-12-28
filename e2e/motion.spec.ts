@@ -107,7 +107,7 @@ test("each example flips by itself once, when first picked, and never again", as
   for (const [name, from, to, caption] of [
     ["Bakery", "MIGHT", "WILL", "The client wrote “might”. “Will” is an edit."],
     ["Hair salon", "MAYBE", "ADD", "The client wrote “Maybe”. “Add” is an edit."],
-    ["Photographer", "IFBUDGETALLOWS,", "PLEASE", "The client wrote “If budget allows”. “Please” is an edit."],
+    ["Photographer", "COULD", "WILL", "The client wrote “could”. “Will” is an edit."],
   ]) {
     await page.getByRole("button", { name }).click();
     await page.locator(".art-foot button").scrollIntoViewIfNeeded();

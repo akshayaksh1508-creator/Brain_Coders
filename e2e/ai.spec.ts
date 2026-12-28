@@ -12,7 +12,7 @@ const POINTS = [
   { quote: "People keep calling to ask our timings.", topic: "feature", clear: false, why: "This hints at opening hours.", question: "Should the site show your timings?" },
   { quote: "We need a contact form.", topic: "feature", clear: false, why: "The fields are not named.", question: "What should the form ask for?" },
 ];
-const OPTION = "Also ask AI about anything the rules miss";
+const OPTION = "Also ask AI";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -24,7 +24,6 @@ test("AI is off until it is chosen, and nothing is sent without it", async ({ pa
   const sent: string[] = [];
   page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
   await expect(page.getByLabel(OPTION)).not.toBeChecked();
-  await expect(page.getByText("Your message stays in this tab.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sort into a board" }).click();
   await expect(page.getByRole("heading", { name: /Confirmed/ }).first()).toBeVisible();
   await expect(page.getByText(/^AI /)).toHaveCount(0);

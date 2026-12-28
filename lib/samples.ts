@@ -24,8 +24,8 @@ export const SAMPLES: Sample[] = [
   },
   {
     name: "Photographer",
-    text: "I need a portfolio site with a gallery, an about page and a contact form. Staff must sign in to upload albums, but no login for visitors. My assistant will write the text. If budget allows, add a blog. Our budget is ₹1,20,000 max. Could you also handle hosting?",
-    line: { before: "", open: ["If budget", "allows,"], after: "add a blog." },
+    text: "I need a portfolio site with a gallery, an about page and a contact form. Staff must sign in to upload albums, but no login for visitors. My assistant will write the text. We could add a blog later. Our budget is ₹1,20,000 max. Could you also handle hosting?",
+    line: { before: "We", open: ["could"], after: "add a blog later." },
   },
 ];
 

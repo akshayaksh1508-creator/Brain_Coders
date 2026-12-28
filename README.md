@@ -8,7 +8,7 @@ Built by Brain Coders for CodeWarriors India 2026.
 
 ## Try it in a minute
 
-1. Paste any website request, or pick one of the made-up examples.
+1. Paste any website request, or pick one of the made-up examples. For branding or video work, choose that under the message, and the missing questions change to suit it.
 2. Choose **Sort into a board**.
 3. Edit a card in the **Ask** column and remove the "might" or "maybe". Save it.
 4. Read the warning, then choose **Ask**, **Keep as our idea** or **Undo**.
@@ -18,7 +18,7 @@ Then try to make the brief promise more than the client asked for.
 
 ## Check a quote and get approval
 
-Start a new brief, choose Website and paste this:
+Start a new brief and paste this:
 
 > We need a gallery and a contact form. We might add online ordering later. I will send the photos. No blog.
 
