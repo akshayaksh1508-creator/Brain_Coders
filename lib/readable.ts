@@ -158,6 +158,9 @@ const NO_APOSTROPHE: RegExp[] = [
 
 /** Chat spellings with one meaning. */
 const CHAT: [RegExp, string][] = [
+  // "Would stickers be possible?" and "Is a blog possible?" ask for something without deciding on it.
+  [/(?<=^|[.!?\n]\s*)(?:would|is|are) (?=(?!(?:it|that|this|these|those|they|there|you)\b)(?:[\p{L}'’-]+ ){1,5}(?:be )?possible\?)/giu, "maybe we need "],
+  [/(?<=(?:^|[.!?\n]\s*)maybe we need (?:[\p{L}'’-]+ ){0,4}[\p{L}'’-]+) (?:be )?possible(?=\?)/giu, ""],
   [/\bwud\b/gi, "would"], [/\bshud\b/gi, "should"], [/\bcud\b/gi, "could"], [/\bwanna\b/gi, "want to"], [/\bgonna\b/gi, "going to"],
   [/\brn\b/g, "right now"], [/\b(?:tmrw|tmr|2moro|tomoro)\b/gi, "tomorrow"], [/\bpics?\b/gi, "photos"], [/\bhrs\b/gi, "hours"], [/\bpgs?\b/gi, "pages"],
   [/(?<=\p{L},? )n(?= \p{L})/gu, "and"], [/(?<=\b(?:site|website|logo|video|page|need|it) )4(?= (?:my|our|the|a)\b)/gi, "for"],

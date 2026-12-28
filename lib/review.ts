@@ -106,6 +106,12 @@ const A_THING = new RegExp(`${FEATURE.source}|^(?:an?|the|some|just|only|\\d+|tw
 const SAYS_MORE = /\?|\b(?:we|i|you|it|they|is|are|was|were|has|have|had|will|would|can|could|should|must|needs?|wants?|too|also|as well|yes|please|forgot|add|another|more)\b/i;
 /** "Forget the blog" rules it out, the same as "no blog". */
 const DROPS = new RegExp(`^(?:please )?(?:scratch|forget(?: about)?|cancel|never ?mind(?: about)?|lose|bin|ignore)\\s+(?=(?:the|that|my|our|those|a|an|any)\\s.*${FEATURE.source})`, "i");
+/** "Scrap that, people can just call us" cancels what came before, whatever reason follows. */
+const CANCELS =
+  /^(?:(?:oh|hmm|and|but|so|or|well|sorry|actually|no|nahi|arre|wait|please|let's|we can|just)\b[\s,]*)*(?:(?:scrap|scratch|cancel|strike|forget(?: about)?|ignore|drop|skip|leave|remove) (?:that|it|this)(?: one| part| idea)?|never ?mind|rehne (?:do|dijiye|dein)|chh?odo|(?:cancel|hata) (?:kar )?do)(?=\s*(?:[,;:.!–—-]|$))/i;
+/** "Our logo looks dated" is why they want the work, not the work. */
+const COMPLAINT =
+  /^(?:(?:and|but|because|also|right now|currently|honestly) )*(?:our|my|the|this)\b (?:[\w'-]+ ){1,4}(?:looks?|feels?|seems?|is|are|has become|have become)(?: (?:so|very|really|too|a bit|a little|pretty|quite|rather|getting|super|just|now|kind of))* (?:out ?dated|dated|old|old[- ]fashioned|boring|ugly|slow|broken|cluttered|messy|confusing|tired|bland|dull|amateur(?:ish)?|cheap|generic|bad|terrible|awful|childish|unprofessional)(?: (?:now|these days|already))?[\s.!]*$/i;
 /** "No, wait" and "scrap that" take back whatever came just before. */
 const TAKES_BACK =
   /^(?:(?:oh|hmm|and|but|so|or|well|sorry|actually)\b[\s,]*)*(?:(?:maybe|perhaps|probably|possibly) not(?=[\s.!]*$)|no,? wait|wait,? no|(?:scrap|scratch|cancel|strike) (?:that|it)|forget (?:that|it)|never ?mind|ignore that|leave that|on second thoughts?|(?:we|i)(?:'ve| have)? changed (?:my|our) minds?)\b/i;
@@ -606,7 +612,9 @@ class Reader {
     const last = this.drafts[this.drafts.length - 1];
     if (!last || last.home === "ask") return false;
     // "On second thought, no blog" says itself what changed.
-    if (!plainly && /^[^.!?\n]*[a-z]/i.test(this.message.slice(clause.end)) && !/[.!?]\s*$/.test(slice(this.message, clause))) return false;
+    const rest = /[.!?]\s*$/.test(slice(this.message, clause)) ? "" : (/^[^.!?\n]*/.exec(this.message.slice(clause.end))?.[0] ?? "");
+    // "On second thought, people can just call us" names nothing new, so it is about what came before.
+    if (!plainly && /[a-z]/i.test(rest) && (isNegative(rest) || FEATURE.test(rest) || REQUEST.test(rest))) return false;
     const from = last.evidence[last.evidence.length - 1];
     if (/\n\s*\n/.test(this.message.slice(from.end, clause.start))) return false;
     for (const draft of this.drafts) if (draft.home !== "ask" && draft.evidence.at(-1) === from) this.doubt(draft, evidence);
@@ -709,7 +717,7 @@ class Reader {
       return;
     }
     if (GREETING_ONLY.test(text) || LETS_TALK.test(text.replace(/[\s.!]+$/, ""))) return "courtesy";
-    if ((BUSINESS_AIM.test(text) && !exactDateIn(text)) || HOW_TO_REACH.test(text) || TITLE_ONLY.test(text) || (ABOUT_THEM.test(text) && !FEATURE.test(text))) return "background";
+    if ((BUSINESS_AIM.test(text) && !exactDateIn(text)) || HOW_TO_REACH.test(text) || TITLE_ONLY.test(text) || (ABOUT_THEM.test(text) && !FEATURE.test(text)) || COMPLAINT.test(text)) return "background";
     const manner = STYLE_LABEL.exec(text);
     if (manner && vagueWords(manner[1]).length && !FEATURE.test(manner[1])) return this.addStyle(vagueWords(manner[1]), evidence);
     if (COURTESY.test(text) && !FEATURE.test(text) && !REQUEST.test(text)) return "courtesy";
@@ -723,6 +731,7 @@ class Reader {
     }
     if (this.supply(text, evidence, hedge)) return;
 
+    if (CANCELS.test(whole) && this.takeBack(evidence, clause, true)) return;
     if (TAKES_BACK.test(whole) && contentTokens(whole.replace(TAKES_BACK, "")).length < 2 && this.takeBack(evidence, clause)) return;
 
     if (!heading) {

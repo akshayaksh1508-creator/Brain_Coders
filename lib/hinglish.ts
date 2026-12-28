@@ -22,7 +22,7 @@ const bare = (word: string) => word.replace(/[\u0958-\u095F]/g, (letter) => DOTT
 
 /** Hindi script, word by word. Longer phrases come first. English words written in Hindi script become English. */
 const SCRIPT: [string, string][] = Object.entries({
-  "की जरूरत": "ki zaroorat", "की ज़रूरत": "ki zaroorat", "बाद में": "baad mein", "के लिए": "ke liye", "से पहले": "se pehle", "के अंदर": "ke andar", "के बिना": "ke bina", "पता नहीं": "pata nahi", "हम लोग": "hum",
+  "रहने दो": "rehne do", "हटा दो": "hata do", "छोड़ो": "chhodo", "की जरूरत": "ki zaroorat", "की ज़रूरत": "ki zaroorat", "बाद में": "baad mein", "के लिए": "ke liye", "से पहले": "se pehle", "के अंदर": "ke andar", "के बिना": "ke bina", "पता नहीं": "pata nahi", "हम लोग": "hum",
   "होम पेज": "home page", "विजिटिंग कार्ड": "visiting card", "विज़िटिंग कार्ड": "visiting card", "सोर्स फाइल": "source files", "सोशल मीडिया": "social media",
   "वेबसाइट": "website", "वेब साइट": "website", "साइट": "site", "पेज": "page", "पेजों": "pages", "गैलरी": "gallery", "गेलरी": "gallery", "ऑनलाइन": "online", "बुकिंग": "booking", "ऑर्डर": "order", "पेमेंट": "payment", "भुगतान": "payment",
   "ब्लॉग": "blog", "फॉर्म": "form", "फ़ॉर्म": "form", "लॉगिन": "login", "लॉग इन": "login", "मेनू": "menu", "मेन्यू": "menu", "फोटो": "photos", "फ़ोटो": "photos", "तस्वीरें": "photos", "तस्वीर": "photo", "वीडियो": "video", "विडियो": "video",
@@ -158,6 +158,9 @@ function translate(said: string, at: number): Part[] | null {
   const transfer = /^(?:\d{1,2}[/-]\d{1,2} ko )?bhej (?:dungi|dunga|denge) ((?:raw |product )?(?:footage|photos|clips|script|images))$/i.exec(said);
   if (transfer) return whole("We will send " + transfer[1]);
   if (!HINDI.test(said) && !(BUDGET_LINE.test(said) && stillHindi(said))) return null;
+  // "Rehne do, log call kar lenge" cancels what came before. It doesn't refuse what comes after.
+  const cancelled = /^\s*(?:(?:nahi|arre|acha|achha|sorry|actually)[\s,]+)*(?:rehne (?:do|dijiye|dein)|chh?odo|(?:cancel|hata) (?:kar )?do)(?=\s*(?:[,:–—-]|$))/i.exec(said);
+  if (cancelled) return [{ text: "Scrap that", start: at, end: at + said.trimEnd().length }];
   let rest = said;
   const part = (text: string, start: number, end: number): Part => ({ text, start: at + start, end: at + end });
   const take = (pattern: RegExp): { start: number; end: number; found: RegExpExecArray } | null => {
