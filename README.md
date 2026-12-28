@@ -115,7 +115,7 @@ Results on 28 December 2026:
 | --- | --- |
 | Types and production build | Passed |
 | Unit tests | 1,232 passed in 27 files |
-| Browser tests, desktop and phone | 148 in the full run: 125 passed, 23 were skipped and none failed. The 12 AI tests need their own build and passed separately on an earlier build the same day. |
+| Browser tests, desktop and phone | 150 in the full run, including the 12 AI tests: 137 passed, 11 were skipped and 2 failed. Both failures were one reply animation test that missed a short animation, on desktop and on phone. Run alone, it passed 6 times out of 6. |
 | Light and dark mode | Text on the main screens has at least 4.5:1 contrast in both |
 | 20 more project briefs | 40 of 40 runs completed on desktop and phone |
 | Quote check, offline copy | Five warnings on the risky quote, none on the matching one |
