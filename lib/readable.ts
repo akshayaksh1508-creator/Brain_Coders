@@ -116,6 +116,13 @@ const FORMATTING: [RegExp, string][] = [
   [/(?<=[^\s~])~{1,2}(?![\w~])/g, ". "],
 ];
 
+/** Code pasted from a web page. A script stands as one word that means nothing, so it is still listed as not used. Tags go. */
+const CODE: [RegExp, string][] = [
+  [/<(script|style)\b[^>]*>[^]*?<\/\1\s*>|<!--[^]*?-->/gi, "code. "],
+  [/<\/?(?:script|style|a|abbr|article|b|blockquote|body|button|code|div|em|font|footer|form|h[1-6]|head|header|html|i|iframe|img|input|label|link|main|meta|nav|p|pre|s|section|small|span|strong|sub|sup|svg|table|tbody|td|th|thead|tr|u|ul|ol|video)(?:\s[^<>]*)?\/?>/gi, ""],
+  [/<(?:br|hr|li)\s*\/?>/gi, " "],
+];
+
 const WEB_ADDRESS = /:\/\/|\bwww\b|@|\.\w+\//i;
 const WHOLE_ADDRESS = /(?:@|\bwww\.|:\/\/)\S+\.(?:com|net|org|co|in|io|uk)$/i;
 const FILE_OR_SITE = /^(?:com|net|org|js|ts|css|html?|php|pdf|docx?|xlsx?|pptx?|png|jpe?g|gif|svg|webp|mp[34]|zip|csv|txt)$/i;
@@ -201,7 +208,7 @@ export function readable(message: string): Readable {
     typed.to.push(i + 1);
   }
   typed = swap(typed, INVISIBLE, () => "");
-  for (const [pattern, instead] of FORMATTING) typed = swap(typed, pattern, () => instead);
+  for (const [pattern, instead] of [...CODE, ...FORMATTING]) typed = swap(typed, pattern, () => instead);
   typed = swap(typed, KEYCAP, (match) => `${match[1]}. `);
   typed = swap(typed, EMOJI, emojiWords);
   typed = swap(typed, /[^\S\n]{2,}|[^\S\n ]/g, () => " ");
