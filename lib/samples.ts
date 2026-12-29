@@ -19,7 +19,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     name: "Hair salon",
-    text: "Hello, this is Priya from Northside Salon.\nWe need:\n- Home page\n- Services with prices\n- Contact form\nMaybe appointment booking, not sure yet. No online shop. We already have a logo. It should look modern.\nThanks,\nPriya",
+    text: "Hello, this is Priya from Northside Salon.\nWe need:\n- Home page\n- Services with prices\n- Contact form\nMaybe appointment booking, not sure yet. No online shop. We already have a logo. It should look modern.\nPeople keep calling to ask our timings.\nThanks,\nPriya",
     line: { before: "", open: ["Maybe"], after: "appointment booking", trail: ", not sure yet." },
   },
   {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { askAi, type AiState } from "@/lib/ai";
+import { askAi, type AiPoint, type AiState } from "@/lib/ai";
 import { projects, saveProject } from "@/lib/agreement";
 import { Sheet } from "./Sheet";
 import { boardReducer, type Board } from "@/lib/board";
@@ -30,10 +30,13 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
   const [ai, setAi] = useState<AiState>({ state: "off" });
   const asking = useRef<AbortController | null>(null);
   useEffect(() => () => asking.current?.abort(), []);
+  /** Answers from this visit, so sorting the same message again costs nothing. */
+  const answers = useRef(new Map<string, AiPoint[]>());
 
   const [restored, setRestored] = useState(false);
   useLayoutEffect(() => {
     setRestored(true);
+    delete document.documentElement.dataset.opening;
     const work = readTab();
     const early = document.querySelector<HTMLTextAreaElement>(".paste textarea")?.value;
     // Something new was typed while the page loaded, so that wins over the last visit.
@@ -55,11 +58,15 @@ export function App({ aiReady = false }: { aiReady?: boolean }) {
   const readWithAi = async (source = message, project = projectType) => {
     asking.current?.abort();
     if (!aiReady || !useAi) return setAi({ state: "off" });
+    const asked = `${project}\n${source}`;
+    const known = answers.current.get(asked);
+    if (known) return setAi({ state: "done", points: known });
     const current = (asking.current = new AbortController());
     setAi({ state: "reading" });
     const points = await askAi(source, project, current.signal);
     if (current.signal.aborted) return;
     if (points && !Array.isArray(points)) return setAi({ state: "limited", retryAt: points.retryAt });
+    if (points) answers.current.set(asked, points);
     setAi(points ? { state: "done", points } : { state: "failed" });
   };
 

@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { mask } from "@/lib/mask";
 import { MESSAGE_LIMIT } from "@/lib/review";
 import { SAMPLES } from "@/lib/samples";
 import { PROJECT_TYPES, type ProjectType } from "@/lib/templates";
+import { PRINTER } from "./BriefPrinter";
 import { ExampleArt } from "./ExampleArt";
 
 interface Props {
@@ -24,6 +25,8 @@ export function PasteScreen({ message, onChange, projectType, onProjectType, aiR
   const [tried, setTried] = useState(false);
   const [example, setExample] = useState(() => Math.max(0, SAMPLES.findIndex((sample) => sample.text === message)));
   const [picked, setPicked] = useState(false);
+  /** Counts the picks, so picking the same example again starts its picture again. */
+  const [turn, setTurn] = useState(0);
   const [typing, setTyping] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const [fieldId, errorId] = [useId(), useId()];
@@ -38,6 +41,9 @@ export function PasteScreen({ message, onChange, projectType, onProjectType, aiR
     if (early && early !== message) onChange(early);
   }, []);
 
+  // The printer comes next, so its picture is fetched while the message is being pasted.
+  useEffect(() => { new Image().src = PRINTER; }, []);
+
   const sort = () => {
     setTried(true);
     if (!message.trim() || over > 0) field.current?.focus();
@@ -47,6 +53,7 @@ export function PasteScreen({ message, onChange, projectType, onProjectType, aiR
   const pick = (index: number) => {
     setExample(index);
     setPicked(true);
+    setTurn((now) => now + 1);
     setTyping(false);
     // Someone's own message is never replaced just by looking at an example.
     if (!own) onChange(SAMPLES[index].text);
@@ -122,7 +129,7 @@ export function PasteScreen({ message, onChange, projectType, onProjectType, aiR
             ))}
           </div>
         </div>
-        <ExampleArt key={sample.name} sample={sample} busy={typing} picked={picked} />
+        <ExampleArt key={`${sample.name}-${turn}`} sample={sample} busy={typing} picked={picked} />
         {picked && own && (
           <p className="example-own">
             Your own message is still in the box.{" "}

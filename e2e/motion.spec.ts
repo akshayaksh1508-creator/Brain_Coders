@@ -93,7 +93,7 @@ test("the pottery word flips once, keeps its slot and then rests", async ({ page
   await expect(page.getByLabel("Client’s message")).toHaveValue("");
 });
 
-test("each example flips by itself once, when first picked, and never again", async ({ page }) => {
+test("each example flips when it is picked, and again every time it is picked again", async ({ page }) => {
   // Four full flips and four waits: close to the usual limit when the computer is busy.
   test.slow();
   await record(page);
@@ -130,14 +130,17 @@ test("each example flips by itself once, when first picked, and never again", as
     await expect(flipped, name).toHaveCount(0);
   }
   expect(await count(page, "settle")).toBe(3);
-  // Coming back to any of them plays nothing.
-  for (const name of ["Pottery studio", "Bakery", "Hair salon", "Photographer"]) {
+  // The one that is already picked plays again, and so does an earlier one. It stops after one flip.
+  for (const name of ["Photographer", "Photographer", "Bakery"]) {
+    const before = await flips();
     await page.getByRole("button", { name }).click();
+    await expect.poll(flips, `${name} again`).toBe(before + 1);
+    await expect(flipped).toHaveCount(0);
     await page.waitForTimeout(UNFLIP_WAIT);
-    await expect(flipped, `${name} again`).toHaveCount(0);
+    expect(await flips()).toBe(before + 1);
   }
   expect(await count(page, "spin-in")).toBe(0);
-  await expect(page.getByLabel("Client’s message")).toHaveValue(/portfolio site/);
+  await expect(page.getByLabel("Client’s message")).toHaveValue(/Crumb/);
 });
 
 test("switching examples mid-flip cancels it", async ({ page }) => {
@@ -169,4 +172,38 @@ test("with reduced motion the word and the board are simply there", async ({ pag
   await expect(page.getByRole("heading", { name: "Gallery page" })).toBeVisible();
   await expect(dropping(page)).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { started: string[] }).started)).toEqual([]);
+});
+
+test("cards stay thick after the board settles, on both kinds of card", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await sort(page);
+  const side = (selector: string) => page.locator(selector).first().evaluate((card) => [getComputedStyle(card).boxShadow, getComputedStyle(card).getPropertyValue("--edge")]);
+  for (const [selector, column] of [["#column-confirmed .card", "confirmed"], ["#column-ask .card-front", "ask"]]) {
+    const [shadow, edge] = await side(selector);
+    expect(shadow).toContain("0px 7px 0px 0px");
+    expect(edge).toBe(await page.locator("html").evaluate((html, name) => getComputedStyle(html).getPropertyValue(`--col-${name}`), column));
+  }
+});
+
+test("the intro covers the screen before any script has loaded, and a refreshed board skips the start page", async ({ page }) => {
+  let release = () => {};
+  let held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/_next\/static\/.*\.js/, async (route) => { await held; await route.continue().catch(() => {}); });
+  await page.goto("/", { waitUntil: "commit" });
+  const covered = () => page.evaluate(() => [0.1, 0.5, 0.9].every((part) => document.elementFromPoint(innerWidth * part, innerHeight * part)?.closest(".keynote-intro")));
+  await expect.poll(covered).toBe(true);
+  release();
+  await page.getByRole("button", { name: /Skip intro/ }).click({ timeout: 5000 }).catch(() => {});
+  await expect(page.getByTestId("keynote-intro")).toHaveCount(0);
+  await sort(page);
+  await expect(page.locator("#column-ask")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("br.tab.1") ?? "{}").screen)).toBe("board");
+
+  held = new Promise<void>((resolve) => { release = resolve; });
+  await page.reload({ waitUntil: "commit" });
+  await expect(page.locator(".app-paste")).toBeHidden();
+  release();
+  await expect(page.locator("#column-ask")).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-opening");
 });

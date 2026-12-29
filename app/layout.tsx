@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { THEME_SCRIPT } from "@/lib/theme";
+import { OPENING_SCRIPT, THEME_SCRIPT } from "@/lib/theme";
 import "@fontsource-variable/public-sans/wght.css";
 import "./globals.css";
 import "./printer.css";
@@ -8,6 +8,7 @@ import "./features.css";
 import "./intro.css";
 import "./agreement.css";
 import "./theme.css";
+import "./depth.css";
 
 export const metadata: Metadata = {
   title: "BriefReady",
@@ -20,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${OPENING_SCRIPT}` }} />
       </head>
       <body>{children}</body>
     </html>

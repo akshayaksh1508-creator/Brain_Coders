@@ -3,21 +3,16 @@
   position: fixed; inset: 0; z-index: 20; overflow: clip; isolation: isolate;
   --machine: min(480px, 85vw, 55dvh);
   --enter: cubic-bezier(.18,.82,.28,1);
+  --sheet: #fff; --sheet-line: #c3c9d3;
 }
 /* The top half again, in front of the cards, so they come out of the slot and not through it. */
 .press-lid { z-index: 22; pointer-events: none; animation: press-lid 1ms linear 1780ms both; }
 .press-lid .press-machine { clip-path: inset(-20px -20px calc(100% - var(--mouth)) -20px); }
-.press-lid .press-machine::before, .press-lid .press-machine::after { display: none; }
 @keyframes press-lid { from { visibility: hidden; } }
 .press-backdrop {
   position: absolute; inset: 0;
   background: var(--booth);
   animation: press-reveal 510ms ease-in-out 1400ms both;
-}
-.press-backdrop::before {
-  content: ""; position: absolute; inset: 0;
-  background: radial-gradient(#5c6e8c2b .8px, transparent 1px) 50% 50% / 18px 18px;
-  mask-image: radial-gradient(ellipse at center, transparent 15%, #000 88%);
 }
 .press-machine {
   width: var(--machine); aspect-ratio: 440/184; container-type: inline-size;
@@ -26,107 +21,68 @@
   transform: translateX(-50%) scale(var(--dock-scale));
   animation: press-dock 540ms cubic-bezier(.62,0,.23,1) 1310ms both, press-away 390ms var(--enter) var(--leave) forwards;
 }
-.press-machine::before, .press-machine::after {
-  content: ""; position: absolute; left: 0; right: 0; height: 26%; bottom: -13%;
-  border-radius: 50%; background: #1c263842; filter: blur(3.3cqw);
-}
-.press-machine::after { inset: auto 8% -4%; height: 12%; background: #141b2875; filter: blur(1.5cqw); z-index: -1; }
-.press-body {
-  position: absolute; inset: 0; border-radius: 6cqw 6cqw 4cqw 4cqw;
-  background:
-    linear-gradient(90deg, #ffb05d99, transparent 3%, transparent 95%, #bc370035),
-    linear-gradient(#ffb35b, #ff902d 8%, #ff801c 42%, #fc7011 60%, #d34a00);
-  box-shadow: inset 0 .55cqw .6cqw #ffe4b19e, inset 0 -.5cqw .6cqw #9c30016e,
-              0 .32cqw .15cqw #b14200, 0 1.2cqw 1.4cqw -.6cqw #6e270531;
-  animation: press-in 420ms var(--enter) backwards, press-work 145ms ease-in-out 1010ms 3;
-}
-.press-body::before, .press-body::after {
-  content: ""; position: absolute; top: 12%; height: 9cqw; width: 13%; border-radius: 1.1cqw;
-  background: repeating-linear-gradient(90deg, #a63a01 0, #d54e04 .55cqw, #ffbb6e .7cqw, transparent 1cqw, transparent 1.8cqw);
-  mask-image: linear-gradient(transparent, black 14% 86%, transparent);
-}
-.press-body::before { left: 6%; }
-.press-body::after { right: 6%; }
+/* The printer's body is one picture. Drawn live, its shadows and glows froze a laptop for over a second the first time. */
+.press-shell { position: absolute; left: -8.3334%; top: -14.946%; width: 116.6667%; height: 149.46%; max-width: none; }
+.press-body { position: absolute; inset: 0; animation: press-in 420ms var(--enter) backwards, press-work 145ms ease-in-out 1010ms 3; }
 .press-feeder {
-  position: absolute; left: 22%; top: 25%; width: 56%; height: 2.45cqw; border-radius: 3cqw;
-  background: linear-gradient(#421403, #26150e 70%, #9c3e07);
-  box-shadow: 0 .35cqw .25cqw #ffb65c, 0 -.29cqw .35cqw #d04b00;
-  clip-path: inset(-65cqw -2cqw .3cqw);
+  position: absolute; left: 22%; top: 25%; width: 56%; height: 2.45cqw;
+  clip-path: inset(-130cqw -2cqw .3cqw);
 }
+/* As tall as the message, so no blank sheet hangs under a short one. */
 .press-paper {
-  position: absolute; left: 4%; width: 92%; height: 50cqw; bottom: .6cqw; padding: 3.4cqw;
-  background: linear-gradient(105deg, #fdfeff, white 42%, #f3f5f9);
-  border: 1px solid #c3c9d3; border-radius: 1.1cqw 1.1cqw 0 0; overflow: hidden;
-  box-shadow: .5cqw 1.2cqw 1.7cqw #59260630;
-  transform-origin: bottom; animation: press-feed 1350ms both;
+  position: absolute; left: 4%; width: 92%; min-height: 27cqw; max-height: 62cqw; bottom: .6cqw; padding: 3.6cqw 3.4cqw 5.4cqw;
+  background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: 1.1cqw 1.1cqw 0 0; overflow: hidden;
+  transform-origin: bottom; will-change: transform; animation: press-feed 1350ms both;
 }
 .press-feeder::after {
-  content: ""; position: absolute; bottom: 0; left: 4%; right: 4%; height: 9cqw;
-  background: linear-gradient(transparent, #8c5b3826 66%, #61270670);
+  content: ""; position: absolute; bottom: 0; left: 4%; right: 4%; height: 4.4cqw;
+  background: linear-gradient(transparent, #4a240c80); animation: press-reveal 120ms linear 300ms reverse both;
 }
 .press-letterhead {
-  display: flex; align-items: center; gap: 2cqw; color: #a43f05; margin-bottom: 1.6cqw;
-  font-size: 2.05cqw; line-height: 1.2; letter-spacing: .11em; text-transform: uppercase; font-weight: 900;
+  color: #a43f05; margin-bottom: 1.6cqw;
+  font-size: max(2.05cqw, 9px); line-height: 1.2; letter-spacing: .11em; text-transform: uppercase; font-weight: 900;
 }
-.press-letterhead i { flex: 1; height: 1px; background: #efcfb8; }
-.press-text { color: #2b2f36; font-size: 2.55cqw; font-weight: 500; line-height: 1.52; overflow-wrap: anywhere; white-space: pre-line; }
-.ink-confirmed { --ink-line: #87daa5; }
-.ink-provides { --ink-line: #c7a2ec; }
-.ink-ask { --ink-line: #ffd568; }
-.ink-excluded { --ink-line: #bcc0c7; }
+.press-text { color: #1f242c; font-size: max(2.75cqw, 12px); font-weight: 550; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; text-rendering: geometricPrecision; }
+.ink-confirmed { --ink-line: #c4eed2; }
+.ink-provides { --ink-line: #e4d5f8; }
+.ink-ask { --ink-line: #ffe7a6; }
+.ink-excluded { --ink-line: #dcdfe4; }
+/* A pure white sheet glares on dark slate, so it is lit like the room, and its colours are a shade deeper to match. */
+@media screen {
+  :root[data-theme="dark"] :is(.press-stage, .press-lid) { --sheet: #dfe5ee; --sheet-line: #8f9bb0; }
+  :root[data-theme="dark"] .ink-confirmed { --ink-line: #a5dcb8; }
+  :root[data-theme="dark"] .ink-provides { --ink-line: #cfbaf0; }
+  :root[data-theme="dark"] .ink-ask { --ink-line: #f3d27e; }
+  :root[data-theme="dark"] .ink-excluded { --ink-line: #bcc6d6; }
+}
+/* Each colour fills its whole line and the space after it, so no white stripes run between the words. */
 .press-text [class^="ink-"] {
-  background: linear-gradient(var(--ink-line, transparent), var(--ink-line, transparent)) 0 96% / 100% 38% no-repeat;
-  animation: press-underline 420ms ease-out 280ms backwards;
+  padding: .17em .3em .17em 0; margin-right: -.3em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background: linear-gradient(var(--ink-line, transparent), var(--ink-line, transparent)) 0 0 / 100% 100% no-repeat;
+  animation: press-underline 420ms ease-out 360ms backwards;
 }
-.press-controls {
-  position: absolute; inset: 35% 7% 38%; display: flex; gap: 3.2cqw; align-items: center;
-}
-.press-dial, .press-lamp {
-  width: 9cqw; aspect-ratio: 1; border-radius: 50%; position: relative;
-  background: linear-gradient(160deg, #ffce83, #ff8021 64%, #f8630c);
-  box-shadow: 0 .6cqw 0 #ae4006, 0 1cqw 1.2cqw #9530036e, inset .2cqw .3cqw .5cqw #ffe6b8b0;
-}
+.press-controls { position: absolute; inset: 35% 7% 38%; display: flex; gap: 3.2cqw; align-items: center; }
+.press-dial { width: 9cqw; aspect-ratio: 1; position: relative; }
 .press-dial i {
   position: absolute; inset: 6% 46% 6%; background: linear-gradient(#813209 32%, transparent 32%);
   transform: rotate(-38deg); animation: press-turn 690ms cubic-bezier(.3,0,.2,1) 600ms forwards;
 }
-.press-name { font-size: 4.25cqw; font-weight: 900; color: #622300; letter-spacing: -.055em; line-height: 1; text-shadow: 0 .2cqw #ffb95b; }
-.press-indicator {
-  margin-left: auto; display: flex; gap: .85cqw; padding: 1.4cqw 2.2cqw; border-radius: 1.4cqw;
-  background: linear-gradient(#281b13, #493125); box-shadow: 0 .35cqw .2cqw #ffb455, inset 0 .6cqw .7cqw #120904;
-}
-.press-indicator i {
-  background: #694328; width: 1.4cqw; height: 3cqw; border-radius: .32cqw;
-  animation: press-led 90ms linear 420ms forwards;
-}
+.press-indicator { margin-left: auto; display: flex; gap: .85cqw; padding: 1.4cqw 2.2cqw; }
+.press-indicator i { background: #ffbd56; width: 1.4cqw; height: 3cqw; border-radius: .32cqw; }
+.press-lamp { width: 3.2cqw; aspect-ratio: 1; border-radius: 50%; background: #ceffba; border: .42cqw solid #b44508; }
+.press-indicator i, .press-lamp { opacity: 0; animation: press-lit 90ms linear 420ms forwards; }
 .press-indicator i:nth-child(2) { animation-delay: 550ms; }
 .press-indicator i:nth-child(3) { animation-delay: 680ms; }
 .press-indicator i:nth-child(4) { animation-delay: 810ms; }
 .press-indicator i:nth-child(5) { animation-delay: 940ms; }
 .press-indicator i:nth-child(6) { animation-delay: 1070ms; }
 .press-indicator i:nth-child(7) { animation-delay: 1200ms; }
-.press-indicator i:nth-child(8) { animation-delay: 1330ms; }
-.press-lamp {
-  width: 3.2cqw; background: #ffdf8f; border: .42cqw solid #b44508;
-  box-shadow: 0 .2cqw .1cqw #ffaf63, inset 0 .4cqw .4cqw #9d310345;
-  animation: press-on 200ms 1330ms forwards;
-}
-.press-front {
-  position: absolute; inset: 66% 0 0; border-radius: 1cqw 1cqw 4cqw 4cqw;
-  background: linear-gradient(90deg, #ff8a35, transparent 3%, transparent 97%, #9a30002e),
-              linear-gradient(#ff8020, #f5690a 14%, #eb5903 58%, #ce4802);
-  box-shadow: inset 0 .4cqw .3cqw #ffb45f, 0 -.3cqw .15cqw #c44c01, inset 0 -.5cqw .6cqw #a3350059;
-}
-.press-outlet {
-  position: absolute; left: 6.5%; width: 87%; top: 26%; height: 45%; border-radius: 1.9cqw;
-  background: linear-gradient(#361302, #170e07 54%, #702705); overflow: hidden;
-  box-shadow: inset 0 1.1cqw .9cqw #160803, 0 .35cqw .2cqw #ff9e4b;
-}
-.press-outlet i {
-  position: absolute; inset: 32% 6% auto; height: 38%; border-radius: 2cqw;
-  background: repeating-linear-gradient(90deg, #291c15 0 9%, #130d08 9% 10%);
-  box-shadow: inset 0 .45cqw .4cqw #ffffff12;
-}
+.press-indicator i:nth-child(8), .press-lamp { animation-delay: 1330ms; }
+/* Where the slot is in the picture. The cards are measured from it. */
+.press-front { position: absolute; inset: 66% 0 0; }
+.press-outlet { position: absolute; left: 6.5%; width: 87%; top: 26%; height: 45%; }
+/* Nothing moves until its first picture is on screen, so a slow start is never a jump. */
+.app-board[data-hold] :is(*, *::before, *::after) { animation-play-state: paused !important; }
 .press-caption {
   position: absolute; top: calc(55% + var(--machine) * .21 + 48px); width: 100%; text-align: center;
   color: var(--muted); font-size: clamp(14px, 1.3vw, 18px); font-weight: 650; letter-spacing: -.02em;
@@ -148,23 +104,22 @@
 @keyframes press-away { to { translate: 0 -115%; opacity: 0; } }
 @keyframes press-reveal { to { opacity: 0; } }
 @keyframes press-in {
-  from { opacity: 0; transform: translateY(32%) scale(.86); }
+  from { opacity: .01; transform: translateY(32%) scale(.86); }
   75% { transform: translateY(-2%) scale(1.012); }
 }
 @keyframes press-feed {
-  0%, 10% { opacity: 0; transform: translateY(-18%) rotate(-6deg); }
-  28%, 49% { opacity: 1; transform: none; }
+  0% { transform: translateY(-120cqw) rotate(-7deg); animation-timing-function: cubic-bezier(.2,.7,.3,1); }
+  29%, 49% { transform: none; }
   60% { transform: translateY(16%); }
   64% { transform: translateY(16%); }
   78% { transform: translateY(53%); }
   81% { transform: translateY(53%); }
   100% { transform: translateY(105%); }
 }
-@keyframes press-underline { from { background-size: 0% 38%; } }
+@keyframes press-underline { from { background-size: 0% 100%; } }
 @keyframes press-turn { to { transform: rotate(125deg); } }
 @keyframes press-work { 50% { translate: 0 .35cqw; } }
-@keyframes press-led { to { background: #ffbd56; box-shadow: 0 0 1.6cqw #ff9518a6; } }
-@keyframes press-on { to { background: #ceffba; box-shadow: 0 0 2cqw .3cqw #ebff83; } }
+@keyframes press-lit { to { opacity: 1; } }
 @keyframes press-status {
   0% { opacity: 0; transform: translateY(7px); }
   20%, 79% { opacity: 1; transform: none; }
@@ -180,18 +135,13 @@
   .board-dropping > :is(.context-card, .notice) {
     animation: press-label 310ms ease-out calc(var(--leave) + 80ms) both;
   }
-  .board-dropping .column > :is(h2, .empty) { animation: press-label 360ms ease-out 1480ms both; }
+  .board-dropping .column > :is(h2, .empty) { animation: press-label 260ms ease-out 1700ms both; }
   @keyframes press-label { from { opacity: 0; } }
   /* The wells come in with the board, not over the printer. */
   @media (min-width: 1240px) {
-    .board-dropping .column { animation: well-in 360ms ease-out 1420ms backwards; }
+    .board-dropping .column { animation: well-in 260ms ease-out 1660ms backwards; }
     @keyframes well-in { from { background-color: transparent; } }
   }
-  .column-confirmed { --edge: var(--col-confirmed); }
-  .column-provides { --edge: var(--col-provides); }
-  .column-ask { --edge: var(--col-ask); }
-  .column-excluded { --edge: var(--col-excluded); }
-
   .board-dropping [data-drop] {
     position: relative; transform-origin: 50% 50%; transform-style: preserve-3d;
     animation: fall var(--flight) linear var(--fall-at) both;
@@ -223,7 +173,9 @@
   @keyframes clear { to { opacity: 0; } }
 
   @media (min-width: 900px) {
-    .board-dropping { overflow: hidden; perspective: 1500px; }
+    /* A card may swing above the board's top edge on its way down. Only the sides and the foot are cut. */
+    .app-board:has(.press-stage) { overflow: clip; }
+    .board-dropping { overflow: visible; clip-path: inset(-140px 0 0 0); perspective: 1500px; }
     .press-stage ~ .workspace .message { animation: press-source 540ms var(--enter, ease-out) 1520ms both; }
     @keyframes press-source { from { opacity: 0; translate: -32px 0; } }
     .board-dropping .columns {
@@ -235,9 +187,9 @@
     .board-dropping :is(.columns, .column, .cards) { transform-style: preserve-3d; }
     .slab {
       position: absolute; inset: -18px; border-radius: 26px; background: var(--slab);
-      animation: press-label 360ms ease-out 1420ms backwards, var(--edge-fade);
+      animation: press-label 260ms ease-out 1660ms backwards, var(--edge-fade);
     }
-    .slab:nth-child(n + 2) { animation: press-label 360ms ease-out 1420ms backwards, clear 160ms linear calc(var(--level-at) + var(--level-duration) - 400ms) forwards; }
+    .slab:nth-child(n + 2) { animation: press-label 260ms ease-out 1660ms backwards, clear 160ms linear calc(var(--level-at) + var(--level-duration) - 400ms) forwards; }
     .slab:nth-child(1) { background: var(--slab-top); transform: translateZ(-2px); }
     .slab:nth-child(2) { transform: translateZ(-6px); }
     .slab:nth-child(3) { transform: translateZ(-10px); }
@@ -247,7 +199,8 @@
     .board-dropping [data-drop]::before { animation: var(--edge-fade); }
     .board-dropping [data-drop]::after { animation: shadow var(--flight) linear var(--fall-at) both, clear 460ms linear var(--level-at) forwards; }
     @keyframes level { from { transform: var(--tilt); } to { transform: none; } }
-    @keyframes rest { from { transform: translateZ(10px); } to { transform: none; } }
+    /* The thickness made in 3D hands over to the edge a card keeps on the flat board. */
+    @keyframes rest { from { transform: translateZ(10px); box-shadow: none; } to { transform: none; box-shadow: var(--raised); } }
   }
   /* One column has no board to tilt, so the cards land straight on the page. */
   @media (max-width: 899px) {
@@ -264,14 +217,8 @@
       62% { transform: translate3d(0,-40px,150px) rotateX(34deg) rotateZ(-4deg); animation-timing-function: cubic-bezier(.5,.1,.85,.7); }
       84% { transform: none; animation-timing-function: cubic-bezier(.2,.7,.5,1); }
       92% { transform: translate3d(0,-4px,16px) rotateX(3deg); animation-timing-function: cubic-bezier(.5,0,.8,.5); }
-      100% { transform: none; }
+      100% { transform: none; box-shadow: var(--raised); }
     }
-  }
-}
-@media screen {
-  .cards > .card:where(:not(.card-lit, .card-editing)) {
-    background-image: var(--sheen);
-    box-shadow: var(--card-edge);
   }
 }
 @media (max-height: 460px) {

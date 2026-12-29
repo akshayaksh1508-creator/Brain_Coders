@@ -154,7 +154,7 @@ export function MessageList({ board, message, marks, cue, dispatch, onPick, pick
           {ai === "reading" && "AI is reading a copy with contact details hidden…"}
           {ai === "limited" && "AI is at its request limit. Your board still works."}
           {ai === "failed" && "AI didn’t answer this time. The board uses our own rules, as usual."}
-          {ai === "done" && (hints.length ? `AI has ${hints.length} ${hints.length === 1 ? "suggestion" : "suggestions"}. Nothing is added unless you accept it.` : "AI has nothing more to suggest.")}
+          {ai === "done" && (hints.length ? `AI has ${hints.length} ${hints.length === 1 ? "suggestion" : "suggestions"}. Nothing is added unless you accept it.` : "AI read this too. The board already covers everything it noticed.")}
         </p>
       )}
       {onRetryAi && (ai === "failed" || ai === "limited") && <RetryReview retry={onRetryAi} retryAt={retryAt} />}

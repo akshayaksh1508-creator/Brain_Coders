@@ -67,8 +67,6 @@
     --slab: #3c4451;
     --slab-top: #1f2734;
     --lift: rgb(3 7 14 / 54%);
-    --sheen: none;
-    --card-edge: 0 1px 2px #03070e66;
     --will-top: #ffffff;
     --will: #e4e9f1;
     --will-side: #808a9a;
@@ -77,7 +75,7 @@
   }
   /* The browser's own dark tick box is brown-grey, so the empty one takes the card's slate. */
   :root[data-theme="dark"] .ai-choice input:not(:checked) { appearance: none; margin: 0; border: 1.5px solid var(--control-line); border-radius: 3px; background: var(--card); }
-  :root[data-theme="dark"] :is(.card-back, .qflight-chip) { box-shadow: 0 10px 26px var(--lift); }
+  :root[data-theme="dark"] .qflight-chip { box-shadow: 0 10px 26px var(--lift); }
   :root[data-theme="dark"] .sheet::backdrop { background: rgb(3 7 14 / 62%); }
   @media (min-width: 900px) { :root[data-theme="dark"] .sheet-menu::backdrop { background: rgb(3 7 14 / 28%); } }
 }

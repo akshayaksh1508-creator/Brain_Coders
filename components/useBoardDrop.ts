@@ -7,6 +7,8 @@ const FLIGHT = 960;
 /** The part of a flight spent coming out of the slot. Matches the first keyframes of `fall`. */
 const OUT = 0.26;
 const LEVEL = 640;
+/** The longest the picture waits for a slow computer to draw it the first time. */
+const HOLD = 900;
 
 /**
  * The printer sends out one thick card at a time. Each lands on a tilted board, then the board lies flat.
@@ -93,7 +95,18 @@ export function useBoardDrop(arriving: boolean, narrow: boolean, order: string[]
       tile.dataset.drop = "";
     });
 
-    const timer = window.setTimeout(finish, narrow ? last + FLIGHT + 40 : levelAt + LEVEL + 40);
+    // Everything is drawn once before the clock starts. The first drawing is the slow one.
+    app.dataset.hold = "";
+    let [timer, frame, frames] = [0, 0, 0];
+    const start = () => {
+      if (!("hold" in app.dataset)) return;
+      delete app.dataset.hold;
+      clearTimeout(late);
+      timer = window.setTimeout(finish, narrow ? last + FLIGHT + 40 : levelAt + LEVEL + 40);
+    };
+    const late = window.setTimeout(start, HOLD);
+    const drawn = () => { frame = requestAnimationFrame(() => (++frames < 4 ? drawn() : start())); };
+    drawn();
     const motion = window.matchMedia(REDUCE);
     motion.addEventListener("change", finish);
     const skip = (event: Event) => !(event instanceof KeyboardEvent && event.repeat) && finish();
@@ -101,6 +114,9 @@ export function useBoardDrop(arriving: boolean, narrow: boolean, order: string[]
     stops.forEach((name) => window.addEventListener(name, skip, { capture: true, passive: true }));
     return () => {
       clearTimeout(timer);
+      clearTimeout(late);
+      cancelAnimationFrame(frame);
+      delete app.dataset.hold;
       for (const name of Object.keys(dock)) app.style.removeProperty(name);
       motion.removeEventListener("change", finish);
       stops.forEach((name) => window.removeEventListener(name, skip, { capture: true }));

@@ -180,6 +180,31 @@ describe("the endpoint", () => {
     expect(asked).toEqual([first, second, second, first, second]);
     clock.mockRestore();
   });
+  it("moves to the next key when one is full or refused, and never logs a key", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const calls: string[] = [];
+    const answer = (byKey: Record<string, () => Response>) => async (_: string, init: RequestInit) => {
+      const key = new Headers(init.headers).get("authorization")!.replace("Bearer ", "");
+      calls.push(`${key} ${JSON.parse(String(init.body)).model === first ? 1 : 2}`);
+      return byKey[key]();
+    };
+    const full = () => new Response("", { status: 429, headers: { "retry-after": "60" } });
+    const refused = () => new Response("", { status: 401 });
+    // Full: the same model answers with the second key, and the full one is left alone next time.
+    const one = answer({ "key-a": full, "key-b": good });
+    expect(await reviewWithAi(input, "k", "key-a, key-b", one)).toMatchObject({ status: 200, model: first });
+    expect(await reviewWithAi(input, "k", "key-a, key-b", one)).toMatchObject({ status: 200, model: first });
+    expect(calls).toEqual(["key-a 1", "key-b 1", "key-b 1"]);
+    // Refused: it is not tried again with the other model either.
+    forget();
+    calls.length = 0;
+    expect(await reviewWithAi(input, "k", "key-a,key-b", answer({ "key-a": refused, "key-b": () => new Response("", { status: 500 }) }))).toMatchObject({ status: 502 });
+    expect(calls).toEqual(["key-a 1", "key-b 1", "key-b 2"]);
+    // All refused is a fault, not a limit to wait for.
+    forget();
+    expect(await reviewWithAi(input, "k", "key-a,key-b", answer({ "key-a": refused, "key-b": refused }))).toEqual({ status: 502, points: [] });
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/key-[ab]/);
+  });
   it("fails quietly when both are down, without logging the message or key", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     const down = () => new Response("", { status: 500 });
@@ -193,7 +218,7 @@ describe("the endpoint", () => {
     expect((await reviewWithAi(null, "e", "key", send)).status).toBe(400);
     expect((await reviewWithAi(input, "e", "", send)).status).toBe(503);
     expect(asked).toHaveLength(0);
-    for (let turn = 0; turn < 5; turn++) expect((await reviewWithAi(input, "e", "key", send)).status).toBe(200);
+    for (let turn = 0; turn < 10; turn++) expect((await reviewWithAi(input, "e", "key", send)).status).toBe(200);
     expect((await reviewWithAi(input, "e", "key", send)).status).toBe(429);
   });
   it("refuses other websites and broken requests", async () => {

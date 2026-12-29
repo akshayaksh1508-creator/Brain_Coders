@@ -32,7 +32,7 @@
   .threads:has(path) ~ .board .card:not([data-traced], :focus-within, :hover) { opacity: .34; }
   .threads ~ .board .cards > .card[data-traced] {
     border-color: var(--thread);
-    box-shadow: 0 0 0 .5px var(--thread), 0 12px 24px -10px var(--lift);
+    --ring: 0 0 0 .5px var(--thread);
     transform-origin: left center;
   }
 }
@@ -41,7 +41,7 @@
   .threads circle { animation: trace-dot 180ms ease-out 240ms both; }
   .bubble [data-source] { transition: background-color 140ms; }
   .board:not(.board-dropping) .cards > .card {
-    transition: opacity 175ms ease, border-color 140ms, background-color 150ms, box-shadow 200ms, scale 210ms, translate 160ms;
+    transition: opacity 175ms ease, border-color 140ms, background-color 150ms, box-shadow 160ms, scale 210ms, translate 160ms;
   }
   .threads ~ .board .cards > .card[data-traced] { scale: 1.016; }
   @keyframes trace-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

@@ -24,7 +24,7 @@ const GAP = 0.04;
 
 /** The opening sequence plays once per visit, not each time the screen comes back. */
 let played = false;
-/** Each example flips by itself at most once per visit, however often it is picked again. */
+/** On the first look an example flips by itself once per visit. Picking one always plays it. */
 const flipped = new Set<string>();
 
 /** Rough width of a row of heavy capitals, in ems, so any word can fill the panel without spilling out of it. */
@@ -50,6 +50,8 @@ export function ExampleArt({ sample, busy, picked }: Props) {
   const [spoken, setSpoken] = useState("");
   const stage = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
+  /** This picture has had its flip, by itself or by hand. */
+  const ran = useRef(false);
   const { before, open, after, trail } = sample.line;
   const words = open.join(" ").replace(/,$/, "");
   const spares = (swap && open.length === 1 && SPARES[`${open[0].length}-${swap.length}`]) || [];
@@ -88,10 +90,13 @@ export function ExampleArt({ sample, busy, picked }: Props) {
     if (swap) {
       // Typing means this example has had its chance; it never starts behind someone's back.
       if (busy) flipped.add(sample.name);
-      if (flipped.has(sample.name) || !stage.current || prefers("(prefers-reduced-motion: reduce)")) return;
+      if (busy) ran.current = true;
+      const spent = () => ran.current || (!picked && flipped.has(sample.name));
+      if (spent() || !stage.current || prefers("(prefers-reduced-motion: reduce)")) return;
       const seen = new IntersectionObserver(
         ([entry]) => {
-          if (!entry.isIntersecting || entry.intersectionRatio < 0.6 || flipped.has(sample.name)) return;
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.6 || spent()) return;
+          ran.current = true;
           flipped.add(sample.name);
           played = true;
           seen.disconnect();
@@ -152,6 +157,7 @@ export function ExampleArt({ sample, busy, picked }: Props) {
   const toggle = () => {
     // Manual input owns the scene, even before the visibility observer fires.
     if (swap) flipped.add(sample.name);
+    ran.current = true;
     stop();
     setEntrance(null);
     if (out) setOut(false);

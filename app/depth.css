@@ -1,0 +1,58 @@
+/* A card on the board is as thick as the one the printer sent out. Its side takes the colour of its column. */
+.column-confirmed { --edge: var(--col-confirmed); }
+.column-provides { --edge: var(--col-provides); }
+.column-ask { --edge: var(--col-ask); }
+.column-excluded { --edge: var(--col-excluded); }
+
+@media screen {
+  .cards { gap: 20px; padding-bottom: 10px; }
+  :where(.cards > .card) { --thick: 7px; --ring: 0 0 0 0 transparent; }
+  .card-review { --edge: var(--review); }
+  .card-sending { --ring: 0 0 0 2px rgb(251 124 28 / 28%); }
+  .cards > .card {
+    --side: color-mix(in oklab, var(--edge) 68%, #0b111b);
+    --raised: var(--ring),
+      inset 0 1px 0 var(--card-top),
+      0 calc(var(--thick) - 2px) 0 var(--edge),
+      0 var(--thick) 0 var(--side),
+      0 calc(var(--thick) + 3px) 4px var(--cast),
+      0 calc(var(--thick) + 11px) 16px -7px var(--cast);
+  }
+  /* A card that is on its way somewhere shows the colour of the place it is going to. */
+  .cards > :is(.card-resolving-confirmed, .card-incoming-confirmed) { --edge: var(--col-confirmed); }
+  .cards > :is(.card-resolving-provides, .card-incoming-provides) { --edge: var(--col-provides); }
+  .cards > :is(.card-resolving-excluded, .card-incoming-excluded) { --edge: var(--col-excluded); }
+  .cards > :is(.card-resolving-ask, .card-incoming-ask) { --edge: var(--col-ask); }
+  .cards > .card-incoming { --ring: 0 0 0 2.5px color-mix(in srgb, var(--edge) 28%, transparent); }
+
+  :root { --card-top: #ffffff; --well-in: rgb(28 38 56 / 17%); --well-out: #ffffff; }
+  :root[data-theme="dark"] { --card-top: rgb(226 236 252 / 13%); --well-in: rgb(0 0 0 / 62%); --well-out: rgb(226 236 252 / 7%); }
+  /* Bright sides glow on dark slate, so they are taken down a little. */
+  :root[data-theme="dark"] .cards > .card { --raised: var(--ring),
+      inset 0 1px 0 var(--card-top),
+      0 calc(var(--thick) - 2px) 0 color-mix(in oklab, var(--edge) 78%, #101621),
+      0 var(--thick) 0 color-mix(in oklab, var(--edge) 46%, #101621),
+      0 calc(var(--thick) + 3px) 5px var(--cast),
+      0 calc(var(--thick) + 12px) 18px -6px var(--cast); }
+
+  /* A two-sided card turns over, so each side carries the edge instead of the list item around them. */
+  .cards > .card:not(.card-flippable), .cards > .card-flippable .card-face { box-shadow: var(--raised); }
+  .board-dropping .card-flippable[data-drop] .card-face { box-shadow: none; }
+}
+/* The columns are cut into the page, so the cards stand up out of them. */
+@media screen and (min-width: 1240px) {
+  .board:not(.board-dropping) .column { position: relative; }
+  /* Room for the first card to rise without sliding under its heading. */
+  .column > :is(.cards, .empty) { margin-top: 10px; }
+  .board:not(.board-dropping) .column:not(.column-over, .column-gathering)::after {
+    content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 3px 5px -1px var(--well-in), inset 0 0 0 1px color-mix(in srgb, var(--well-in) 45%, transparent), 0 1px 0 var(--well-out);
+  }
+}
+@media (max-width: 899px) { .card-face { padding: 16px; } }
+/* The card rises while its foot stays on the board, so its side grows. A press pushes it back down. */
+@media screen and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cards .card-face { transition: border-color 150ms ease, background-color 150ms ease, box-shadow 160ms ease; }
+  .board:not(.board-dropping) .cards > .card:not(.card-editing):hover { --thick: 12px; translate: 0 -5px; }
+  .board:not(.board-dropping) .cards > .card[draggable="true"]:active:not(:has(:is(button, .question-flip):active)) { --thick: 2px; translate: 0 5px; }
+}

@@ -28,6 +28,26 @@
 
 [data-theme="dark"] .keynote-intro { background: #0d131d; }
 
+/* On a slow connection the wait gets a mark, so the dark screen never looks broken. */
+.keynote-intro.is-waiting::after {
+  content: "B";
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fb7c1c;
+  color: #241104;
+  font: 900 26px/1 "Public Sans Variable", "Segoe UI", system-ui, sans-serif;
+  animation: keynote-in 400ms ease-out 900ms both;
+}
+.keynote-intro:not(.is-waiting) .keynote-canvas { animation: keynote-in 280ms ease-out both; }
+@keyframes keynote-in { from { opacity: 0; } }
+
+/* A refresh on a board goes straight back to it. The start page stays out of sight until then. */
+[data-opening="board"] .app-paste { visibility: hidden; }
+
 .keynote-controls {
   position: fixed;
   top: max(18px, env(safe-area-inset-top));

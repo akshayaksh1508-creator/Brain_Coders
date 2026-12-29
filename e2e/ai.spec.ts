@@ -59,7 +59,7 @@ test("each AI suggestion waits for the user, one at a time", async ({ page, isMo
   await expect(hint.locator(".ai-title")).toBeFocused();
   await hint.getByRole("button", { name: "It’s fine as it is" }).click();
   await expect(hint).toHaveCount(0);
-  await expect(page.locator(".ai-status:visible")).toContainText("AI has nothing more to suggest.");
+  await expect(page.locator(".ai-status:visible")).toContainText("The board already covers everything it noticed.");
   await page.reload();
   await expect(page.locator("#column-ask")).toContainText("Should the site show your timings?");
   await expect(page.locator(".ai-hint")).toHaveCount(0);

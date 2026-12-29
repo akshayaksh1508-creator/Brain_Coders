@@ -220,7 +220,9 @@ test("a double-click on Copy questions copies them once", async ({ page }) => {
   expect(await clipboard(page)).toMatch(/^Hi Kiln team/);
 });
 
-test("a message pasted before the page has loaded is kept, even if Sort is pressed too soon", async ({ page }) => {
+// The intro covers the page from the start, so only the keyboard reaches Sort behind it. With reduced motion there is no intro.
+for (const reducedMotion of ["reduce", "no-preference"] as const) test(`a message pasted before the page has loaded is kept, even if Sort is pressed too soon (motion: ${reducedMotion})`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion });
   let load = () => {};
   const loading = new Promise<void>((resolve) => { load = resolve; });
   await page.route("**/*.js*", async (route) => {
@@ -230,7 +232,8 @@ test("a message pasted before the page has loaded is kept, even if Sort is press
   await page.goto("/", { waitUntil: "commit" });
   const box = page.getByLabel("Client’s message");
   await box.fill(KILN);
-  await page.getByRole("button", { name: "Sort into a board" }).click();
+  const early = page.getByRole("button", { name: "Sort into a board" });
+  await (reducedMotion === "reduce" ? early.click() : early.press("Enter"));
   await expect(box).toHaveValue(KILN);
   load();
   // The opening animation starts once the page is ready. On a slow load it may have finished by itself already.

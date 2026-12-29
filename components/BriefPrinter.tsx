@@ -1,6 +1,10 @@
 import type { ReactNode, RefObject } from "react";
 import type { BoardView } from "@/lib/board";
 import { trace } from "@/lib/trace";
+import printer from "./printer.webp";
+
+/** The offline copy is built with a tool that gives the address itself. */
+export const PRINTER = typeof printer === "string" ? (printer as string) : printer.src;
 
 interface Props {
   stage: RefObject<HTMLDivElement | null>;
@@ -9,22 +13,22 @@ interface Props {
   finish: () => void;
 }
 
-/** The printer itself. The lid is the same machine without its paper. */
+/** The printer itself: a picture of its body with the parts that move on top. The lid is the same machine without its paper. */
 function Machine({ children }: { children?: ReactNode }) {
   return (
     <div className="press-machine" aria-hidden="true">
       <div className="press-body">
+        <img className="press-shell" src={PRINTER} alt="" decoding="sync" draggable={false} />
         <div className="press-feeder">{children}</div>
         <div className="press-controls">
           <div className="press-dial"><i /></div>
-          <div className="press-name">BriefReady</div>
           <div className="press-indicator">
             <i /><i /><i /><i /><i /><i /><i /><i />
           </div>
           <div className="press-lamp" />
         </div>
         <div className="press-front">
-          <div className="press-outlet"><i /></div>
+          <div className="press-outlet" />
         </div>
       </div>
     </div>
@@ -41,7 +45,7 @@ export function BriefPrinter({ stage, board, message, finish }: Props) {
         <div className="press-backdrop" aria-hidden="true" />
         <Machine>
           <div className="press-paper">
-            <div className="press-letterhead">Client message <i /></div>
+            <div className="press-letterhead">Client message</div>
             <div className="press-text" dir="auto">
               {pieces.map((piece, index) => (
                 <span key={index} className={piece.went ? "ink-" + piece.went : ""}>{piece.text}</span>

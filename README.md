@@ -61,7 +61,7 @@ Open http://localhost:3000. There are no accounts and nothing to set up. For the
 
 **Offline copy.** `npm run demo` makes `out/BriefReady-Demo.html`, one file that opens in Chrome with no server. It has no AI.
 
-**Optional AI.** Set `GROQ_API_KEY` in Vercel's environment variables, or copy `.env.example` to a private `.env` file on your own computer and add it there, then build again. Without it the AI option is hidden and everything else works.
+**Optional AI.** Set `GROQ_API_KEY` in Vercel's environment variables, or copy `.env.example` to a private `.env` file on your own computer and add it there, then build again. You can list several keys with commas between them: the next one is used when a key is refused or full. Without it the AI option is hidden and everything else works.
 
 ## Rules it keeps
 
@@ -132,8 +132,8 @@ Results on 28 and 29 December 2026:
 | --- | --- |
 | Clean copy | `npm install`, `npm run dev`, `npm test`, `npm run build` and `npm run demo` all work from a fresh clone |
 | Types and production build | Passed |
-| Unit tests | 1,360 passed in 31 files |
-| Browser tests, desktop and phone | 174 in the full set, including the 12 AI tests: 159 passed and none failed. The other 15 were skipped because they only apply to the other screen size. |
+| Unit tests | 1,361 passed in 31 files |
+| Browser tests, desktop and phone | 180 in the full set, including the 12 AI tests: 165 passed and none failed. The other 15 were skipped because they only apply to the other screen size. |
 | Other browsers | The main journey, from sorting to the quote check and a refresh, also works in Firefox and in WebKit, the engine Safari uses, at iPhone size |
 | Every screen state | 35 states, from the first error to the saved projects, checked on phone, tablet and laptop for clipped, squeezed or broken text |
 | Light and dark mode | Text on the main screens has at least 4.5:1 contrast in both |

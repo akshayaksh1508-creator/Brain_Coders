@@ -89,7 +89,7 @@ function FlyingCardClone({ flight }: { flight: FlyingCardData }) {
         minHeight: `${flight.height}px`,
         borderColor: theme.border,
         backgroundColor: theme.bg,
-        boxShadow: `0 22px 44px ${theme.glow}, 0 6px 14px rgb(28 38 56 / 14%)`,
+        boxShadow: `0 6px 0 ${theme.border}, 0 22px 44px ${theme.glow}, 0 6px 14px rgb(28 38 56 / 14%)`,
       }}
       dangerouslySetInnerHTML={{ __html: flight.html }}
     />

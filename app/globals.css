@@ -61,8 +61,6 @@
   --slab: #c9cfd9;
   --slab-top: #f4f6f9;
   --lift: rgb(28 38 56 / 26%);
-  --sheen: none;
-  --card-edge: 0 1px 2px #1c263821, 0 2px 6px #1c26380f;
   --will-top: #3a4250;
   --will: #272e3a;
   --will-side: #10151d;
@@ -251,10 +249,10 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; padding: clamp(12px, 1vw, 18px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
 .card h3 { font-size: 15px; line-height: 21px; }
 .card[draggable="true"] { cursor: grab; }
-.card-lit { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
-.card-editing { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); cursor: auto; }
+.card-lit { border-color: var(--brand); --ring: 0 0 0 1px var(--brand); }
+.card-editing { border-color: var(--brand); --ring: 0 0 0 1px var(--brand); cursor: auto; }
 .card-review { background: var(--review-tint); border-color: var(--review); }
-.card-review.card-lit { border-color: var(--review); box-shadow: 0 0 0 1px var(--review); }
+.card-review.card-lit { border-color: var(--review); --ring: 0 0 0 1px var(--review); }
 .card-check { background: var(--check); border-color: var(--check-line); }
 .card-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
 .card-top:empty { display: none; }
@@ -559,7 +557,6 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .card-tools .link:hover { background: var(--soft); }
   .board:not(.board-dropping) .cards > .card:not(.card-lit,.card-editing,.card-review,.card-check):hover {
     border-color: var(--line-brand);
-    box-shadow: 0 8px 18px -8px var(--lift);
   }
 }
 
@@ -591,9 +588,6 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
     0%, 100% { opacity: 0; transform: translateY(6px); }
     12%, 88% { opacity: 1; transform: none; }
   }
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .board:not(.board-dropping) .cards > .card:not(.card-editing):hover { translate: 0 -2px; }
 }
 
 /* The client's word turns over on solid plates, and its spare letters sink away.

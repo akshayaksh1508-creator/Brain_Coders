@@ -53,7 +53,8 @@ interface Props {
 }
 
 export function KeynoteIntro({ onRevealStart }: Props = {}) {
-  const [phase, setPhase] = useState<"hidden" | "playing" | "leaving">("hidden");
+  // "waiting" is in the page the server sends, so the first thing on screen is the intro and not the page behind it.
+  const [phase, setPhase] = useState<"waiting" | "hidden" | "playing" | "leaving">(introPlayedThisLoad ? "hidden" : "waiting");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const leavingRef = useRef(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -121,13 +122,14 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
     if (introPlayedThisLoad || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       introPlayedThisLoad = true;
       revealCbRef.current?.();
+      setPhase("hidden");
       return;
     }
     setPhase("playing");
   }, []);
 
   useEffect(() => {
-    if (phase === "hidden") return;
+    if (phase === "hidden" || phase === "waiting") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "Enter" || e.key === " ") finish();
     };
@@ -654,20 +656,23 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
   }, []);
 
   if (phase === "hidden") return null;
+  const waiting = phase === "waiting";
 
   return (
     <div
-      className={`keynote-intro${phase === "leaving" ? " is-leaving" : ""}`}
+      className={`keynote-intro${waiting ? " is-waiting" : phase === "leaving" ? " is-leaving" : ""}`}
       data-testid="keynote-intro"
       aria-label="BriefReady intro animation"
       onClick={finish}
     >
       <canvas ref={canvasRef} className="keynote-canvas" aria-hidden="true" />
-      <div className="keynote-controls" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="keynote-pill" onClick={finish}>
-          Skip intro →
-        </button>
-      </div>
+      {!waiting && (
+        <div className="keynote-controls" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="keynote-pill" onClick={finish}>
+            Skip intro →
+          </button>
+        </div>
+      )}
     </div>
   );
 }
