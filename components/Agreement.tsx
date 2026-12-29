@@ -1,13 +1,18 @@
 "use client";
 import {useState, type Dispatch} from "react";
 import {capture, changes, groups, readDecision, selections, type Item} from "@/lib/agreement";
-import type {Action, Board, BoardView, VersionSnapshot} from "@/lib/board";
+import {canLock, type Action, type Board, type BoardView, type VersionSnapshot} from "@/lib/board";
 import {clientSnapshot} from "@/lib/clientSnapshot";
 import {checkOutgoing} from "@/lib/outgoing";
 import {Sheet} from "./Sheet";
 
 export const tabs=["Check draft","Client review","History"] as const;
 export type Tab=typeof tabs[number];
+const FIRST_LOCK:Record<Tab,string>={
+  "Check draft":"Then paste your quote here to check it against the brief. The project is saved in this browser.",
+  "Client review":"Then download a page your client can approve. The project is saved in this browser.",
+  "History":"Then every later change is compared with it. The project is saved in this browser.",
+};
 function download(v:VersionSnapshot,project:string,website:boolean) {
   const file=new Blob([clientSnapshot(v,project,website)],{type:"text/html;charset=utf-8"});
   const a=document.createElement("a");
@@ -70,8 +75,8 @@ export function Agreement({state,board,dispatch,tab,change,close,error,draft,wri
       {error&&<p role="alert">Browser storage is unavailable or full. This session is unsaved.</p>}
       <div className="br-bound">
         <div><strong>{v?"Version "+v.version+(v.response?.approved?" · Approved by "+v.response.name:v.response?" · Feedback received":" · Locked locally"):"Lock your first version"}</strong>
-          <p>{stale?"Changes need a fresh decision. Lock the revised board before sharing.":v?"Locking records a baseline. Only a returned approval records client sign-off.":"Locking saves this project and future edits in this browser."}</p></div>
-        {(!v||stale||v.response)&&<button className="button primary small" onClick={lock}>Lock v{(v?.version??0)+1}</button>}
+          <p>{stale?"Changes need a fresh decision. Lock the revised board before sharing.":v?"Locking records a baseline. Only a returned approval records client sign-off.":FIRST_LOCK[tab]}</p></div>
+        {canLock(state,board)&&<button className="button primary small" onClick={lock}>Lock v{(v?.version??0)+1}</button>}
       </div>
       {v&&target&&tab==="Check draft"&&<>
         <label>Compare against<select value={target.version} onChange={e=>{setSelected(Number(e.target.value));setChecked(false);}}>

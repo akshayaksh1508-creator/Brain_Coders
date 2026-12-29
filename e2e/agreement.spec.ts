@@ -2,7 +2,8 @@ import {test,expect} from "@playwright/test";
 import {readFile} from "node:fs/promises";
 
 test("lock, audit, exchange an offline response, compare versions and reopen",async({page,context,isMobile})=>{
-  test.setTimeout(90000);page.setDefaultTimeout(9000);
+  // Handing over a file can take a slow computer more than ten seconds when three browsers start together.
+  test.setTimeout(150000);page.setDefaultTimeout(30000);
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
   const button=(name:string)=>page.getByRole("button",{name,exact:true});

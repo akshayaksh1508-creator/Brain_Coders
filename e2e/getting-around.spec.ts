@@ -66,3 +66,55 @@ test("an unknown address leads back to the app", async ({ page }) => {
   await page.getByRole("link", { name: "Go to BriefReady" }).click();
   await expect(box(page)).toBeVisible();
 });
+
+test("the intro ends on time when a slow phone can only draw two pictures a second", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 500);
+  });
+  await page.goto("/");
+  const intro = page.getByTestId("keynote-intro");
+  await expect(intro).toBeVisible();
+  await expect(intro).toHaveCount(0, { timeout: 7000 });
+  await box(page).fill(KILN);
+  await expect(page.getByRole("button", { name: "Sort into a board" })).toBeEnabled();
+});
+
+test("a message stays long enough to read, and the keyboard stays on the card", async ({ page, isMobile }) => {
+  await sort(page);
+  await page.getByRole("button", { name: "Edit Deposits, maybe later" }).click();
+  await page.getByLabel("Edit this card").fill("Take deposits online");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Keep as our idea" }).last().click();
+  const said = page.locator(".notice", { hasText: "Kept as your idea" });
+  await expect(said).toBeVisible();
+  if (!isMobile) await expect(page.locator(".card:focus")).toContainText("Take deposits online");
+  await page.waitForTimeout(3000);
+  await expect(said).toBeVisible();
+  await expect(said).toHaveCount(0, { timeout: 9000 });
+});
+
+test("locking the same board again doesn’t add a version", async ({ page }) => {
+  await sort(page);
+  const copy = page.getByRole("button", { name: "Copy", exact: true });
+  await copy.click();
+  await page.getByRole("button", { name: "Lock v1" }).click();
+  await copy.click();
+  await expect(page.getByRole("button", { name: "v1 is locked" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "History · 1" })).toBeVisible();
+});
+
+test("the banner after a change to a locked board reads across the screen", async ({ page }) => {
+  await sort(page);
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await page.getByRole("button", { name: "Lock v1" }).click();
+  await page.getByRole("button", { name: "Edit Gallery page" }).click();
+  await page.getByLabel("Edit this card").fill("Gallery page with albums");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.keyboard.press("Escape");
+  const said = page.locator(".notice p", { hasText: "1 change since v1 needs a fresh client decision." });
+  await expect(said).toBeVisible();
+  // On a phone it once ran down the screen, one letter to a line.
+  expect((await said.boundingBox())!.width).toBeGreaterThan(200);
+  expect((await said.boundingBox())!.height).toBeLessThan(70);
+});

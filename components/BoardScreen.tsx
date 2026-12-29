@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
 import { doubtsAbout, missedBy, type AiState } from "@/lib/ai";
 import { interpretReply } from "@/lib/answers";
-import { boardReducer, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
+import { boardReducer, canLock, viewBoard, type Action, type Board, type BoardView, type CardView, type SentenceView } from "@/lib/board";
 import { Agreement, tabs, type Tab } from "./Agreement";
 import { CHOICE_GUIDES, choiceTopicFor, type ChoiceOption, type ChoiceTopic } from "@/lib/choices";
 import { blocksToText, boardToMarkdown, copyBlocks, copyOptions, plural, type CopyBlock, type CopyKind } from "@/lib/copy";
@@ -142,8 +142,8 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
   useEffect(() => {
     if (!copiedOpen) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fadeTimer = reduced ? 0 : window.setTimeout(() => setQCopied((prev) => (prev ? { ...prev, leaving: true } : null)), 780);
-    const hideTimer = window.setTimeout(() => setQCopied(null), 1000);
+    const fadeTimer = reduced ? 0 : window.setTimeout(() => setQCopied((prev) => (prev ? { ...prev, leaving: true } : null)), 2580);
+    const hideTimer = window.setTimeout(() => setQCopied(null), 2800);
     return () => {
       if (fadeTimer) window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
@@ -526,11 +526,12 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
   const { notice } = state;
   useEffect(() => {
     setNoticeLeaving(false);
-    // A message with a button waits for the user. One second is too short to read it and choose Undo.
+    // A message with a button waits for the user. The others stay long enough to be read.
     if (!notice || notice.undo || notice.offerQuestions) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fadeTimer = reduced ? 0 : window.setTimeout(() => setNoticeLeaving(true), 780);
-    const hideTimer = window.setTimeout(() => dispatch({ type: "dismiss" }), 1000);
+    const reading = Math.max(4000, notice.text.split(/\s+/).length * 330);
+    const fadeTimer = reduced ? 0 : window.setTimeout(() => setNoticeLeaving(true), reading - 220);
+    const hideTimer = window.setTimeout(() => dispatch({ type: "dismiss" }), reading);
     return () => {
       if (fadeTimer) window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
@@ -642,7 +643,7 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
           <p className="visually-hidden" role="status">{spoken}</p>
           {state.signedOff && board.changedSinceSignOff.length > 0 && (
             <div className="notice notice-plain" role="status">
-              <p>{plural(board.changedSinceSignOff.length, "change")} since v{state.signedOff.version} — needs a fresh client decision.</p>
+              <p>{plural(board.changedSinceSignOff.length, "change")} since v{state.signedOff.version} {board.changedSinceSignOff.length === 1 ? "needs" : "need"} a fresh client decision.</p>
               <button type="button" className="button soft small" onClick={() => dispatch({ type: "lockVersion" })}>Lock v{(state.versions?.length ?? 0) + 1}</button>
             </div>
           )}
@@ -958,7 +959,8 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
                 a.href = url;
                 a.download = `${slug || "brief"}.md`;
                 a.click();
-                URL.revokeObjectURL(url);
+                // Safari is still reading the file when this returns.
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
                 setSheet(null);
               }}
             >
@@ -967,12 +969,13 @@ export function BoardScreen({ state, dispatch, arriving, ai, onRetryAi, onNew, s
             <button
               type="button"
               className="button outline small"
+              disabled={!canLock(state, board)}
               onClick={() => {
                 dispatch({ type: "lockVersion" });
                 setSheet(null);
               }}
             >
-              {state.signedOff ? `Lock v${(state.versions?.length ?? 0) + 1}` : "Lock v1"}
+              {canLock(state, board) ? `Lock v${(state.versions?.length ?? 0) + 1}` : `v${state.signedOff?.version} is locked`}
             </button>
             <button
               type="button"

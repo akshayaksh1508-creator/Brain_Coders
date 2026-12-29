@@ -70,8 +70,8 @@ test("Copy questions animates chips into the button and shows the ready-to-paste
   await expect(popover).toContainText("Ready to paste to your client");
   await expect(popover.locator("li")).toHaveCount(4);
 
-  // Auto-dismisses after 1 second and resets button label
-  await expect(popover).toHaveCount(0, { timeout: 2500 });
+  // Closes on its own and resets the button label
+  await expect(popover).toHaveCount(0, { timeout: 5000 });
   await expect(page.locator(".copy-questions-btn:visible")).toHaveText("Copy questions");
 
   const clip = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");

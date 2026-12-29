@@ -141,10 +141,20 @@ test("each example flips by itself once, when first picked, and never again", as
 });
 
 test("switching examples mid-flip cancels it", async ({ page }) => {
-  await page.goto("/", { waitUntil: "commit" });
+  // Presses Bakery the moment the word flips, so a slow computer can't miss it.
+  await page.addInitScript(() => {
+    const watch = new MutationObserver(() => {
+      if (!document.querySelector(".art-flipped")) return;
+      watch.disconnect();
+      [...document.querySelectorAll("button")].find((button) => button.textContent === "Bakery")?.click();
+      Object.assign(window, { switched: true });
+    });
+    watch.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+  });
+  await page.goto("/");
   await page.locator(".art-foot button").evaluate((node) => node.scrollIntoView({ block: "nearest" }));
-  await expect(page.locator(".art-flipped")).toHaveCount(1);
-  await page.getByRole("button", { name: "Bakery" }).click();
+  await expect.poll(() => page.evaluate(() => "switched" in window)).toBe(true);
+  await expect(page.getByRole("button", { name: "Bakery" })).toHaveAttribute("aria-pressed", "true");
   // The new example starts at rest, showing the client's words.
   await expect(page.getByRole("button", { name: "Change “might” to “will”" })).toBeVisible();
   await expect(page.locator(".art-foot p .flip-now")).toHaveText("The client left this open.");

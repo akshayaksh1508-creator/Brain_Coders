@@ -233,8 +233,8 @@ test("a message pasted before the page has loaded is kept, even if Sort is press
   await page.getByRole("button", { name: "Sort into a board" }).click();
   await expect(box).toHaveValue(KILN);
   load();
-  // The opening animation starts once the page is ready.
-  await page.getByRole("button", { name: /Skip intro/ }).click();
+  // The opening animation starts once the page is ready. On a slow load it may have finished by itself already.
+  await page.getByRole("button", { name: /Skip intro/ }).click({ timeout: 5000 }).catch(() => {});
   await expect(box).toHaveValue(KILN);
   await page.getByRole("button", { name: "Sort into a board" }).click();
   await expect(card(page, "Gallery page")).toBeVisible();

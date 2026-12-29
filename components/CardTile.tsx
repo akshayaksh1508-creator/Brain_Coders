@@ -233,7 +233,8 @@ export function CardTile({ view, board, state, dispatch, draft, setDraft, onEdit
           {tagged && <h3>{view.title}</h3>}
           <Quotes view={view} board={board} onShow={card.evidence.length ? () => onShowQuote(view) : undefined} />
           {view.finding && <p className="warning">{view.finding.reason}</p>}
-          {view.finding && <WaysOut view={view} board={board} dispatch={dispatch} />}
+          {/* The button that was pressed is gone afterwards, so the keyboard stays on this card. */}
+          {view.finding && <WaysOut view={view} board={board} dispatch={dispatch} onDone={() => requestAnimationFrame(() => tileRef.current?.focus({ preventScroll: true }))} />}
           {view.asked && <p className="asked">Asked in question {view.number}. Still off the checklist.</p>}
           {changedSinceSignOff ? <p className="warning">Changed since v{changedSinceSignOff} — needs fresh sign-off.</p> : null}
           {view.note && <p className="note">{view.note}</p>}

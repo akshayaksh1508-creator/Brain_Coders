@@ -82,7 +82,12 @@ const BARE_START = /^(?:yes|yeah|yep|yup|no|nope|nah)\b[\s,.!]*$/i;
 /** "Live by 15 March, budget £2,000 and no blog" is three answers. */
 const runOn = (part: string) => {
   const { deadline, budget } = topicSignals(part);
-  return deadline && budget ? part.split(/,\s+(?!20\d\d\b)(?:and |but )?|\s+and\s+(?![\d£$€₹])/i).filter(Boolean) : [part];
+  const pieces = part.split(/,\s+(?!20\d\d\b)(?:and |but )?|\s+and\s+(?![\d£$€₹])/i).filter(Boolean);
+  // So is "no deposits, 15 March, budget 50,000 and yes to booking", once one of them is a date or a sum.
+  const figures = pieces.filter((piece) => onlyDate(piece) || budgetIn(piece));
+  const decided = pieces.filter((piece) => !figures.includes(piece) && /^(?:yes|yeah|no|nope) (?!(?:later|more|less|longer|problem|worries|rush|hurry|idea|need|other)\b)\w/i.test(piece));
+  const several = figures.length > 0 && figures.length + decided.length > 1 && !BARE_START.test(pieces[0]);
+  return (deadline && budget) || several ? pieces : [part];
 };
 
 /** One answer for each sentence. A "Yes." or "No." belongs to the sentence after it. */

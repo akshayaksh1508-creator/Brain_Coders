@@ -78,7 +78,9 @@ function withoutPleasantries(reply: string): string {
     .replace(SORRY_FIRST, "")
     .replace(new RegExp(`(?:^|[\\s,.!-]+)(?:[Mm]any )?(?:[Tt]hanks|[Tt]hank you|[Tt]hx|[Cc]heers)(?: (?:so much|a lot|again))?(?:[\\s,!.-]+${NAMES})?[\\s.!]*$`), "")
     .trim()
-    .replace(OPENER, "");
+    .replace(OPENER, "")
+    // "And yes, people can book" still starts with a yes.
+    .replace(/^(?:and|also|so|then|well)[\s,]+(?=(?:yes|yeah|yep|no|nope)\b)/i, "");
 }
 
 /** "Yes", "No thanks" and "Looks good" say nothing about which question they answer. */
@@ -227,7 +229,11 @@ function budgetAnswer(reply: Reply): Answer {
   // "We can't go over £2,000" sets a limit. "We can't pay £2,000" does not.
   if (isNegative(figure) && !/\b(?:more than|over|above|exceed|beyond|higher)\b/i.test(figure)) return hold(reply);
   if (saysAmount(text)) {
-    const said = figure.replace(/^(?:(?:make|set|call|change) (?=(?:(?:our|my|the|total) )*(?:budget|it|that)\b))?(?:(?:our|my|the|total) )*(?:budget(?:'s| is| of| at| to| would be| will be)?|(?:it|that)(?= (?:to )?\D{0,2}\d)(?: to)?)?\s*:?\s*/i, "").replace(/[\s,]+(?:i meant?|instead)$/i, "");
+    const said = figure
+      // "Budget wise we can go up to ₹60,000" gives a figure. The rest only leads up to it.
+      .replace(/^(?:(?:and|so|as for|for|regarding|in terms of|on) )?(?:(?:the|our|my) )?budget[- ]?wise[\s,:-]*/i, "")
+      .replace(/^(?:we|i)(?:(?:'d| would| can(?!'t|not)| could| will|'ll| have|'ve| are|'re|'m| am)(?: (?:only|just|probably|like to|happy to))?)+ (?:(?:go|spend|pay|do|manage|stretch|afford|budgeted|got|thinking(?: of)?) )?(?:to )?(?=(?:about |around |roughly |up to |max |maximum |under |between )?[₹$£€\d])/i, "")
+      .replace(/^(?:(?:make|set|call|change) (?=(?:(?:our|my|the|total) )*(?:budget|it|that)\b))?(?:(?:our|my|the|total) )*(?:budget(?:'s| is| of| at| to| would be| will be)?|(?:it|that)(?= (?:to )?\D{0,2}\d)(?: to)?)?\s*:?\s*/i, "").replace(/[\s,]+(?:i meant?|instead)$/i, "");
     return confirm(`Budget: ${smallStart(said)}`);
   }
   const settles = CURRENCY.test(text) || ((yes || HOW_FIRM.test(text)) && !/\bwhich currency\b/i.test(asks));
@@ -269,7 +275,7 @@ function featureAnswer(reply: Reply): Answer {
 
   const about = contentTokens(subject);
   const asked = new Set([...about, ...tokens(asks), "able", "both"]);
-  const things = (part: string) => contentTokens(part).filter((word) => !/^(?:no|not|never|any|able|take|offer|accept|use|allow|\w+n't)$/.test(word));
+  const things = (part: string) => contentTokens(part).filter((word) => !/^(?:no|not|never|any|able|take|offer|accept|use|allow|let|they|them|he|she|everyone|anyone|\w+n't)$/.test(word));
   const names = (part: string) => about.length > 0 && about.every((word) => tokens(part).includes(word)) && !POINTS_BACK.test(part);
   /** "People should book on the site" only repeats the question. */
   const repeats = (part: string) => !alsoAsks && !isNegative(part) && things(part).every((word) => asked.has(word));

@@ -197,3 +197,39 @@ The source and expected columns are in [transfer.eval.ts](transfer.eval.ts). Run
 | Pair 3 · Blog included | Match login at word boundaries so the end of “blog” and the start of “included” cannot merge. |
 
 Separate tests in tests/agreement.test.ts cover 16 tricky external drafts, four safe counterparts and additional price, responsibility, version and file-validation cases. The two-device browser scenario is e2e/agreement.spec.ts. Live results for this revision are unverified without a provider key.
+
+## Fresh quotes and messages · 29 December 2026
+
+63 quotes and 24 messages, with their expected answers, are in [fresh.ts](fresh.ts). Each round was written after the rules had changed, and scored once before anyone read its misses. Run `npm run evaluate` to repeat it.
+
+### Quotes
+
+40 quotes have one mistake each: extra work, missing work, a job given to the wrong person, a different price or a different date. The other 23 keep the agreement. They are written the way people send them: letters, short emails, WhatsApp messages, ticks and crosses, numbered proposals, itemised prices and one in Hinglish.
+
+| Round | Mistakes flagged, old rules | First score, new rules | Correct quotes left alone, old rules | First score, new rules |
+| --- | --- | --- | --- | --- |
+| 1 | 15 of 17 | 17 of 17 | 5 of 8 | 8 of 8 |
+| 2 | 9 of 10 | 9 of 10 | 1 of 6 | 2 of 6 |
+| 3 | 11 of 13 | 11 of 13 | 5 of 9 | 6 of 9 |
+| **Together** | 35 of 40 (88%) | **37 of 40 (93%)** | 11 of 23 (48%) | **16 of 23 (70%)** |
+
+**The first scores are the fair guide to a new quote.** It seldom misses a real change. It still warns about some correct quotes, so read a warning before you act on it. Round 1 looked perfect because its styles were close to the ones we had just fixed. Rounds 2 and 3 used other styles and showed the gaps.
+
+After fixing what each round showed, all 40 mistakes are flagged and all 23 correct quotes pass. Fixed along the way:
+
+- Headings without a colon, with a number in front, or that are also an item, such as “Gallery page” above its own bullets.
+- “Not part of this quote”, “another time” and “if you decide you want it” no longer count as promises. “At no extra cost” and “when the site goes live, we’ll add…” still do.
+- “Our photographer” and “our guy” are our side. “Could you send the photos?” and “aap bhejenge” are the client’s.
+- Instalments that add up to the agreed price are accepted. An itemised quote with no agreed price gets one warning, not one for every line.
+- A 12,000-character quote against 95 cards took 39 seconds. It now takes about a quarter of a second.
+
+### Messages
+
+| Measure | Rules before this work | First score with the new rules | After fixing the misses |
+| --- | --- | --- | --- |
+| Facts placed in the right column | 98 of 116 (84%) | **99 of 116 (85%)** | 112 of 116 |
+| Work settled that the client left open or ruled out | 3 | **3** | 0 |
+
+**The middle column is the fair guide to new English messages.** The new rules fix the mistakes they were written for, such as a wedding date read as the launch date, but new messages still bring new phrasing. The three wrong cards were "lose the forum", "The events page is less important, it can come later" and "The sticker isn’t urgent". All three are fixed. What it misses stays on screen under “Not used yet”, or as a question.
+
+These were written on the build side, with knowledge of the rules. An independent set is still the next step.

@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
+  // Development mode would otherwise write an extra file into the repository.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {

@@ -302,6 +302,9 @@ export function viewBoard(board: Board): BoardView {
 
 const cardSignature = (view: CardView) => JSON.stringify(capture(view));
 
+/** A new version needs something new in it: a change, or a client's answer to the last one. */
+export const canLock = (board: Board, view: BoardView) => !board.signedOff || Boolean(board.signedOff.response) || view.changedSinceSignOff.length > 0;
+
 const order = (view: CardView) => (view.card.home === "ask" ? view.card.rank : 5);
 const raised = (view: CardView) => view.asked || view.label === "asking" || Boolean(view.card.origin && view.card.origin !== "ai");
 
@@ -501,6 +504,7 @@ export function boardReducer(board: Board | null, action: Action): Board | null 
     }
     case "lockVersion": {
       const current = viewBoard(board);
+      if (!canLock(board, current)) return settle(board);
       const version = (board.versions?.length ?? 0) + 1;
       const signatures: Record<string, string> = {};
       for (const view of current.cards) signatures[view.card.id] = cardSignature(view);

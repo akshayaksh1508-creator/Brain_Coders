@@ -24,7 +24,7 @@ export type Decision = {
 export function readDecision(raw:string, snapshot:VersionSnapshot):Decision {
   if(raw.length>150000) throw Error("This file is too large.");
   let data;
-  try { data=JSON.parse(raw); } catch { throw Error("Choose a BriefReady decision JSON file."); }
+  try { data=JSON.parse(raw); } catch { throw Error("This isn’t a BriefReady response. Ask your client for the file called BriefReady-response."); }
   if(data?.kind!=="BriefReady-1" || data.key!==snapshot.key || data.version!==snapshot.version)
     throw Error("This response belongs to a different project or version.");
   const bad=()=>{throw Error("Invalid decision. Ask the client to export the original review again.");};

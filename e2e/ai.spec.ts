@@ -41,6 +41,8 @@ test("each AI suggestion waits for the user, one at a time", async ({ page, isMo
   await page.getByRole("button", { name: "Sort into a board" }).click();
   if (isMobile) {
     await expect(page.locator(".message-row")).toContainText("AI has 2 suggestions.");
+    // With this much beside it, the button once broke into "Revie" and "w".
+    expect((await page.locator(".message-row").getByRole("button").boundingBox())!.width).toBeGreaterThan(70);
     await page.locator(".message-row").getByRole("button").click();
   }
   await expect(page.locator(".ai-status:visible")).toContainText("AI has 2 suggestions. Nothing is added unless you accept it.");

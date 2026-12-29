@@ -21,6 +21,8 @@ const FLIP_DUR = 0.24; // silky mechanical drum cadence
 const FINAL_SLAM_AT = DRUM_START_BASE + 3 * DRUM_STAGGER + 3 * FLIP_DUR; // 2.13s exact!
 const EXIT_AT_SEC = 3.05; // fades straight into live site as sheen finishes (zero 1s freeze!)
 const UNMOUNT_DELAY_MS = 560;
+/** The picture is drawn frame by frame, so a slow phone could stretch it to a minute. The clock ends it. */
+const LONGEST_MS = 4200;
 const FONT = '"Public Sans Variable", "Public Sans", "Segoe UI", system-ui, sans-serif';
 
 /** Plays once per full page load (F5 plays it again; SPA navigation stays instant). */
@@ -474,7 +476,7 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
     const dark = document.documentElement.dataset.theme === "dark";
     const from = dark ? [13, 19, 29] : [19, 26, 38];
     const frame = (now: number) => {
-      const dt = Math.min(0.034, Math.max(0, (now - lastNow) / 1000));
+      const dt = Math.min(elapsed < 0.1 ? 0.034 : 0.1, Math.max(0, (now - lastNow) / 1000));
       lastNow = now;
       elapsed += dt;
       const t = elapsed;
@@ -634,7 +636,9 @@ export function KeynoteIntro({ onRevealStart }: Props = {}) {
     };
 
     raf = requestAnimationFrame(frame);
+    const limit = window.setTimeout(finish, LONGEST_MS);
     return () => {
+      window.clearTimeout(limit);
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointerdown", unlock);

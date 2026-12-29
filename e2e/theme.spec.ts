@@ -48,7 +48,8 @@ test("follows the device, then remembers the choice", async ({ page }) => {
 test("changing the theme keeps the typed message and leaves nothing behind", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
   await page.goto("/");
-  await page.getByRole("button", { name: /Skip intro/ }).click();
+  // On a slow load the intro may have finished by itself already.
+  await page.getByRole("button", { name: /Skip intro/ }).click({ timeout: 5000 }).catch(() => {});
   await page.getByLabel("Client’s message").fill(KILN);
   await expect(page.locator(".keynote-intro")).toHaveCount(0);
   await toggle(page).click();

@@ -27,12 +27,12 @@
 .br-after{background:var(--asked);border:1px solid color-mix(in srgb,var(--confirmed) 30%,transparent)}
 .br-after small{color:var(--confirmed)}
 @media(max-width:760px){
-.br-tools{padding:4px 6px;gap:0;font-size:13px;justify-content:space-around}
-.br-tools button,.br-tabs button{padding:4px 6px;min-height:40px;font-size:13px}
+.br-tools{padding:4px 6px;gap:0;font-size:14px;justify-content:space-around}
+.br-tools button,.br-tabs button{padding:4px 5px;min-height:40px;font-size:14px}
 .br-tools>:last-child{margin-left:0}
 .br-compare>div{padding:8px;font-size:14px}
 .br-review{gap:12px}
-.br-library{padding:4px;font-size:13px}
+.br-library{padding:4px;font-size:14px}
 .topbar:has(.br-library){flex-wrap:wrap;gap:6px}
 }
 @media print{.br-tools,.br-library{display:none!important}}

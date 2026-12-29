@@ -152,6 +152,7 @@ const CLAUSE_START = new RegExp(
       "(?:just|only)\\b",
       "(?:(?:our|my|the|total) )?(?:budget|deadline)\\b",
       "(?:please|build|add|create|make|design|include|set up|write|keep|use|remove|drop|scrap|ditch|get rid of)\\b",
+      "(?:lose|cancel|bin|scratch|forget(?: about)?|leave out|cut) (?:the|our|my|that|those|any)\\b",
       `(?:(?:my|our|the|your|all|some|any) )?(?:(?!(?:and|or|but|with|for|to|that|which|who|where|when|if)\\b)[a-z0-9'/-]+ ){1,3}(?:${VERBISH})\\b`,
     ].join("|") +
     ")",
@@ -178,12 +179,37 @@ const EMPTY_WORDS = new Set(
 const namesNothing = (text: string) =>
   (text.toLowerCase().match(/[a-z0-9']+/g) ?? []).every((word) => EMPTY_WORDS.has(word));
 
+/** Words that carry a sentence on. "My sister says no blog" is one statement, and so is "I doubt we will send photos". */
+const JOINS = "and|but|or|so|because|since|as|if|when|where|that|which|who|what|how|until|once|before|after|" +
+  "says?|said|thinks?|thought|feels?|hopes?|believes?|reckons?|guess|doubts?|suggests?|suggested|told|tells?|wish(?:es)?|insists?|claims?|sure|knows?|asked|asks|mentioned";
+/**
+ * Where a message typed without punctuation starts something new: "a gallery no blog i will send photos budget 40k live by 5 march".
+ * The word before decides, so "a page with no ads" and "our budget" stay whole.
+ */
+const RUN_ON = new RegExp(
+  [
+    `(?<!\\b(?:${JOINS}|with|has|have|had|is|are|was|be|there's|need|want|got|of|in|at|by|for|to|no|it's|definitely|absolutely)\\s*)\\s+(?=no (?!(?:later|more|less|longer|one|need|problem|worries|rush|hurry|idea|matter|extra|additional)\\b|\\w+er than\\b)[a-z])`,
+    `(?<!\\b(?:${JOINS}|photos?|text|things?|logo|content|files?)\\s*)\\s+(?=(?:i|we)(?:'ll| will| can) (?:send|give|provide|share|write|email|supply|handle|whatsapp|upload) (?:you |over )*[a-z]{3,})`,
+    `(?<!\\b(?:${JOINS}|would|will|could|can|might|is|are|do|then|with|for|in|to|an?|the)\\s*)\\s+(?=maybe (?!(?:not|later|next|in|at|some ?day|one day|if|no|yes|too|after|phase|even)\\b)[a-z])`,
+    `(?<!\\b(?:${JOINS}|our|my|the|total|a|on|in|within|of|for|low|tight|small|big|no|fixed|is|this|whole)\\s*)\\s+(?=budget (?:is |of |around |about |max |under |up to )*[₹$£€]?\\d)`,
+    `(?<!\\b(?:${JOINS}|be|go|goes|going|it|site|website|is|are|get|all|everything|to|up|page|this|the|our|must|should|being|not)\\s*)\\s+(?=(?:live|launch|ready|needed|finished) (?:by|before) |deadline (?:is )?(?:by )?\\d)`,
+  ].join("|"),
+  "gi",
+);
+
 function clausesIn(text: string, sentence: Span): Span[] {
+  const typed = text.slice(sentence.start, sentence.end);
+  if (/[,;:]/.test(typed) || typed.split(/\s+/).length < 10) return partsOf(text, sentence);
+  const cuts = [...typed.matchAll(RUN_ON)].map((match) => sentence.start + match.index);
+  return [sentence.start, ...cuts].flatMap((start, index) => partsOf(text, { start, end: cuts[index] ?? sentence.end }));
+}
+
+function partsOf(text: string, sentence: Span): Span[] {
   const whole = text.slice(sentence.start, sentence.end);
   // "Newsletter yes, chat no" is two answers.
   const answer = /^[^,;]{2,40}? (?:yes|no)\b/i;
   // A condition at the front governs everything after it.
-  if (/^(?:if|unless|once|when|depending|assuming|subject to|provided)\b/i.test(whole)) return [sentence];
+  if (/^\s*(?:if|unless|once|when|depending|assuming|subject to|provided)\b/i.test(whole)) return [trim(text, sentence.start, sentence.end) ?? sentence];
   const parts: Span[] = [];
   let from = sentence.start;
   SEPARATOR.lastIndex = 0;

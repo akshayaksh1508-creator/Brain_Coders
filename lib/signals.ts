@@ -8,7 +8,7 @@ const HEDGES: RegExp[] = [
   // "may", but not the month in "by May" or "5 May".
   /(?<!\b(?:in|by|before|of|until|for|early|late|mid|end|\d{1,2}(?:st|nd|rd|th)?)[\s-])\b(?:may|May)\b(?!\s*\d)/,
   /\b(?:maybe|perhaps|possibly|probably|potentially|eventually|ideally|hopefully|(?<!\bnot )optional(?:ly)?)\b/i,
-  /\b(?:not sure|unsure|undecided|(?:haven't|hasn't|have not|has not|not)(?: yet)? decided|still deciding|(?:isn't|is not|aren't|are not|not) (?:(?:so|really|quite|too|very|100%) )?(?:sure|convinced)|don't know|do not know|no idea|tbd|tbc|unclear|(?:it )?depends|up in the air)\b/i,
+  /\b(?:not sure|unsure|undecided|(?:haven't|hasn't|have not|has not|not)(?: yet)? decided|still deciding|(?:isn't|is not|aren't|are not|not) (?:(?:so|really|quite|too|very|100%) )?(?:sure|convinced)|don't know|do not know|no idea|tbd|tbc|unclear|(?:it )?depends|up in the air|(?:i|we) doubt)\b/i,
   // Headings that keep everything under them open.
   /\b(?:still open|open questions?|to (?:be )?(?:decided?|confirm(?:ed)?|discuss(?:ed)?)|wish ?list|ideas?)(?=\s*:)/i,
   /\b(?:thinking (?:about|of)|considering|wondering|toying with|open to|hoping|i think|i guess|we think)\b/i,
@@ -25,7 +25,7 @@ const HEDGES: RegExp[] = [
   /\b(?:if|unless|depending|assuming|subject to|provided that)\b(?! you have any| you need| you'd like to (?:talk|know))/i,
   /\b(?:but )?not (?:at|for|before) (?:(?:the )?launch|now|the start|the moment)\b(?=[^a-z]*$)/i,
   /\bnot (?:now|yet|right now|just yet|today|this time)\b(?=[^a-z]*$)/i,
-  /\b(?:can wait|not (?:urgent|essential|a priority)|low priority)\b/i,
+  /\b(?:can wait|(?:not|isn't|aren't) (?:(?:so|that|very|as|really|terribly) )?(?:urgent|essential|important|a priority)|less (?:urgent|important)|low(?:er)? priority)\b/i,
   /\b(?:shayad|shyd|baad mein|badme|dekhte hain|pata nahi|confirm nahi|abhi nahi|soch rahe hain|agar budget|agar possible)\b/i,
 ];
 
@@ -77,7 +77,9 @@ const LOOSE_DATE = [
 ].join("|");
 const RUSH = /\b(?:as soon as possible|a\.?s\.?a\.?p\.?|soon(?:er)?|quickly|quick|urgent(?:ly)?|right away|straight away|immediately|in a hurry|no rush|no hurry|speedy)\b/i;
 const LEAD = "(?:by|before|within|no later than|until|due|on|in|for|around|about|from)";
-const LAUNCH = /\b(?:live|launch(?:ed|ing)?|ready|up and running|be up|online by|finish(?:ed)?|done|complete(?:d)?|deliver(?:ed|y date)?|deadline|due|time(?:line|frame)(?=\s*(?::|is\b))|go(?:es|ing)? live|need(?:ed)? (?:it|this|the (?:site|website)|by|in|within|before)|actually|instead|is fine|works|is ok(?:ay)?|target(?: date)?(?: is|:)?)\b/i;
+const LAUNCH = /\b(?:live|launch(?:ed|ing)?|ready|up and running|be up|online by|finish(?:ed)?|done|complete(?:d)?|deliver(?:ed|y date)?|deadline|due|time(?:line|frame)(?=\s*(?::|is\b))|go(?:es|ing)? live|need(?:ed)? (?:it|this|the (?:site|website)|by|in|within|before)|actually|instead|is fine|works|is ok(?:ay)?|target(?: date)?(?: is|:)?|(?:do|build|make|finish) (?:it|this|that|the (?:site|website)) (?:in|within|by|before))\b/i;
+/** The words right before a date that make it the launch: "live on", "ready for". */
+const LAUNCHES = /\b(?:live|launch(?:ed|ing)?|ready|online|deadline(?: is)?|finish(?:ed)?|done|deliver(?:ed)?)[\s:]*$/i;
 
 /** A full date such as "3 February 2027", whatever it is about. */
 export function exactDateIn(text: string): string | null {
@@ -93,19 +95,31 @@ export interface DateSignal {
   exact: boolean;
 }
 
+const datesIn = (source: string, pattern: string) => [...source.matchAll(new RegExp(`(?:\\b(${LEAD}) )?(?:the )?(?<![\\w/])(${pattern})`, "gi"))];
+const isFirm = (date: RegExpMatchArray) => /^(?:by|before|within|no later than|due)$/i.test(date[1] ?? "");
+
 /** A date that says when the site is due. Opening days and class times are left alone. */
 export function deadlineIn(text: string): DateSignal | null {
   const source = plain(text);
   const launch = LAUNCH.test(source);
   for (const [pattern, exact] of [[EXACT_DATE, true], [LOOSE_DATE, false]] as const) {
-    const match = new RegExp(`(?:\\b(${LEAD}) )?(?:the )?(?<![\\w/])(${pattern})`, "i").exec(source);
+    let match = datesIn(source, pattern)[0];
     if (!match) continue;
-    const firm = /^(?:by|before|within|no later than|due)$/i.test(match[1] ?? "");
+    const firm = isFirm(match);
     if (!launch && !firm) continue;
-    return { start: match.index, end: match.index + match[0].length, words: text.slice(match.index, match.index + match[0].length), exact };
+    let isExact = exact;
+    // "The wedding is 14 Feb, so it must be live by 1 Jan" gives two dates. The launch is the one that goes with "live by".
+    if (!firm && !LAUNCHES.test(source.slice(0, match.index))) {
+      const end = match.index + match[0].length;
+      const after = [EXACT_DATE, LOOSE_DATE].flatMap((kind) => datesIn(source, kind).filter((date) => date.index >= end).map((date) => ({ date, exact: kind === EXACT_DATE })));
+      const due = after.find(({ date }) => LAUNCHES.test(source.slice(end, date.index)) || (isFirm(date) && LAUNCH.test(source.slice(end, date.index + date[1].length))));
+      if (due) [match, isExact] = [due.date, due.exact];
+    }
+    return { start: match.index, end: match.index + match[0].length, words: text.slice(match.index, match.index + match[0].length), exact: isExact };
   }
   const rush = RUSH.exec(source);
-  if (rush && !/\b(?:loads?|opens?|runs?|works?|responds?)\b[^.]*\bquick/i.test(source) && !/\bquick (?:question|call|chat|note|update|links?)\b/i.test(source)) {
+  // "It isn't urgent" is not a rush.
+  if (rush && !/(?:\bnot|n't|\bless|\bnever) (?:\w+ )?$/i.test(source.slice(0, rush.index)) && !/\b(?:loads?|opens?|runs?|works?|responds?)\b[^.]*\bquick/i.test(source) && !/\bquick (?:question|call|chat|note|update|links?)\b/i.test(source)) {
     return { start: rush.index, end: rush.index + rush[0].length, words: text.slice(rush.index, rush.index + rush[0].length), exact: false };
   }
   return null;

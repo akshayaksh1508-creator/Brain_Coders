@@ -67,6 +67,8 @@ export function checkEdit(card: Card, draft: string, message: string, voice: Voi
 
   const known = `${quote} ${card.title}`;
   const knownTokens = new Set(tokens(known));
+  /** The words as they were typed. The comparison only keeps their stems. */
+  const typed = (stems: string[]) => stems.map((stem) => plain(text).match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu)?.find((word) => tokens(word).includes(stem)) ?? stem).join(", ");
   const added = contentTokens(text).filter((word) => !knownTokens.has(word) && !/^\d/.test(word) && !DOUBT.test(word) && !/^versions?$/.test(word) && !(card.home === "provides" && /^(?:them|they)$/.test(word)) && !(card.topic === "deadline" && /^(?:go|live|launch|ready|online)$/.test(word)));
   const addedWork = [...new Set((plain(text).match(KNOWN_WORK) ?? []).filter((word) => tokens(word).some((token) => !knownTokens.has(token))))];
 
@@ -78,7 +80,7 @@ export function checkEdit(card: Card, draft: string, message: string, voice: Voi
     if (newNumber) return review(`${voice.wrote} no such figure. Your edit adds “${newNumber.split(" ")[0]}”.`);
     if (card.hedge && !staysOpen(text, card.hedge)) return review(`Your edit turns “${card.hedge}” into a promise.`);
     if (addedWork.length) return review(`Your edit adds “${addedWork.join(" and ")}”, which ${voice.inline} didn’t ask for here.`);
-    return added.length ? check(`${voice.wrote} nothing about “${added.join(", ")}” here.`) : null;
+    return added.length ? check(`${voice.wrote} nothing about “${typed(added)}” here.`) : null;
   }
 
   const excluded = card.reading === "exclusion";
@@ -120,7 +122,7 @@ export function checkEdit(card: Card, draft: string, message: string, voice: Voi
   const dropped = tokens(card.title).filter((word) => AUDIENCE.has(word) && !tokens(text).includes(word));
   if (dropped.length) return review(`Your edit drops who this is for. ${voice.wrote} “${quote}”`);
   if (addedWork.length) return review(`Your edit adds “${addedWork.join(" and ")}”, which ${voice.inline} didn’t ask for here.`);
-  if (added.length) return check(`“${added.join(", ")}” isn’t in ${voice.possessive} words.`);
+  if (added.length) return check(`“${typed(added)}” ${added.length > 1 ? "aren’t" : "isn’t"} in ${voice.possessive} words.`);
   if (!excluded && hedgeIn(text) && !hedgeIn(known)) return check(`${voice.subject} asked for this plainly. Your edit makes it sound undecided.`);
   const lost = figures(card.title).some((figure) => !figures(text).some((other) => other.split(" ")[0] === figure.split(" ")[0]));
   if (lost) return check(`Your edit drops a figure ${voice.inline} gave.`);
@@ -141,15 +143,17 @@ export function checkMove(card: Card, to: Column, message: string, voice: Voice,
   if (to === "ask" || (to === card.home && (!card.origin || card.origin === "ai"))) return { allowed: true };
   const quote = [...card.evidence.map((span) => slice(message, span)), ...replies].map((words) => `“${words}”`).join(" and ");
   const stays = " Nothing was changed.";
+  // The client's own full stop is enough: “We need a gallery.”
+  const said = /[.!?]”$/.test(quote) ? quote : `${quote}.`;
   if (card.origin && card.origin !== "ai") return { allowed: false, reason: `This is your own wording, not ${voice.possessive}. Only ${voice.inline} can settle it.${stays}` };
   if (!quote) {
     return { allowed: false, reason: to === "excluded" ? `${voice.subject} never ruled this out. An unanswered question isn’t a no.${stays}` : `${voice.possessiveStart} message doesn’t mention this, so nothing supports the move.${stays}` };
   }
   if (card.reading === "unclear") {
-    const why = card.hedge ? `${voice.wrote} “${card.hedge}”.` : `${voice.wrote} ${quote}.`;
+    const why = card.hedge ? `${voice.wrote} “${card.hedge}”.` : `${voice.wrote} ${said}`;
     return { allowed: false, reason: `${why} ${card.title.replace(/, maybe(?: later)?$/, "")} is still open.${stays}` };
   }
   if (card.home === "provides") return { allowed: false, reason: `${voice.wrote} ${quote}, so this is their job${to === "confirmed" ? ", not yours" : ""}.${stays}` };
-  if (card.reading === "exclusion") return { allowed: false, reason: `${voice.wrote} ${quote}. That rules it out.${stays}` };
-  return { allowed: false, reason: to === "excluded" ? `${voice.subject} asked for this: ${quote}.${stays}` : `${voice.wrote} ${quote}. They didn’t offer to provide ${lowerFirst(card.title)}.${stays}` };
+  if (card.reading === "exclusion") return { allowed: false, reason: `${voice.wrote} ${said} That rules it out.${stays}` };
+  return { allowed: false, reason: to === "excluded" ? `${voice.subject} asked for this: ${said}${stays}` : `${voice.wrote} ${said} They didn’t offer to provide ${lowerFirst(card.title)}.${stays}` };
 }

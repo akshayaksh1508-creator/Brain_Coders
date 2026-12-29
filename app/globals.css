@@ -307,6 +307,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .notice-asked { background: var(--asked); }
 .notice-idea { background: var(--idea-tint); }
 .notice-plain { background: var(--soft); }
+.notice-plain .button.soft { background: var(--card); }
 
 /* Sheets */
 .sheet { border: 0; padding: 0; color: inherit; background: var(--card); overflow: auto; overscroll-behavior: contain; }
@@ -333,7 +334,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 .reply-item { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); }
 .reply-approved { border-color: var(--col-confirmed); background: var(--approved); }
 .reply-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
-.reply-head select, .reply-question-select { font: inherit; font-size: 13px; font-weight: 700; padding: 4px 8px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--card); color: var(--ink); max-width: 100%; }
+.reply-head select, .reply-question-select { font: inherit; font-size: 14px; font-weight: 700; padding: 4px 8px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--card); color: var(--ink); max-width: 100%; }
 .reply-question-select { width: 100%; font-weight: 600; }
 .reply-result { font-size: 14px; line-height: 20px; color: var(--body); }
 
@@ -405,6 +406,10 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .board > .context-card { margin-bottom: 20px; }
   .notice { display: grid; grid-template-columns: 20px 1fr; align-items: start; }
   .notice .row { grid-column: 1 / -1; }
+  .message-row .button { flex: none; white-space: nowrap; }
+  /* A message without a tick has no use for the narrow first column. */
+  .notice > p:first-child, .notice > .button { grid-column: 1 / -1; }
+  .notice > .button { justify-self: start; }
   .copybar { position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
   .copybar .button { padding: 0 10px; font-size: 14px; }
 
@@ -684,7 +689,7 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
 }
 
 .export-row { padding-top: 6px; border-top: 1px solid var(--line); }
-.choice-link { font-size: 13px; }
+.choice-link { font-size: 14px; }
 .choice-grid { display: grid; gap: 10px; }
 .choice-card { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--page); text-align: left; }
 .choice-card.choice-picked { border-color: var(--brand); background: var(--faint); }
@@ -695,4 +700,10 @@ h2, h3 { font-size: 16px; line-height: 22px; font-weight: 700; }
   .message { width: 100%; border-right: 0; border-bottom: 1px solid var(--line); }
   .columns { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 16px; }
   .card { break-inside: avoid; }
+}
+
+/* On the smallest phones the longest label gets the most room. */
+@media (max-width: 400px) {
+  .copybar { grid-template-columns: 1.3fr 1.15fr 0.85fr; }
+  .copybar .button { padding: 0 4px; }
 }

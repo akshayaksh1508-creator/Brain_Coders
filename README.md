@@ -4,6 +4,8 @@ Paste a client's message and get a board that shows what they agreed to, what th
 
 The point is to hand a brief to a teammate without accidentally promising extra work. If a client writes "we might take deposits later" and you shorten it to "Take deposits online", BriefReady says so and keeps it off the checklist.
 
+**Live:** https://brain-coders.vercel.app (no sign-in)
+
 Built by Brain Coders for CodeWarriors India 2026.
 
 ## Try it in a minute
@@ -39,7 +41,7 @@ We named three improvements at Round 2. All three are in the app.
 | We said | What it does now | Try it |
 | --- | --- | --- |
 | Reopen a project and compare versions | Locking a version saves the project in the browser. **History** shows the old and new wording side by side with the client's sentence under both. A saved project can be removed with all its versions. | Lock v1, edit a card, close the tab, come back, then **Saved**, **Open project** and **History**. |
-| Check a separate quote against the locked brief | Flags work that was added, left out or given to the wrong person, and opens the card behind each warning. We promised 12 planted mistakes and tested 46. | The quote above. |
+| Check a separate quote against the locked brief | Flags work that was added, left out or given to the wrong person, and opens the card behind each warning. We promised 12 planted mistakes and tested 86. All 86 are flagged, and 47 correct quotes raise no warning. On quotes it had never seen, it flagged 37 of 40. | The quote above. |
 | Review missed requirements one at a time | Each AI suggestion sits beside the client's words with **Add to questions** and **Dismiss**. A quote that isn't in the message is dropped, and the board works without AI. | Tick **Also ask AI**, then sort "We need a menu page and a contact form. My cousin keeps calling us because nobody can find where to park. No blog." |
 
 We also added a client approval page, Hinglish and Hindi, better reply matching, quick answers on missing cards, dark mode, and Back and Forward between the message and the board.
@@ -49,15 +51,17 @@ We also added a client approval page, Hinglish and Hindi, better reply matching,
 You need Node.js 20.9 or newer.
 
 ```
+git clone https://github.com/akshayaksh1508-creator/Brain_Coders.git
+cd Brain_Coders
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000. There are no accounts. To deploy, import the repository into Vercel and keep the defaults.
+Open http://localhost:3000. There are no accounts and nothing to set up. For the production version, use `npm run build` and `npm start`. To deploy, import the repository into Vercel and keep the defaults.
 
 **Offline copy.** `npm run demo` makes `out/BriefReady-Demo.html`, one file that opens in Chrome with no server. It has no AI.
 
-**Optional AI.** Set `GROQ_API_KEY` in Vercel's environment variables, or in a private `.env` file on your own computer, then build again. Without it the AI option is hidden and everything else works.
+**Optional AI.** Set `GROQ_API_KEY` in Vercel's environment variables, or copy `.env.example` to a private `.env` file on your own computer and add it there, then build again. Without it the AI option is hidden and everything else works.
 
 ## Rules it keeps
 
@@ -81,9 +85,9 @@ Open http://localhost:3000. There are no accounts. To deploy, import the reposit
 | Check | `lib/check.ts` | Compares an edit or a move with the client's words, never with an earlier edit. |
 | Board | `lib/board.ts` | Holds the original, the cards and your changes. One function derives everything on screen. |
 | Ask AI | `lib/ai.ts`, `lib/aiServer.ts` | Optional. Keeps only points that quote the message word for word, then lets the rules decide which to suggest. Tries `gpt-oss-120b`, then `gpt-oss-20b`. If both fail, the board carries on without them. |
-| Draft check | lib/outgoing.ts | Compares a pasted external quote to a chosen frozen version. Compares obligations, exclusions, tentative items, responsibilities, service terms, prices and dates. Reads what is listed under headings such as “Not included” and “To decide”. |
-| Sign-off | lib/agreement.ts, lib/clientSnapshot.ts | Generates a standalone HTML client view. Validates a returned decision against the latest unchanged version. No client account or remote database. |
-| Versions | components/Agreement.tsx | Compares old and new cards, source quotations, project name and background. Client approval and a local lock are separate states. |
+| Draft check | `lib/outgoing.ts` | Compares a pasted external quote to a chosen frozen version. Compares obligations, exclusions, tentative items, responsibilities, service terms, prices and dates. Reads what is listed under headings such as “Not included” and “To decide”, with or without a colon. An offer such as “if you want ordering, we’ll quote it” is not a promise. |
+| Sign-off | `lib/agreement.ts`, `lib/clientSnapshot.ts` | Generates a standalone HTML client view. Validates a returned decision against the latest unchanged version. No client account or remote database. |
+| Versions | `components/Agreement.tsx` | Compares old and new cards, source quotations, project name and background. Client approval and a local lock are separate states. Locking an unchanged board adds nothing. |
 | Refresh | `lib/tab.ts` | Keeps the message, board and AI suggestions for this tab, so a refresh changes nothing. |
 | Trace | `lib/trace.ts` | Underlines each part of the original message in the colour of the column it went to. |
 | Copy | `lib/copy.ts` | Builds every copy format from that same view, so the preview and the clipboard match. |
@@ -112,12 +116,12 @@ npm run evaluate    # sample requests and edits, scored, including messy Hinglis
 - Website, branding and video requests in English, Hinglish or Hindi, up to 4,000 characters.
 - Hinglish and Hindi are the newest part. On 12 chats the rules had never met, they found 62% of settled facts, up from 30%, and 1 of 36 settled cards was wrong. After fixing those misses they find 74% of the same chats. A model wrote the chats, so real ones may go worse. [See every miss](evaluation/README.md#messy-chats-hinglish-and-hindi-25-december-2026).
 - It reads with written rules. They found 67% of settled facts in our first evaluation and 95% after we fixed the mistakes it showed, on the same messages. A separate check on ten new messages found about 77%, with about 10 of 60 settled items wrong. We have fixed some of those causes since. Long, chatty messages are still the weak spot. Most of what it misses lands under "Not used yet", where you can ask about it. A card can still be settled wrongly, so read the board before you quote.
-- On 29 December we wrote ten new messages and their expected answers before running them. It placed 45 of 55 facts (82%) and settled none wrongly. After two fixes it places 49. The rest stay under "Not used yet".
+- On 29 December we wrote ten new messages and their expected answers before running them. It placed 45 of 55 facts (82%) and settled none wrongly. After two fixes it places 49. The rest stay under "Not used yet". A second round of 24 messages the same day placed 99 of 116 (85%) and settled three pieces of work it should have asked about. We fixed those three. [See both scores](evaluation/README.md#fresh-quotes-and-messages--29-december-2026).
 - A question chosen for one feature may need rewording. Every question can be edited.
 - An edit that rephrases a line with new words can get a "Check this" warning even when the meaning is the same.
 - One active board per tab. Saved projects persist in browser storage on the same origin and profile. Local files can have different storage behavior across browsers. Clearing site data removes them. Simultaneous edits from different tabs are unsupported. A storage error is shown if saving fails.
 - Client reviews hide common contact details but can still contain confidential business information. Inspect the HTML before sharing. Return files use a version key to prevent accidental mix-ups. Verify the sender separately. A returned name is self-reported.
-- Draft checks use phrase matching. Unfamiliar additions, fine-grained timing, combined negation and unusual paraphrases can be missed. Missing features have no supporting quote of their own. A nearby card is marked as context.
+- Draft checks use phrase matching. Unfamiliar additions, fine-grained timing, combined negation and unusual paraphrases can be missed. An unusual layout can also bring a needless warning. Missing features have no supporting quote of their own. A nearby card is marked as context.
 - Website clients can compare ordering, booking and sign-in. All project types accept typed replies and decisions. A selected option becomes a review card. Approval covers the frozen version only.
 
 ## Verification
@@ -126,13 +130,15 @@ Results on 28 and 29 December 2026:
 
 | Check | Result |
 | --- | --- |
-| Clean copy | `npm install`, `npm test`, `npm run build` and `npm run demo` all work from a fresh folder |
+| Clean copy | `npm install`, `npm run dev`, `npm test`, `npm run build` and `npm run demo` all work from a fresh clone |
 | Types and production build | Passed |
-| Unit tests | 1,290 passed in 30 files |
-| Browser tests, desktop and phone | 166 in the full set, including the 12 AI tests: 151 passed and none failed. The other 15 were skipped, mostly because they only apply to one screen size. |
+| Unit tests | 1,360 passed in 31 files |
+| Browser tests, desktop and phone | 174 in the full set, including the 12 AI tests: 159 passed and none failed. The other 15 were skipped because they only apply to the other screen size. |
+| Other browsers | The main journey, from sorting to the quote check and a refresh, also works in Firefox and in WebKit, the engine Safari uses, at iPhone size |
+| Every screen state | 35 states, from the first error to the saved projects, checked on phone, tablet and laptop for clipped, squeezed or broken text |
 | Light and dark mode | Text on the main screens has at least 4.5:1 contrast in both |
 | 20 more project briefs | 40 of 40 runs completed on desktop and phone |
-| Quote check | 46 of 46 seeded mistakes flagged, and no false alarms on 24 clean quotes. We fixed the rules using these quotes, so expect a lower score on new ones. They are in `tests/agreement.test.ts` and `tests/outgoing.test.ts`. |
+| Quote check | 86 of 86 seeded mistakes flagged, and no false alarms on 47 clean quotes. We fixed the rules using these quotes, so expect a lower score on new ones. On first sight, it flagged 37 of 40 new mistakes and left 16 of 23 new clean quotes alone. [Every round](evaluation/README.md#fresh-quotes-and-messages--29-december-2026). |
 | Quote check, offline copy | Five warnings on the risky quote, none on the matching one |
 | AI on Groq | No failures on 14 sample chats and no change to any checklist |
 
